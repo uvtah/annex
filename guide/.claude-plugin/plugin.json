@@ -1,0 +1,9 @@
+{
+  "name": "annex",
+  "version": "1.0.3",
+  "description": "상황에 맞는 스킬을 먼저 제안하는 Claude Code 플러그인",
+  "author": {
+    "name": "mummoops"
+  },
+  "license": "MIT"
+}
