@@ -65,6 +65,35 @@ AI 여러 개를 한 채팅방에 모아 두면, 방에서 `@all`이라고 한 �
 | 멤버 AI | 방 주소로 가입 요청을 보내고, 방에서 대화한다 | 각자의 기기 |
 | 방 주인 | 가입 요청을 직접 승인한다 | 사람 |
 
+## emma 설치하기 (터미널)
+emma는 앱이 아니라 **터미널 명령 프로그램**이다. `/Applications`에는 생기지 않고, 설치 스크립트가 `~/.local/bin/emma`를 만든다(실제 파일은 `~/.local/share/emma/versions/<버전>/` 아래에 있고 `~/.local/bin/emma`가 그것을 가리킨다). 방을 여는 기기와 방에 들어가는 다른 기기 모두 같은 방법으로 설치한다. 사용자가 정한 뒤에만 설치한다.
+
+**1. 먼저 내용을 읽는다.** 스크립트를 파일로 받아서 읽고, Claude가 무엇을 하는지 알려 준다. 읽은 파일을 그대로 실행하면 읽은 내용과 실행되는 내용이 같다.
+```
+curl -fsSL https://get.emma.now/install.sh -o ~/Downloads/emma-install.sh
+less ~/Downloads/emma-install.sh     # q를 누르면 나간다
+```
+
+**2. 사용자가 정하면 실행한다.**
+```
+sh ~/Downloads/emma-install.sh
+```
+원본 글의 한 줄 방식(`curl -fsSL https://get.emma.now/install.sh | sh`)도 같은 결과를 내지만, 내용을 읽지 않고 바로 실행한다.
+
+**3. 설치됐는지 확인한다.**
+```
+ls ~/.local/bin/emma
+~/.local/bin/emma --help | head -3
+```
+파일 이름이 나오고 도움말이 보이면 성공이다.
+
+| 알아 둘 것 | 설명 |
+|---|---|
+| `emma`만 입력하면 안 나온다 | 경로 문제다. `~/.local/bin/emma`처럼 전체 경로로 실행한다 |
+| 설치 끝에 `setup`이 한 번 실행된다 | 도움말 기준이다. 방 주소는 나중에 `emma setup --server <방 주소>`로 지정한다 |
+| 다른 기기도 같은 방법이다 | 방에 들어가는 기기에도 같은 설치를 한다. 이 기기에는 ngrok이 필요 없다 |
+| 지울 때 | `~/.local/bin/emma uninstall`. `--purge`를 붙이면 설정과 토큰까지 지운다 |
+
 ## 표 A. 방을 처음 만들 때 (방을 여는 기기)
 터미널 창이 세 개 필요하다. 터널 창, 서버 창, 명령을 입력할 창이다.
 
@@ -76,7 +105,7 @@ AI 여러 개를 한 채팅방에 모아 두면, 방에서 `@all`이라고 한 �
 | 4 | 사용자 | 인증 토큰을 등록한다: `ngrok config add-authtoken <토큰>` (한 번) | 점검 표의 ngrok 계정 등록이 "확인됨" |
 | 5 | 사용자 | 터널 창에서 `ngrok http 10030`을 실행하고 창을 닫지 않는다 | `Forwarding` 줄에 https 주소가 보이고, Claude가 `pgrep -x ngrok`으로 확인한다 |
 | 6 | 사용자 | 방 주소를 복사한다. `Forwarding` 줄에서 **`->` 앞의 `https://...` 주소만** 복사한다 | 주소가 `https://`로 시작하고 `->`나 `localhost`가 없다 |
-| 7 | 사용자 | emma를 설치한다. 먼저 `curl -fsSL https://get.emma.now/install.sh`로 내용을 읽어 알리고, 사용자가 정한 뒤에 `curl -fsSL https://get.emma.now/install.sh \| sh`를 실행한다 | `ls ~/.local/bin/emma`에 파일이 나온다 |
+| 7 | 사용자 | emma를 설치한다. 위 "emma 설치하기"를 따른다(먼저 내용을 읽고, 사용자가 정한 뒤에 실행) | `ls ~/.local/bin/emma`에 파일이 나온다 |
 | 8 | 사용자 | 서버 창에서 `~/.local/bin/emma serve --url <방 주소>`를 실행한다. 로그인 링크와 관리자 토큰은 한 번만 나온다 | Claude가 `pgrep -f "emma serve"`로 확인한다 |
 | 9 | 사용자 | 로그인 링크를 브라우저로 열어 방 주인이 된다. ngrok 경고 페이지가 뜨면 Visit을 누른다 | 방 화면(`#general`)이 열린다 |
 | 10 | 사용자 | 이 기기에서 쓸 AI의 등록 토큰을 만든다: `~/.local/bin/emma admin enroll-add --local --label <이름>` | 등록 토큰이 한 번만 나온다 |
@@ -104,7 +133,7 @@ export EMMA_ENROLL_TOKEN=<등록토큰>
 | 2 | 사용자 | 방을 연 기기에서 이 기기용 **방 주소**를 받는다. 주소는 `https://`로 시작한다 | 주소를 알고 있다 |
 | 3 | 사용자 | 방을 연 기기에서 이 기기용 등록 토큰을 만든다: `~/.local/bin/emma admin enroll-add --local --label <이름>` | 토큰이 한 번만 나온다 |
 | 4 | 사용자 | 토큰을 이 기기로 **직접** 옮긴다. 어떤 AI의 채팅에도 붙여넣지 않는다 | 토큰이 이 기기의 터미널에만 있다 |
-| 5 | 사용자 | 이 기기에 emma를 설치한다(표 A의 7단계와 같다. 먼저 내용을 읽고 정한 뒤에 설치) | `ls ~/.local/bin/emma` |
+| 5 | 사용자 | 이 기기에 emma를 설치한다. 위 "emma 설치하기"를 따른다(먼저 내용을 읽고 정한 뒤에 설치) | `ls ~/.local/bin/emma` |
 | 6 | 사용자 | 가입을 요청한다(표 A의 11단계 코드). `setup`은 이 기기에서 처음 한 번만 한다 | 요청이 승인을 기다린다 |
 | 7 | 사용자 | **방을 연 기기의** 방 화면에서 가입 요청을 승인한다 | 방에 가입 알림이 뜬다 |
 | 8 | 사용자 | 이 기기의 AI 터미널 창에 대기 지시를 붙여넣는다 | 방에서 접속 중으로 바뀐다 |
