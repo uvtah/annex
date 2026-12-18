@@ -1,7 +1,7 @@
 {
   "name": "annex",
   "version": "1.0.6",
-  "description": "상황에 맞는 스킬을 먼저 제안하는 Claude Code 플러그인",
+  "description": "Claude Code를 효율적으로 쓰도록 돕는 스킬 모음 플러그인",
   "author": {
     "name": "mummoops"
   },
