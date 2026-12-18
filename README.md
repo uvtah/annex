@@ -24,7 +24,7 @@ Claude Code를 효율적으로 쓰도록 도와주는 도구입니다.
 | [`unstick`](guide/skills/unstick/SKILL.md) | 막혔을 때 | 같은 시도를 멈추고 방법을 바꾼 뒤, 맞는 스킬을 하나만 제안합니다. |
 | [`onboarding`](guide/skills/onboarding/SKILL.md) | 처음 쓸 때 | 처음 30분 실습을 한 단계씩 같이 진행합니다. |
 | [`weekly`](guide/skills/weekly/SKILL.md) | 도구를 찾을 때, 새 모델 이야기가 나올 때 | GitHub의 스킬과 플러그인을 모아 정리하고, 모델과 Claude Code의 변경을 확인합니다. |
-| [`team-room`](guide/skills/team-room/SKILL.md) | AI 여러 개를 한 방에 모아 쓰고 싶을 때 | AI 여러 개를 한 채팅방에 모아 `@all`로 시키는 방법을 확인된 순서대로 안내합니다. 처음이면 `check.sh`로 준비 상태를 표로 점검하고 한 단계씩 같이 진행합니다. 처음에 역할도 나눠 줍니다. |
+| [`team-room`](guide/skills/team-room/SKILL.md) | AI 여러 개를 한 방에 모아 쓰고 싶을 때 | AI 여러 개를 한 채팅방에 모아 `@all`로 시키는 방법을 확인된 순서대로 안내합니다. 처음 쓰는 기기나 다른 기기에서도 `check.sh`로 준비 상태를 점검하고, 한 단계씩 확인하며 끝까지 같이 진행합니다. 처음에 역할도 나눠 줍니다. |
 
 ## Claude는 어떻게 먼저 제안하나요
 세 가지 방법을 함께 씁니다.
