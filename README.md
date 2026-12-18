@@ -20,12 +20,14 @@ Claude Code를 더 편하게 쓰게 해 주는 플러그인입니다.
 | [`unstick`](guide/skills/unstick/SKILL.md) | 막혔을 때 |
 | [`onboarding`](guide/skills/onboarding/SKILL.md) | 처음 쓸 때 |
 | [`weekly`](guide/skills/weekly/SKILL.md) | 도구를 찾을 때, 새 모델 이야기가 나올 때 |
+| [`team-room`](guide/skills/team-room/SKILL.md) | AI 여러 개를 한 방에 모아 쓰고 싶을 때 |
 
 - `setup`: 모델 나눠 쓰기, 먼저 제안하는 규칙, GitHub, 휴대폰, 계정 나누기, 상황 알림을 하나씩 물어보고 적용합니다.
 - `brain`: 프로젝트마다 위키(`raw/` 원본, `wiki/` 정리본)를 만들고 자료를 정리하고 점검합니다.
 - `handoff`: `HANDOFF.md`와 git으로 작업을 다음 대화나 다른 계정으로 넘깁니다.
 - `unstick`: 같은 시도를 멈추고 방법을 바꾼 뒤, 맞는 스킬을 하나만 제안합니다.
 - `weekly`: GitHub의 스킬과 플러그인을 모아 정리하고, 모델과 Claude Code 변경을 확인합니다.
+- `team-room`: AI 여러 개를 한 채팅방에 모아 `@all`로 시키는 방법을 확인된 순서대로 안내합니다. 심화 내용입니다.
 
 ## 먼저 제안하는 방법
 1. **스킬 설명:** Claude가 설명을 보고 쓸 때를 스스로 판단합니다. "언제 쓰는지"를 앞에 두었습니다.
@@ -56,6 +58,7 @@ Claude Code를 더 편하게 쓰게 해 주는 플러그인입니다.
 - 제안만 하고 실행은 허락받은 뒤에 합니다. `handoff`는 커밋과 올리기를 포함하므로 허락 없이 실행하지 않습니다.
 - 외부 스킬은 자동으로 설치하지 않습니다. 내용을 읽고 알린 뒤 사용자가 정합니다.
 - 비밀번호, 키, 개인정보, 고객 자료는 올리지 않습니다.
+- 글은 [`humanize-korean`](wiki/entities/im-not-ai.md)으로 다듬어 내보냅니다.
 
 ## 더 보기
 - [설치 안내서](guide/README.md)
@@ -63,3 +66,11 @@ Claude Code를 더 편하게 쓰게 해 주는 플러그인입니다.
 
 ## 라이선스
 [MIT](LICENSE). 저작권 표시와 라이선스 문구를 남기면 자유롭게 쓰고 고치고 나눌 수 있습니다.
+
+## 폴더
+| 위치 | 내용 |
+|---|---|
+| `guide/` | 안내서와 스킬 |
+| `wiki/` | 정리한 글. [목차](wiki/index.md) |
+| `raw/` | 원본 자료. 고치지 않습니다. |
+| `tools/` | 주간 수집 스크립트 |
