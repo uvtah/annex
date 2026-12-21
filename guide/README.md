@@ -30,7 +30,7 @@ Claude Code를 처음 쓰는 분을 위한 안내서입니다. 설치부터 첫 
 <tr><td nowrap>Claude Code</td><td>컴퓨터의 파일을 읽고 고치고, 명령까지 실행해 주는 AI 도구입니다.</td></tr>
 <tr><td nowrap><code>CLAUDE.md</code></td><td>프로젝트의 규칙을 적어 두는 파일입니다. Claude가 작업을 시작할 때 가장 먼저 읽습니다.</td></tr>
 <tr><td nowrap>브레인(위키)</td><td>원본 자료(<code>raw/</code>)와 정리한 글(<code>wiki/</code>)을 모아 두는 폴더입니다. 프로젝트마다 하나씩 둡니다.</td></tr>
-<tr><td nowrap>스킬</td><td>자주 하는 일을 정리해 둔 설명서입니다. 이름 앞에 <code>/</code>를 붙여 실행할 수 있습니다.</td></tr>
+<tr><td nowrap>스킬</td><td>자주 하는 일을 정리해 둔 설명서입니다. 이름을 몰라도 하고 싶은 일을 말하면 Claude가 골라 실행하고, 이름 앞에 <code>/</code>를 붙여 직접 실행할 수도 있습니다.</td></tr>
 <tr><td nowrap>저장소</td><td>GitHub에서 프로젝트를 보관하는 공간입니다.</td></tr>
 </tbody>
 </table>
@@ -96,10 +96,12 @@ Claude Code 안에서 아래 두 줄을 한 줄씩 입력합니다.
 <tr><td nowrap>2. 자료 넣기</td><td>"이 자료 넣어 줘"</td><td>원본을 저장하고 위키 글을 씁니다.</td></tr>
 <tr><td nowrap>3. 작업</td><td>"이 화면 고쳐 줘"</td><td>파일을 고치고 결과를 알려 줍니다.</td></tr>
 <tr><td nowrap>4. 보관</td><td>"커밋하고 올려 줘"</td><td>바뀐 내용을 저장소에 올립니다.</td></tr>
+<tr><td nowrap>5. AI 여러 개 모으기</td><td>"AI 팀 단톡방 만들어 줘"</td><td>emma 방을 만드는 과정을 한 단계씩 안내합니다.</td></tr>
+<tr><td nowrap>6. 열린 방에 AI 넣기</td><td>"emma 방에 들어가 줘", "방에서 대기해 줘"</td><td>등록 토큰 만들기, 가입 요청, 대기를 대신합니다. 승인은 방 화면에서 직접 합니다.</td></tr>
 </tbody>
 </table>
 
-위 문장을 외울 필요는 없습니다. 상황에 맞으면 Claude가 먼저 한 줄로 제안하고, 허락하면 실행합니다.
+위 문장을 외울 필요는 없습니다. 뜻이 같으면 어떻게 말해도 됩니다. 상황에 맞으면 Claude가 먼저 한 줄로 제안하고, 허락하면 실행합니다. 스킬별로 어떻게 말하면 되는지는 [말로 시키기](../README.md#말로-시키기)에 모아 두었습니다.
 
 ## 4. 확인과 자주 하는 실수
 ### 잘 됐는지 확인하기
