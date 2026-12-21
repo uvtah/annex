@@ -21,7 +21,14 @@ import json, os, shutil, sys, time
 
 path = os.environ["SETTINGS"]
 mode = os.environ["MODE"]
-rule = "command(regex:~/\\.local/bin/emma .+)"
+# ~로 쓰든 전체 경로로 쓰든, 인수가 있든 없든, 여러 줄이든 모두 맞춘다
+home = os.path.expanduser("~").replace(".", "\\.")
+rule = "command(regex:(?:~|" + home + ")/\\.local/bin/emma(?: [\\s\\S]*)?)"
+# 앞서 쓰던 규칙들(교체 대상)
+old_rules = [
+    "command(regex:~/\\.local/bin/emma .+)",
+    "command(regex:~/\\.local/bin/emma [\\s\\S]+)",
+]
 
 with open(path, encoding="utf-8") as f:
     data = json.load(f)
@@ -45,16 +52,22 @@ if mode == "":
     print("추가할 규칙:", rule)
     print("현재 상태:", "이미 들어 있습니다. 할 일이 없습니다." if has else "아직 없습니다. --apply로 넣을 수 있습니다.")
 elif mode == "--apply":
-    if has:
+    if has and not any(r in allow for r in old_rules):
         print("이미 들어 있습니다. 바꾸지 않았습니다.")
     else:
-        allow.append(rule)
+        for r in old_rules:
+            if r in allow:
+                allow.remove(r)
+        if not has:
+            allow.append(rule)
         save("규칙을 넣었습니다.")
         print("agy를 닫았다가 다시 열고, 대기 지시를 다시 붙여넣어야 적용됩니다.")
 elif mode == "--remove":
-    if not has:
+    if not has and not any(r in allow for r in old_rules):
         print("지울 규칙이 없습니다.")
     else:
-        allow.remove(rule)
+        for r in [rule] + old_rules:
+            if r in allow:
+                allow.remove(r)
         save("규칙을 지웠습니다.")
 EOF
