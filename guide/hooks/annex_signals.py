@@ -3,8 +3,8 @@
 
 세 가지 일을 한다.
 1) 대화를 시작할 때(SessionStart, 기본 켜짐): 상황별 제안 안내를 Claude에게 준다. 이 폴더의 상태
-   (HANDOFF.md가 있는지, 프로젝트인데 두뇌가 없는지)를 보고, 처음 한 번은 "설정 시작"을, 2주마다 "모델 점검"을 알린다.
-2) 사용자 말에서 상황 알아채기(기본 꺼짐): "다른 계정으로 이어서", "스킬 추천" 같은 말을 보면 맞는 스킬을 알린다.
+   (프로젝트인데 두뇌가 없는지)를 보고, 처음 한 번은 "설정 시작"을, 2주마다 "모델 점검"을 알린다.
+2) 사용자 말에서 상황 알아채기(기본 꺼짐): "스킬 추천", "새 모델" 같은 말을 보면 맞는 스킬을 알린다.
 3) 막힘 알림(기본 꺼짐): 같은 오류, 같은 파일 수정, 답답한 말, 같은 요청이 반복되면 알린다.
 - 2)와 3)은 사용자 말을 읽으므로 설정 폴더(ANNEX_CONFIG_DIR, CLAUDE_CONFIG_DIR 또는 ~/.claude)에
   `annex-watch` 파일(예전 이름 `annex-stuck-hint`도 됨)이 있을 때만 일한다. 시험용: 환경변수 ANNEX_WATCH=1.
@@ -35,7 +35,6 @@ MAX_HINTS_PER_SESSION = 4
 LONG_PROMPT = 300          # 이보다 긴 글은 붙여 넣은 자료로 보고 건너뜀
 KEEP_DAYS = 3              # 오래된 횟수 파일은 지운다
 MODEL_CHECK_DAYS = 14
-HANDOFF_FRESH_DAYS = 14
 SEEN_LIMIT = 300
 
 STRONG = ["막혔", "막혀", "모르겠", "어려워", "어렵다", "stuck", "i'm lost"]
@@ -45,8 +44,6 @@ SOFT = ["안 돼", "안돼", "안 되", "안되", "또 ", "또야", "왜 안", "
 
 # 사용자 말에서 알아챌 상황 → 제안할 스킬 (정확하지 않으므로 한 줄 제안만 한다)
 SITUATIONS = [
-    ("handoff", "다른 계정이나 컴퓨터로 이어 가려는 상황", "handoff",
-     r"다른 (계정|컴퓨터|노트북|맥)|계정(을|이)? (바꿔|바꿀|옮겨)|(내일|나중에|다음에).{0,12}이어서|이어서 (할|하자|작업)|오늘은 여기까지"),
     ("brain", "새 프로젝트를 시작하거나 같은 설명을 반복하는 상황", "brain",
      r"새 프로젝트|프로젝트(를)? (시작|만들)|처음부터 (다시 )?설명|(또|매번) 설명|자료(를)? 정리해"),
     ("weekly", "도구나 스킬을 찾거나 새 모델이 궁금한 상황", "weekly",
@@ -60,7 +57,6 @@ SITUATIONS = [
 MAP_MSG = (
     "[Annex] 이 사용자의 작업을 돕는 Annex 스킬이 있어요. 당신은 상황에 맞는 스킬을 먼저 한 줄로 제안하는 큐레이터 역할도 합니다. "
     "상황과 스킬: 새 프로젝트를 시작하거나 같은 설명을 반복 → brain / 막혔거나 같은 시도가 두 번 실패 → unstick / "
-    "일을 마무리하거나 대화가 길어지거나 계정이나 컴퓨터를 바꿈 → handoff(커밋과 올리기가 따르므로 허락받은 뒤 실행) / "
     "도구나 스킬을 찾거나 새 모델 이야기 → weekly / 설정이 안 됐거나 모델 점검 → setup / 처음 써 봄 → onboarding. "
     "규칙: 사용자의 요청을 먼저 처리하고 제안은 끝에 한 줄로, 제안만 하고 실행은 허락받은 뒤에, 같은 제안은 한 번만, 거절하면 다시 하지 않기.")
 HELLO_MSG = (
@@ -179,14 +175,7 @@ def folder_facts(cwd):
         return out
     if os.path.realpath(cwd) == os.path.realpath(os.path.expanduser("~")):
         return out
-    ho = os.path.join(cwd, "HANDOFF.md")
-    if os.path.isfile(ho):
-        mtime = os.path.getmtime(ho)
-        days = int((time.time() - mtime) / 86400)
-        if days <= HANDOFF_FRESH_DAYS and not seen("handoff:%s:%d" % (cwd, int(mtime))):
-            out.append("이 폴더에 HANDOFF.md가 있어요(%d일 전). 답 끝에 한 줄로 '이 폴더에 인수인계 파일(HANDOFF.md)이 있어요. "
-                       "이어서 하려면 인수인계 이어받기라고 하세요'라고 알리세요. 이번 대화에서 한 번만 말합니다." % days)
-    if not out and any(os.path.exists(os.path.join(cwd, n)) for n in PROJECT_FILES):  # 이어받기 안내가 있으면 두뇌 제안은 다음으로
+    if any(os.path.exists(os.path.join(cwd, n)) for n in PROJECT_FILES):
         linked = False
         try:
             with open(os.path.join(cwd, "CLAUDE.md"), encoding="utf-8") as f:
