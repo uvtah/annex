@@ -6,7 +6,7 @@
 #   invite.sh join    <이름> [방주소]     멤버 기기: 클립보드의 토큰으로 설정하고 가입을 요청한다
 #   invite.sh here    <이름> [방주소]     방을 연 기기: 토큰 만들기부터 가입 요청까지 한 번에 한다
 #   invite.sh disable <이름>             방을 연 기기: 승인이 끝난 등록 토큰을 끈다
-#   invite.sh link    <내 이름>          방을 연 기기: 휴대폰 같은 다른 기기의 브라우저용 로그인 링크를 클립보드에 복사한다
+#   invite.sh link    [내 이름]          방을 연 기기: 휴대폰 같은 다른 기기의 브라우저용 로그인 링크를 클립보드에 복사한다(이름은 한 번 정하면 저장)
 #   invite.sh ask-link <링크 이름> [방을 연 쪽 AI 이름]
 #                                        다른 기기: 방을 연 기기의 AI에게 로그인 링크를 만들어 달라고 방에서 부탁한다(링크는 방에 오가지 않는다)
 #   invite.sh allow   <AI 이름>          방을 연 기기: 그 AI의 링크 부탁은 묻지 않고 만들게 허용한다
@@ -184,12 +184,21 @@ cmd_here() {
   exit $?
 }
 
+# 맥 알림을 띄워 "붙여 넣을 차례"임을 알린다(없으면 조용히 넘어간다). 글에는 비밀값을 넣지 않는다.
+notify() {
+  n="${ANNEX_NOTIFY:-osascript}"
+  command -v "$n" >/dev/null 2>&1 || return 0
+  if [ -n "${ANNEX_NOTIFY:-}" ]; then "$n" "$1"; else osascript -e "display notification \"$1\" with title \"Annex\"" >/dev/null 2>&1; fi
+  return 0
+}
+
 # 로그인 링크는 방 주인 권한을 주는 비밀값이다. 토큰처럼 화면에 내지 않고 클립보드로만 보낸다.
 cmd_link() {
-  [ $# -ge 1 ] || usage
-  check_name "$1"; need_emma; need_copy
+  nm=${1:-$(conf_get link_name)}
+  [ -n "$nm" ] || die 3 "링크에 쓸 이름(방에서 내 이름으로 보일 것)을 알려 주세요. 한 번 알려 주면 저장해 둡니다."
+  check_name "$nm"; need_emma; need_copy
   rm -f "$RAW"
-  out=$("$EMMA" admin login-link --local --name "$1" 2>&1); rc=$?
+  out=$("$EMMA" admin login-link --local --name "$nm" 2>&1); rc=$?
   if [ "$rc" -ne 0 ]; then
     printf '%s\n' "$out" | sed -E 's/[A-Za-z0-9_.~+=-]{24,}/(가림)/g' | tail -5 >&2
     echo "로그인 링크를 만들지 못했습니다. 위 글을 보고 방 서버(emma serve)가 켜져 있는지 확인합니다." >&2
@@ -207,7 +216,9 @@ cmd_link() {
     exit 11
   fi
   printf '%s' "$urls" | "$COPY"
-  echo "로그인 링크를 클립보드에 복사했습니다. 화면에는 표시하지 않았습니다. 이름: $1"
+  conf_set link_name "$nm"
+  notify "로그인 링크를 복사했어요. 휴대폰 사파리 주소창에 붙여 넣으세요."
+  echo "로그인 링크를 클립보드에 복사했습니다. 화면에는 표시하지 않았습니다. 이름: $nm"
   echo "다음: 휴대폰 사파리 주소창에 붙여 넣어 엽니다(같은 Apple 계정이면 복사가 전달될 수 있고, 아니면 AirDrop 등으로 직접 옮깁니다). 링크는 한 번만 쓸 수 있고 24시간 안에 써야 합니다. 어떤 AI의 채팅에도 붙여 넣지 않습니다."
 }
 
@@ -259,6 +270,7 @@ cmd_room() {
     r=$(conf_get room); n=$(conf_get name)
     echo "방 주소: ${r:-(없음)}"
     echo "이름: ${n:-(없음)}"
+    echo "링크 이름: $(conf_get link_name)"
   fi
 }
 
