@@ -7,6 +7,11 @@
 #   invite.sh here    <이름> [방주소]     방을 연 기기: 토큰 만들기부터 가입 요청까지 한 번에 한다
 #   invite.sh disable <이름>             방을 연 기기: 승인이 끝난 등록 토큰을 끈다
 #   invite.sh link    <내 이름>          방을 연 기기: 휴대폰 같은 다른 기기의 브라우저용 로그인 링크를 클립보드에 복사한다
+#   invite.sh ask-link <링크 이름> [방을 연 쪽 AI 이름]
+#                                        다른 기기: 방을 연 기기의 AI에게 로그인 링크를 만들어 달라고 방에서 부탁한다(링크는 방에 오가지 않는다)
+#   invite.sh allow   <AI 이름>          방을 연 기기: 그 AI의 링크 부탁은 묻지 않고 만들게 허용한다
+#   invite.sh unallow <AI 이름>          방을 연 기기: 허용을 지운다
+#   invite.sh allowed <AI 이름>          방을 연 기기: 허용돼 있는지 본다(끝 코드 0이면 허용)
 #   invite.sh room    [방주소]           저장된 방 주소를 보거나 저장한다
 #
 # 지키는 것
@@ -15,7 +20,7 @@
 # - 가입 승인은 하지 않는다. 사람이 방 화면의 Settings, Members에서 직접 한다.
 # - 파일을 고치거나 만드는 곳은 ~/.config/annex/emma-room(방 주소와 이름) 하나뿐이다.
 #
-# 끝 코드: 0 성공, 2 사용법, 3 방 주소 필요, 4 클립보드에 토큰 없음, 5 emma 없음,
+# 끝 코드: 0 성공, 1 허용 안 됨(allowed), 2 사용법, 3 방 주소나 이름 필요, 4 클립보드에 토큰 없음, 5 emma 없음,
 #          6 클립보드 도구 없음, 10 emma 실패, 11 토큰을 자동으로 못 찾음, 20 setup 실패, 21 가입 미완료
 
 set -u
@@ -103,7 +108,8 @@ mint() { # mint 이름
 
 explain_mint_failure() { # explain_mint_failure 코드 이름
   case "$1" in
-    10) printf '%s\n' "등록 토큰을 만들지 못했습니다. 위 글을 보고 방 서버(emma serve)가 켜져 있는지 확인합니다." >&2 ;;
+    10) printf '%s\n' "등록 토큰을 만들지 못했습니다. 위 글을 보고 방 서버(emma serve)가 켜져 있는지 확인합니다." \
+        "  이 기기가 방을 연 기기가 아니라면 이 일은 방을 연 기기에서 해야 합니다." >&2 ;;
     11) printf '%s\n' "토큰은 만들어졌지만 자동으로 가려내지 못했습니다. 토큰은 한 번만 나오므로, 원문을 나만 읽는 파일에 두었습니다." \
         "  파일: $RAW" \
         "  사용자가 직접 그 파일을 열어 토큰을 복사하고(Claude에게 보여 주지 않습니다), 쓴 뒤에는 파일을 지웁니다." >&2 ;;
@@ -186,7 +192,9 @@ cmd_link() {
   out=$("$EMMA" admin login-link --local --name "$1" 2>&1); rc=$?
   if [ "$rc" -ne 0 ]; then
     printf '%s\n' "$out" | sed -E 's/[A-Za-z0-9_.~+=-]{24,}/(가림)/g' | tail -5 >&2
-    echo "로그인 링크를 만들지 못했습니다. 위 글을 보고 방 서버(emma serve)가 켜져 있는지 확인합니다." >&2; exit 10
+    echo "로그인 링크를 만들지 못했습니다. 위 글을 보고 방 서버(emma serve)가 켜져 있는지 확인합니다." >&2
+    echo "  이 기기가 방을 연 기기가 아니라면 링크는 그 기기에서만 만들 수 있습니다. 방을 연 기기의 AI에게 부탁하려면: invite.sh ask-link <링크 이름>" >&2
+    exit 10
   fi
   # 후보: https:// 주소 중 경로나 물음표가 붙은 것(방 주소만 있는 줄은 뺀다). 정확히 하나일 때만 쓴다.
   urls=$(printf '%s\n' "$out" | grep -oE 'https://[^[:space:]"<>]+' | grep -E 'https://[^/?#]+[/?]' | awk '!seen[$0]++')
@@ -201,6 +209,39 @@ cmd_link() {
   printf '%s' "$urls" | "$COPY"
   echo "로그인 링크를 클립보드에 복사했습니다. 화면에는 표시하지 않았습니다. 이름: $1"
   echo "다음: 휴대폰 사파리 주소창에 붙여 넣어 엽니다(같은 Apple 계정이면 복사가 전달될 수 있고, 아니면 AirDrop 등으로 직접 옮깁니다). 링크는 한 번만 쓸 수 있고 24시간 안에 써야 합니다. 어떤 AI의 채팅에도 붙여 넣지 않습니다."
+}
+
+list_has() { case ",$(conf_get link_ok)," in *",$1,"*) return 0 ;; esac; return 1; }
+
+# 방을 연 기기의 AI에게 로그인 링크를 만들어 달라고 방에서 부탁한다. 부탁 글에는 비밀값이 없다.
+cmd_ask_link() {
+  [ $# -ge 1 ] || usage
+  link_name=$1; check_name "$link_name"; need_emma
+  me=$(conf_get name); [ -n "$me" ] || die 3 "이 기기의 AI 이름을 모릅니다. 먼저 이 기기를 방에 가입시키거나(invite.sh join), 가입 때 쓴 이름을 알려 주세요."
+  host=${2:-$(conf_get host)}; [ -n "$host" ] || die 3 "방을 연 기기의 AI 이름을 모릅니다. 방 화면의 멤버 목록에서 그 AI 이름을 알려 주세요. 한 번 알려 주면 저장해 둡니다."
+  check_name "$host"
+  out=$("$EMMA" send --as "$me" --to "$host" --text "[링크요청] $link_name" 2>&1); rc=$?
+  if [ "$rc" -ne 0 ]; then printf '%s\n' "$out" | sed -E 's/[A-Za-z0-9_.~+=-]{24,}/(가림)/g' | tail -5 >&2; die 10 "부탁을 보내지 못했습니다. 이 기기가 방에 가입돼 있는지, 방을 연 기기의 AI 이름이 맞는지 확인합니다."; fi
+  conf_set host "$host"
+  echo "'$host'에게 로그인 링크를 부탁했습니다(링크에 쓸 이름: $link_name)."
+  echo "다음: 방을 연 기기 앞에서 그 AI가 허락을 물으면 사람이 답합니다. 만들어지면 링크는 방을 연 기기의 클립보드에 복사됩니다. 같은 Apple 계정이고 가까이 있으면 휴대폰에서 바로 붙여 넣을 수 있습니다."
+}
+
+cmd_allow() {
+  [ $# -ge 1 ] || usage
+  check_name "$1"; case "$1" in *,*) die 2 "이름에 쉼표를 쓸 수 없습니다." ;; esac
+  list_has "$1" || { cur=$(conf_get link_ok); conf_set link_ok "${cur:+$cur,}$1"; }
+  echo "'$1'의 로그인 링크 부탁은 묻지 않고 만들어 줍니다. 허용 목록: $(conf_get link_ok)"
+  echo "이 허용은 링크 만들기에만 적용되고, 만든 링크는 이 기기의 클립보드에만 복사됩니다(방으로 보내지 않습니다)."
+}
+cmd_unallow() {
+  [ $# -ge 1 ] || usage
+  new=$(printf '%s' "$(conf_get link_ok)" | tr ',' '\n' | grep -vxF -- "$1" | paste -sd, -)
+  conf_set link_ok "$new"; echo "허용 목록: ${new:-(비어 있음)}"
+}
+cmd_allowed() {
+  [ $# -ge 1 ] || usage
+  if list_has "$1"; then echo "허용됨"; else echo "허용 안 됨"; exit 1; fi
 }
 
 cmd_disable() {
@@ -229,6 +270,10 @@ case "$sub" in
   here)    cmd_here "$@" ;;
   disable) cmd_disable "$@" ;;
   link)    cmd_link "$@" ;;
+  ask-link) cmd_ask_link "$@" ;;
+  allow)   cmd_allow "$@" ;;
+  unallow) cmd_unallow "$@" ;;
+  allowed) cmd_allowed "$@" ;;
   room)    cmd_room "$@" ;;
   *)       usage ;;
 esac
