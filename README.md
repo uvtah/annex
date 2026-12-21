@@ -27,7 +27,6 @@ Claude Code를 효율적으로 쓰도록 도와주는 도구입니다.
 <tbody>
 <tr><td nowrap><a href="guide/skills/setup/SKILL.md"><code>setup</code></a></td><td>설치 직후, 2주마다 모델과 버전을 점검할 때</td><td>모델 나눠 쓰기, 먼저 제안하는 규칙, GitHub, 휴대폰, 상황 알림을 하나씩 물어보고 적용합니다.</td></tr>
 <tr><td nowrap><a href="guide/skills/brain/SKILL.md"><code>brain</code></a></td><td>새 프로젝트를 시작할 때</td><td>프로젝트마다 위키(<code>raw/</code>는 원본, <code>wiki/</code>는 정리한 글)를 만들고, 자료를 정리하고, 점검합니다.</td></tr>
-<tr><td nowrap><a href="guide/skills/handoff/SKILL.md"><code>handoff</code></a></td><td>계정을 바꿀 때, 이어서 작업할 때, 동시에 작업할 때</td><td><code>HANDOFF.md</code>와 git으로 작업을 다음 대화나 다른 계정에 넘깁니다.</td></tr>
 <tr><td nowrap><a href="guide/skills/unstick/SKILL.md"><code>unstick</code></a></td><td>막혔을 때</td><td>같은 시도를 멈추고 방법을 바꾼 뒤, 맞는 스킬을 하나만 제안합니다.</td></tr>
 <tr><td nowrap><a href="guide/skills/weekly/SKILL.md"><code>weekly</code></a></td><td>도구를 찾을 때, 새 모델 이야기가 나올 때</td><td>GitHub의 스킬과 플러그인을 모아 정리하고, 모델과 Claude Code의 변경을 확인합니다.</td></tr>
 <tr><td nowrap><a href="guide/skills/team-room/SKILL.md"><code>team-room</code></a></td><td>AI 여러 개를 한 방에 모아 쓰고 싶을 때</td><td>AI 여러 개를 한 채팅방에 모아 <code>@all</code>로 시키는 방법을 확인된 순서대로 안내합니다. 처음 쓰는 기기나 다른 기기에서도 <code>check.sh</code>로 준비 상태를 점검하고, 한 단계씩 확인하며 끝까지 같이 진행합니다. 처음에 역할도 나눠 줍니다.</td></tr>
@@ -64,7 +63,7 @@ Claude Code를 효율적으로 쓰도록 도와주는 도구입니다.
 </tr>
 </thead>
 <tbody>
-<tr><td nowrap>대화 시작 안내</td><td>🟢 켜짐</td><td>폴더의 파일</td><td>처음 안내, 모델 점검, 이어받기 제안</td></tr>
+<tr><td nowrap>대화 시작 안내</td><td>🟢 켜짐</td><td>폴더의 파일</td><td>처음 안내, 모델 점검</td></tr>
 <tr><td nowrap>상황 알림</td><td>⚪ 꺼짐</td><td>사용자의 말</td><td>맞는 스킬 제안</td></tr>
 <tr><td nowrap>막힘 알림</td><td>⚪ 꺼짐</td><td>사용자의 말, 오류</td><td>방법 변경과 스킬 제안</td></tr>
 </tbody>
@@ -80,8 +79,8 @@ Claude Code를 효율적으로 쓰도록 도와주는 도구입니다.
 </tr>
 </thead>
 <tbody>
-<tr><td nowrap>대화 시작 안내</td><td>현재 폴더의 <code>HANDOFF.md</code>, 프로젝트 파일, <code>CLAUDE.md</code>를 봅니다. 처음 한 번 <code>setup</code>을 안내하고, 2주마다 모델 점검을 제안하며, 이어받기와 <code>brain</code>을 제안합니다.</td></tr>
-<tr><td nowrap>상황 알림</td><td>"다른 계정으로 이어서", "스킬 추천" 같은 말을 알아채면 맞는 스킬을 제안합니다.</td></tr>
+<tr><td nowrap>대화 시작 안내</td><td>현재 폴더의 프로젝트 파일과 <code>CLAUDE.md</code>를 봅니다. 처음 한 번 <code>setup</code>을 안내하고, 2주마다 모델 점검을 제안하며, <code>brain</code>을 제안합니다.</td></tr>
+<tr><td nowrap>상황 알림</td><td>"스킬 추천", "새 모델" 같은 말을 알아채면 맞는 스킬을 제안합니다.</td></tr>
 <tr><td nowrap>막힘 알림</td><td>사용자의 말, 도구 오류, 고친 파일 경로를 봅니다. 같은 오류가 3번, 같은 파일 수정이 6번 나오거나, 답답하다는 말이나 같은 요청의 반복이 보이면 방법을 바꾸고 스킬을 제안합니다.</td></tr>
 </tbody>
 </table>
@@ -102,7 +101,7 @@ Claude Code를 효율적으로 쓰도록 도와주는 도구입니다.
 
 ## 지키는 원칙
 - 설정은 확인받은 뒤에만 바꾸고, 고치기 전에 원본을 `.bak`으로 복사해 둡니다.
-- 제안만 하고, 실행은 허락받은 뒤에 합니다. 특히 `handoff`는 커밋과 올리기를 포함하므로 허락 없이 실행하지 않습니다.
+- 제안만 하고, 실행은 허락받은 뒤에 합니다.
 - 외부 스킬은 자동으로 설치하지 않습니다. 내용을 읽고 알린 뒤 사용자가 정합니다.
 - 비밀번호, 키, 개인정보, 고객 자료는 올리지 않습니다.
 
