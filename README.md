@@ -16,40 +16,75 @@ Claude Code를 효율적으로 쓰도록 도와주는 도구입니다.
 ## 스킬
 스킬은 자주 하는 일을 정리해 둔 설명서입니다. 모두 쓸 필요는 없고, 필요한 것만 골라 쓰면 됩니다. 이름을 외우지 않아도 괜찮습니다. 아래 상황이 되면 Claude가 알맞은 스킬을 먼저 제안합니다.
 
-| 스킬 | 이럴 때 제안합니다 | 하는 일 |
-|---|---|---|
-| [`setup`](guide/skills/setup/SKILL.md) | 설치 직후, 2주마다 모델과 버전을 점검할 때 | 모델 나눠 쓰기, 먼저 제안하는 규칙, GitHub, 휴대폰, 상황 알림을 하나씩 물어보고 적용합니다. |
-| [`brain`](guide/skills/brain/SKILL.md) | 새 프로젝트를 시작할 때 | 프로젝트마다 위키(`raw/`는 원본, `wiki/`는 정리한 글)를 만들고, 자료를 정리하고, 점검합니다. |
-| [`handoff`](guide/skills/handoff/SKILL.md) | 계정을 바꿀 때, 이어서 작업할 때, 동시에 작업할 때 | `HANDOFF.md`와 git으로 작업을 다음 대화나 다른 계정에 넘깁니다. |
-| [`unstick`](guide/skills/unstick/SKILL.md) | 막혔을 때 | 같은 시도를 멈추고 방법을 바꾼 뒤, 맞는 스킬을 하나만 제안합니다. |
-| [`weekly`](guide/skills/weekly/SKILL.md) | 도구를 찾을 때, 새 모델 이야기가 나올 때 | GitHub의 스킬과 플러그인을 모아 정리하고, 모델과 Claude Code의 변경을 확인합니다. |
-| [`team-room`](guide/skills/team-room/SKILL.md) | AI 여러 개를 한 방에 모아 쓰고 싶을 때 | AI 여러 개를 한 채팅방에 모아 `@all`로 시키는 방법을 확인된 순서대로 안내합니다. 처음 쓰는 기기나 다른 기기에서도 `check.sh`로 준비 상태를 점검하고, 한 단계씩 확인하며 끝까지 같이 진행합니다. 처음에 역할도 나눠 줍니다. |
+<table>
+<thead>
+<tr>
+<th width="112" nowrap>스킬</th>
+<th>이럴 때 제안합니다</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody>
+<tr><td nowrap><a href="guide/skills/setup/SKILL.md"><code>setup</code></a></td><td>설치 직후, 2주마다 모델과 버전을 점검할 때</td><td>모델 나눠 쓰기, 먼저 제안하는 규칙, GitHub, 휴대폰, 상황 알림을 하나씩 물어보고 적용합니다.</td></tr>
+<tr><td nowrap><a href="guide/skills/brain/SKILL.md"><code>brain</code></a></td><td>새 프로젝트를 시작할 때</td><td>프로젝트마다 위키(<code>raw/</code>는 원본, <code>wiki/</code>는 정리한 글)를 만들고, 자료를 정리하고, 점검합니다.</td></tr>
+<tr><td nowrap><a href="guide/skills/handoff/SKILL.md"><code>handoff</code></a></td><td>계정을 바꿀 때, 이어서 작업할 때, 동시에 작업할 때</td><td><code>HANDOFF.md</code>와 git으로 작업을 다음 대화나 다른 계정에 넘깁니다.</td></tr>
+<tr><td nowrap><a href="guide/skills/unstick/SKILL.md"><code>unstick</code></a></td><td>막혔을 때</td><td>같은 시도를 멈추고 방법을 바꾼 뒤, 맞는 스킬을 하나만 제안합니다.</td></tr>
+<tr><td nowrap><a href="guide/skills/weekly/SKILL.md"><code>weekly</code></a></td><td>도구를 찾을 때, 새 모델 이야기가 나올 때</td><td>GitHub의 스킬과 플러그인을 모아 정리하고, 모델과 Claude Code의 변경을 확인합니다.</td></tr>
+<tr><td nowrap><a href="guide/skills/team-room/SKILL.md"><code>team-room</code></a></td><td>AI 여러 개를 한 방에 모아 쓰고 싶을 때</td><td>AI 여러 개를 한 채팅방에 모아 <code>@all</code>로 시키는 방법을 확인된 순서대로 안내합니다. 처음 쓰는 기기나 다른 기기에서도 <code>check.sh</code>로 준비 상태를 점검하고, 한 단계씩 확인하며 끝까지 같이 진행합니다. 처음에 역할도 나눠 줍니다.</td></tr>
+</tbody>
+</table>
 
 ## Claude는 어떻게 먼저 제안하나요
 세 가지 방법을 함께 씁니다.
 
-| 방법 | 설명 |
-|---|---|
-| 스킬 설명 | Claude가 스킬 설명을 읽고 쓸 때를 스스로 판단합니다. 설명 맨 앞에 "언제 쓰는지"를 적어 두었습니다. |
-| 전역 규칙 | `setup`이 설정 폴더의 `CLAUDE.md`에 규칙을 추가합니다. 이 파일은 모든 대화에서 읽힙니다. |
-| 훅 | 대화를 시작할 때 상황별 안내를 Claude에게 전달하는 작은 프로그램입니다. 사용자의 말에서 상황이나 막힘을 알아채는 기능은 선택입니다. |
+<table>
+<thead>
+<tr>
+<th width="112" nowrap>방법</th>
+<th>설명</th>
+</tr>
+</thead>
+<tbody>
+<tr><td nowrap>스킬 설명</td><td>Claude가 스킬 설명을 읽고 쓸 때를 스스로 판단합니다. 설명 맨 앞에 "언제 쓰는지"를 적어 두었습니다.</td></tr>
+<tr><td nowrap>전역 규칙</td><td><code>setup</code>이 설정 폴더의 <code>CLAUDE.md</code>에 규칙을 추가합니다. 이 파일은 모든 대화에서 읽힙니다.</td></tr>
+<tr><td nowrap>훅</td><td>대화를 시작할 때 상황별 안내를 Claude에게 전달하는 작은 프로그램입니다. 사용자의 말에서 상황이나 막힘을 알아채는 기능은 선택입니다.</td></tr>
+</tbody>
+</table>
 
 ## 훅이 하는 일
 훅은 기능마다 켜고 끌 수 있습니다.
 
-| 기능 | 기본 | 읽는 것 | 하는 일 |
-|---|---|---|---|
-| 대화 시작 안내 | 🟢 켜짐 | 폴더의 파일 | 처음 안내, 모델 점검, 이어받기 제안 |
-| 상황 알림 | ⚪ 꺼짐 | 사용자의 말 | 맞는 스킬 제안 |
-| 막힘 알림 | ⚪ 꺼짐 | 사용자의 말, 오류 | 방법 변경과 스킬 제안 |
+<table>
+<thead>
+<tr>
+<th width="152" nowrap>기능</th>
+<th>기본</th>
+<th>읽는 것</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody>
+<tr><td nowrap>대화 시작 안내</td><td>🟢 켜짐</td><td>폴더의 파일</td><td>처음 안내, 모델 점검, 이어받기 제안</td></tr>
+<tr><td nowrap>상황 알림</td><td>⚪ 꺼짐</td><td>사용자의 말</td><td>맞는 스킬 제안</td></tr>
+<tr><td nowrap>막힘 알림</td><td>⚪ 꺼짐</td><td>사용자의 말, 오류</td><td>방법 변경과 스킬 제안</td></tr>
+</tbody>
+</table>
 
 각 기능은 이렇게 움직입니다.
 
-| 기능 | 자세한 동작 |
-|---|---|
-| 대화 시작 안내 | 현재 폴더의 `HANDOFF.md`, 프로젝트 파일, `CLAUDE.md`를 봅니다. 처음 한 번 `setup`을 안내하고, 2주마다 모델 점검을 제안하며, 이어받기와 `brain`을 제안합니다. |
-| 상황 알림 | "다른 계정으로 이어서", "스킬 추천" 같은 말을 알아채면 맞는 스킬을 제안합니다. |
-| 막힘 알림 | 사용자의 말, 도구 오류, 고친 파일 경로를 봅니다. 같은 오류가 3번, 같은 파일 수정이 6번 나오거나, 답답하다는 말이나 같은 요청의 반복이 보이면 방법을 바꾸고 스킬을 제안합니다. |
+<table>
+<thead>
+<tr>
+<th width="152" nowrap>기능</th>
+<th>자세한 동작</th>
+</tr>
+</thead>
+<tbody>
+<tr><td nowrap>대화 시작 안내</td><td>현재 폴더의 <code>HANDOFF.md</code>, 프로젝트 파일, <code>CLAUDE.md</code>를 봅니다. 처음 한 번 <code>setup</code>을 안내하고, 2주마다 모델 점검을 제안하며, 이어받기와 <code>brain</code>을 제안합니다.</td></tr>
+<tr><td nowrap>상황 알림</td><td>"다른 계정으로 이어서", "스킬 추천" 같은 말을 알아채면 맞는 스킬을 제안합니다.</td></tr>
+<tr><td nowrap>막힘 알림</td><td>사용자의 말, 도구 오류, 고친 파일 경로를 봅니다. 같은 오류가 3번, 같은 파일 수정이 6번 나오거나, 답답하다는 말이나 같은 요청의 반복이 보이면 방법을 바꾸고 스킬을 제안합니다.</td></tr>
+</tbody>
+</table>
 
 ### 켜고 끄는 방법
 - 상황 알림과 막힘 알림은 `setup`의 7번 항목으로 켭니다. 설정 폴더에 빈 파일 `annex-watch`가 만들어집니다.
