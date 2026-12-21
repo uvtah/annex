@@ -6,11 +6,12 @@
 #   invite.sh join    <이름> [방주소]     멤버 기기: 클립보드의 토큰으로 설정하고 가입을 요청한다
 #   invite.sh here    <이름> [방주소]     방을 연 기기: 토큰 만들기부터 가입 요청까지 한 번에 한다
 #   invite.sh disable <이름>             방을 연 기기: 승인이 끝난 등록 토큰을 끈다
+#   invite.sh link    <내 이름>          방을 연 기기: 휴대폰 같은 다른 기기의 브라우저용 로그인 링크를 클립보드에 복사한다
 #   invite.sh room    [방주소]           저장된 방 주소를 보거나 저장한다
 #
 # 지키는 것
-# - 토큰은 화면에도 대화에도 나오지 않는다. emma가 한 번만 보여 주는 토큰을 이 스크립트가 받아서
-#   클립보드에 넣거나(token), 가입 명령에만 넘긴다(join, here).
+# - 토큰과 로그인 링크는 화면에도 대화에도 나오지 않는다. emma가 한 번만 보여 주는 토큰을 이 스크립트가 받아서
+#   클립보드에 넣거나(token, link), 가입 명령에만 넘긴다(join, here).
 # - 가입 승인은 하지 않는다. 사람이 방 화면의 Settings, Members에서 직접 한다.
 # - 파일을 고치거나 만드는 곳은 ~/.config/annex/emma-room(방 주소와 이름) 하나뿐이다.
 #
@@ -39,7 +40,7 @@ die() { # die 코드 글...
 }
 
 usage() {
-  sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,/^# 지키는 것/{/^# 지키는 것/!p;}' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -177,6 +178,31 @@ cmd_here() {
   exit $?
 }
 
+# 로그인 링크는 방 주인 권한을 주는 비밀값이다. 토큰처럼 화면에 내지 않고 클립보드로만 보낸다.
+cmd_link() {
+  [ $# -ge 1 ] || usage
+  check_name "$1"; need_emma; need_copy
+  rm -f "$RAW"
+  out=$("$EMMA" admin login-link --local --name "$1" 2>&1); rc=$?
+  if [ "$rc" -ne 0 ]; then
+    printf '%s\n' "$out" | sed -E 's/[A-Za-z0-9_.~+=-]{24,}/(가림)/g' | tail -5 >&2
+    echo "로그인 링크를 만들지 못했습니다. 위 글을 보고 방 서버(emma serve)가 켜져 있는지 확인합니다." >&2; exit 10
+  fi
+  # 후보: https:// 주소 중 경로나 물음표가 붙은 것(방 주소만 있는 줄은 뺀다). 정확히 하나일 때만 쓴다.
+  urls=$(printf '%s\n' "$out" | grep -oE 'https://[^[:space:]"<>]+' | grep -E 'https://[^/?#]+[/?]' | awk '!seen[$0]++')
+  n=$(printf '%s\n' "$urls" | grep -c .)
+  if [ "$n" != "1" ]; then
+    mkdir -p "$CONF_DIR" && chmod 700 "$CONF_DIR"; printf '%s\n' "$out" > "$RAW"
+    echo "로그인 링크는 만들어졌지만 자동으로 가려내지 못했습니다. 링크는 한 번만 나오므로, 원문을 나만 읽는 파일에 두었습니다." >&2
+    echo "  파일: $RAW" >&2
+    echo "  사용자가 직접 그 파일을 열어 링크를 복사하고(Claude에게 보여 주지 않습니다), 쓴 뒤에는 파일을 지웁니다." >&2
+    exit 11
+  fi
+  printf '%s' "$urls" | "$COPY"
+  echo "로그인 링크를 클립보드에 복사했습니다. 화면에는 표시하지 않았습니다. 이름: $1"
+  echo "다음: 휴대폰 사파리 주소창에 붙여 넣어 엽니다(같은 Apple 계정이면 복사가 전달될 수 있고, 아니면 AirDrop 등으로 직접 옮깁니다). 링크는 한 번만 쓸 수 있고 24시간 안에 써야 합니다. 어떤 AI의 채팅에도 붙여 넣지 않습니다."
+}
+
 cmd_disable() {
   [ $# -ge 1 ] || usage
   check_name "$1"; need_emma
@@ -202,6 +228,7 @@ case "$sub" in
   join)    cmd_join "$@" ;;
   here)    cmd_here "$@" ;;
   disable) cmd_disable "$@" ;;
+  link)    cmd_link "$@" ;;
   room)    cmd_room "$@" ;;
   *)       usage ;;
 esac

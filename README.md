@@ -30,7 +30,7 @@ Claude Code를 효율적으로 쓰도록 도와주는 도구입니다.
 <tr><td nowrap><a href="guide/skills/unstick/SKILL.md"><code>unstick</code></a></td><td>막혔을 때</td><td>같은 시도를 멈추고 방법을 바꾼 뒤, 맞는 스킬을 하나만 제안합니다.</td></tr>
 <tr><td nowrap><a href="guide/skills/weekly/SKILL.md"><code>weekly</code></a></td><td>도구를 찾을 때, 새 모델 이야기가 나올 때</td><td>GitHub의 스킬과 플러그인을 모아 정리하고, 모델과 Claude Code의 변경을 확인합니다.</td></tr>
 <tr><td nowrap><a href="guide/skills/team-room/SKILL.md"><code>team-room</code></a></td><td>AI 여러 개를 한 방에 모아 쓰고 싶을 때</td><td>AI 여러 개를 한 채팅방에 모아 <code>@all</code>로 시키는 방법을 확인된 순서대로 안내합니다. 처음 쓰는 기기나 다른 기기에서도 <code>check.sh</code>로 준비 상태를 점검하고, 한 단계씩 확인하며 끝까지 같이 진행합니다. 처음에 역할도 나눠 줍니다.</td></tr>
-<tr><td nowrap><a href="guide/skills/invite/SKILL.md"><code>invite</code></a></td><td>이미 열린 emma 방에 AI를 넣거나 대기시킬 때</td><td>등록 토큰 만들기, 가입 요청, 방에서 대기를 말 한마디로 대신합니다. 토큰은 화면과 대화에 나오지 않고, 가입 승인은 사람이 방 화면에서 직접 합니다.</td></tr>
+<tr><td nowrap><a href="guide/skills/invite/SKILL.md"><code>invite</code></a></td><td>이미 열린 emma 방에 AI를 넣거나 대기시킬 때</td><td>등록 토큰 만들기, 가입 요청, 방에서 대기, 휴대폰 브라우저용 로그인 링크 만들기를 말 한마디로 대신합니다. 토큰과 링크는 화면과 대화에 나오지 않고, 가입 승인은 사람이 방 화면에서 직접 합니다.</td></tr>
 </tbody>
 </table>
 
@@ -52,7 +52,7 @@ Claude Code를 효율적으로 쓰도록 도와주는 도구입니다.
 <tr><td nowrap>처음 배운다</td><td>"온보딩 시작", "처음이야"</td><td><code>onboarding</code></td></tr>
 <tr><td nowrap>쓸 만한 도구를 찾는다</td><td>"이번 주 정리해 줘", "매주 자동으로 모아 줘"</td><td><code>weekly</code></td></tr>
 <tr><td nowrap>AI 여러 개를 한 방에 모은다</td><td>"AI 팀 단톡방 만들어 줘"</td><td><code>team-room</code></td></tr>
-<tr><td nowrap>열린 방에 AI를 넣는다</td><td>"다른 기기용 토큰 만들어 줘", "emma 방에 들어가 줘", "방에서 대기해 줘", "토큰 꺼 줘"</td><td><code>invite</code></td></tr>
+<tr><td nowrap>열린 방에 AI를 넣는다</td><td>"다른 기기용 토큰 만들어 줘", "emma 방에 들어가 줘", "방에서 대기해 줘", "휴대폰에서 방 볼 수 있게 해 줘", "토큰 꺼 줘"</td><td><code>invite</code></td></tr>
 </tbody>
 </table>
 
