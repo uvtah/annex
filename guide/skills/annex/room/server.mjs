@@ -133,6 +133,50 @@ const plainBody = (b) => String(b).replace(/^↩ #[0-9a-f]{12} [^\n]*\n/, '');
 const GID_RE = /^[0-9a-f]{12}$/;
 const TEAM_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 
+// ---------- 이미지 첨부 ----------
+// 파일 이름은 서버가 만든 무작위 값만 쓰고, 종류는 파일 앞부분(매직 바이트)으로 직접 판별한다. SVG는 받지 않는다.
+const UPLOADS = path.join(CONF, 'uploads');
+const IMG_MAX = 5 * 1024 * 1024;
+const IMG_NAME = /^[0-9a-f]{32}\.(png|jpg|webp|gif)$/;
+const IMG_MIME = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
+function sniffImage(b) {
+  if (b.length > 12 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpg';
+  if (b.length > 6 && /^GIF8[79]a$/.test(b.subarray(0, 6).toString('latin1'))) return 'gif';
+  if (b.length > 12 && b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP') return 'webp';
+  return null;
+}
+function readRaw(req, max) {
+  return new Promise((resolve, reject) => {
+    let n = 0, over = false; const chunks = [];
+    req.on('data', (c) => {
+      n += c.length;
+      if (over || n > max) { over = true; chunks.length = 0; if (n > max * 4) req.destroy(); return; } // 넘치면 버리면서 끝까지 받아 413으로 알린다
+      chunks.push(c);
+    });
+    req.on('end', () => { if (over) { const e = new Error('too large'); e.big = true; reject(e); } else resolve(Buffer.concat(chunks)); });
+    req.on('error', reject);
+  });
+}
+// 받는 AI의 프로젝트 폴더 안 .annex-images 에 복사해서 AI가 파일로 읽게 한다. 사람과 폴더를 모르는 멤버는 건너뛴다.
+function deliverImages(team, names, members, targets) {
+  const copied = [], skipped = [];
+  for (const t of targets) {
+    const m = members.find((x) => x.name === t);
+    if (!m || m.types.includes('agmsg-app')) continue;
+    try {
+      if (!m.project || !path.isAbsolute(m.project)) throw new Error('no project');
+      const real = fs.realpathSync(m.project);
+      if (!fs.statSync(real).isDirectory() || real === '/' || real === HOME) throw new Error('bad project');
+      const dir = path.join(real, '.annex-images');
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      for (const n of names) fs.copyFileSync(path.join(UPLOADS, team, n), path.join(dir, n), fs.constants.COPYFILE_EXCL);
+      copied.push(t);
+    } catch { skipped.push(t); }
+  }
+  return { copied, skipped };
+}
+
 // 내게 온 글 모아 보기. 안 읽음은 사람마다 따로: 방마다 "여기까지 다 읽음" 시각(upto)과 따로 연 글 번호(gids)를 저장한다.
 const looksLikeQuestion = (b) => /[?？]/.test(plainBody(b).replace(/```[\s\S]*?```/g, ''));
 async function activityFor(me, st) {
@@ -261,6 +305,26 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           return send(res, 200, { ok: true, name });
         }
         if (u.pathname === '/api/teams') return send(res, 200, await listTeams());
+        if (u.pathname === '/api/upload' && req.method === 'POST') {
+          const ut = u.searchParams.get('team') || '';
+          if (!NAME_RE.test(ut) || !(await listTeams()).includes(ut)) return send(res, 404, { error: '없는 방입니다' });
+          let buf;
+          try { buf = await readRaw(req, IMG_MAX); } catch (e) { return send(res, e.big ? 413 : 400, { error: e.big ? '사진은 5MB까지 보낼 수 있어요' : '업로드를 읽지 못했어요' }); }
+          const ext = sniffImage(buf);
+          if (!ext) return send(res, 415, { error: 'PNG, JPG, WEBP, GIF 사진만 보낼 수 있어요' });
+          const name = crypto.randomBytes(16).toString('hex') + '.' + ext;
+          fs.mkdirSync(path.join(UPLOADS, ut), { recursive: true, mode: 0o700 });
+          fs.writeFileSync(path.join(UPLOADS, ut, name), buf, { mode: 0o600, flag: 'wx' });
+          return send(res, 200, { name });
+        }
+        const fm = u.pathname.match(/^\/api\/files\/([^/]+)\/([^/]+)$/);
+        if (fm && req.method === 'GET') {
+          const ft = decodeURIComponent(fm[1]), fn = decodeURIComponent(fm[2]);
+          const fp = path.join(UPLOADS, ft, fn);
+          if (!NAME_RE.test(ft) || !IMG_NAME.test(fn) || !fp.startsWith(UPLOADS + path.sep) || !fs.existsSync(fp)) return send(res, 404, { error: 'not found' });
+          res.writeHead(200, { 'content-type': IMG_MIME[fn.split('.')[1]], 'content-disposition': 'inline', 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'cross-origin-resource-policy': 'same-origin' });
+          return fs.createReadStream(fp).pipe(res);
+        }
         if (u.pathname === '/api/activity' && req.method === 'GET') return send(res, 200, await activityFor(me, readState()));
         if (u.pathname === '/api/read' && req.method === 'POST') {
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
@@ -308,7 +372,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         }
         if (m[2] === 'messages' && req.method === 'POST') {
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
-          const { body: raw, reply_to } = JSON.parse((await readBody(req)) || '{}');
+          const { body: raw, reply_to, images } = JSON.parse((await readBody(req)) || '{}');
           const body = raw;
           if (typeof body !== 'string' || !body.trim() || body.length > 4000) return send(res, 400, { error: '메시지는 1~4000자여야 합니다' });
           const members = await run('api.sh', ['get', 'teams', team, 'members']).then(jsonl);
@@ -334,7 +398,10 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
             targets = [...names].filter((n) => n !== me.name);
           }
           if (!targets.length) return send(res, 400, { error: '보낼 대상이 없어요' });
-          const dkey = `${me.name}|${team}|${body}`, nowMs = Date.now();
+          // 사진: 이 방에 올린 파일 이름만, 최대 4장
+          const imgs = Array.isArray(images) ? images : [];
+          if (imgs.length > 4 || !imgs.every((n) => typeof n === 'string' && IMG_NAME.test(n) && fs.existsSync(path.join(UPLOADS, team, n)))) return send(res, 400, { error: '사진은 이 방에 올린 것만 4장까지 붙일 수 있어요' });
+          const dkey = `${me.name}|${team}|${body}|${imgs.join(',')}`, nowMs = Date.now();
           if ((recent.get(dkey) || 0) > nowMs - 3000) return send(res, 200, { ok: true, dup: true, to: [] });
           recent.set(dkey, nowMs);
           if (recent.size > 200) for (const [k, t] of recent) if (t < nowMs - 3000) recent.delete(k);
@@ -345,9 +412,12 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
             const ex = plainBody(parent.body).replace(/\s+/g, ' ').trim().slice(0, 40);
             out = `↩ #${parent.gid} ${parent.from}: ${ex}\n${body}`;
           }
+          // 사진 줄은 모든 받는 사람에게 똑같이 붙인다(같은 글로 묶이도록). 경로는 각 AI 프로젝트 폴더 기준이다
+          if (imgs.length) out += '\n' + imgs.map((n) => `[이미지 ${n} · .annex-images/${n}]`).join('\n');
+          const delivered = imgs.length ? deliverImages(team, imgs, members, targets) : null;
           for (const to of targets) await run('send.sh', [team, me.name, to, '--body', '-'], out);
           cache.clear();
-          return send(res, 200, { ok: true, to: targets });
+          return send(res, 200, { ok: true, to: targets, ...(delivered ? { images: delivered } : {}) });
         }
         return send(res, 405, { error: 'method' });
       }

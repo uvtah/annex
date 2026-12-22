@@ -125,6 +125,27 @@ try {
   r = await fetch(base + '/api/read', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team: 'nope-room', gid: qi.gid }) }); assert.equal(r.status, 404); pass('없는 방 읽음 거부');
   assert.equal((await fetch(base + '/api/activity')).status, 401); pass('활동도 로그인 필요');
 
+  // 이미지 첨부
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const up = (cookie, body, t = team) => fetch(`${base}/api/upload?team=${t}`, { method: 'POST', headers: { cookie, 'content-type': 'application/octet-stream' }, body });
+  r = await up(a.cookie, PNG); assert.equal(r.status, 200); const imgName = (await r.json()).name;
+  assert.match(imgName, /^[0-9a-f]{32}\.png$/); pass('PNG 올리기(서버가 만든 무작위 이름)');
+  assert.equal((await up('', PNG)).status, 401); pass('로그인 없이 올리기 거부');
+  assert.equal((await up(a.cookie, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>'))).status, 415); pass('SVG 거부');
+  assert.equal((await up(a.cookie, Buffer.from('MZ not an image at all'))).status, 415); pass('이미지가 아닌 파일 거부(이름 속임 무시)');
+  assert.equal((await up(a.cookie, Buffer.alloc(6 * 1024 * 1024, 1))).status, 413); pass('5MB 넘으면 거부');
+  assert.equal((await up(a.cookie, PNG, 'no-such-room')).status, 404); pass('없는 방에는 올리기 거부');
+  r = await fetch(`${base}/api/files/${team}/${imgName}`, J(a.cookie)); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/png');
+  assert.ok(Buffer.from(await r.arrayBuffer()).equals(PNG)); assert.match(r.headers.get('content-security-policy'), /sandbox/); pass('로그인하면 사진이 보임(CSP sandbox)');
+  assert.equal((await fetch(`${base}/api/files/${team}/${imgName}`)).status, 401); pass('로그인 없이 사진 열기 거부');
+  r = await fetch(`${base}/api/files/${team}/..%2F..%2Fstate.json`, J(a.cookie)); assert.equal(r.status, 404); pass('사진 경로 탈출 거부');
+  r = await fetch(`${base}/api/files/${team}/${'0'.repeat(32)}.png`, J(a.cookie)); assert.equal(r.status, 404); pass('없는 사진 404');
+  r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: '@alice 사진 봐 줘', images: ['0'.repeat(32) + '.png'] }) }); assert.equal(r.status, 400); pass('없는 사진 첨부 거부');
+  r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: '@alice 사진 봐 줘', images: [imgName] }) });
+  const sent = await r.json(); assert.equal(r.status, 200); assert.deepEqual(sent.images.copied, ['alice']); pass('사진 보내기: AI 폴더로 복사됨');
+  assert.ok(fs.existsSync(path.join(conf, '.annex-images', imgName))); pass('받는 AI 프로젝트 폴더에 파일이 있음');
+  assert.ok(sh('inbox.sh', team, 'alice').includes(`[이미지 ${imgName} · .annex-images/${imgName}]`)); pass('받는 AI 글에 이미지 줄(상대 경로)');
+
   r = await fetch(`${base}/api/teams/..%2F..%2Fetc/members`, J(a.cookie)); assert.ok([400, 404].includes(r.status)); pass('경로 탈출 이름 거부');
   r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', headers: { cookie: a.cookie, 'content-type': 'application/json', origin: 'http://evil.example' }, body: JSON.stringify({ body: '@bob x' }) }); assert.equal(r.status, 403); pass('다른 Origin POST 거부');
   r = await fetch(`${base}/..%2fserver.mjs`, J(a.cookie)); assert.notEqual(r.status, 200); pass('정적 파일 경로 탈출 거부');
