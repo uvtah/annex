@@ -89,9 +89,9 @@ function msgHtml(g, { human, names, inList }) {
   const who = [...new Set(g.replies.map((r) => r.from))].slice(0, 3);
   const bundle = inList && n ? `<button type="button" class="bundle" data-act="bundle" data-gid="${g.gid}" aria-haspopup="true"><span class="avs">${who.map((w) => Avatar.html(w, { size: 22, human: human.has(w) })).join('')}</span><b>${n} ${n === 1 ? 'reply' : 'replies'}</b><span>· ${hm(g.replies[n - 1].at)}</span>${unread(g) ? '<span class="new">New</span>' : ''}</button>` : '';
   const on = marked(g.gid);
-  const tools = `<div class="tools">${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}">답글</button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}">북마크</button></div>`;
+  const tools = `<div class="tools"><button type="button" data-act="react" data-gid="${g.gid}" aria-haspopup="menu" aria-label="Add reaction" data-tip="Add reaction">☺</button>${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}">Reply</button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}">Bookmark</button></div>`;
   return `<div class="msg ${g.from === me.name ? 'me' : ''} ${on ? 'marked' : ''}" data-mid="${g.gid}" tabindex="-1"><div class="av">${Avatar.html(g.from, { size: 42, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</div>
-      <div class="main"><div class="meta"><b>${esc(g.from)}</b>${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? '<span class="human">✓</span>' : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${bundle}</div>${tools}</div>`;
+      <div class="main"><div class="meta"><b>${esc(g.from)}</b>${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? '<span class="human">✓</span>' : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${rxHtml(g.gid)}${bundle}</div>${tools}</div>`;
 }
 const people = () => ({ names: new Set(members.map((x) => x.name)), human: new Set(members.filter((x) => x.types.includes('agmsg-app')).map((x) => x.name)) });
 
@@ -110,11 +110,17 @@ function markSeen(root) {
   seen.t[root.gid] = at; saveSeen();
 }
 
-let roots = [];
+let roots = [], reacts = {};
+const EMOJIS = ['👍', '❤️', '😂', '🎉', '🙏', '👀'];
+function rxHtml(gid) {
+  const per = reacts[gid] || {};
+  const chips = Object.keys(per).map((e) => { const who = per[e], mine = who.includes(me.name); return `<button type="button" class="rx" data-act="rx" data-gid="${gid}" data-e="${e}" aria-pressed="${mine}" aria-label="${e} ${who.length}: ${esc(who.join(', '))}" data-tip="${esc(who.join(', '))}">${e} ${who.length}</button>`; }).join('');
+  return chips ? `<div class="rxs">${chips}</div>` : '';
+}
 function render() {
   const { names, human } = people();
   const shown = query ? roots.filter((r) => [r, ...r.replies].some((g) => (g.from + ' ' + g.body).toLowerCase().includes(query))) : roots;
-  const sig = JSON.stringify(shown) + shown.map((r) => unread(r)) + [...human] + query + JSON.stringify(stateOf) + shown.map((r) => marked(r.gid));
+  const sig = JSON.stringify(shown) + shown.map((r) => unread(r)) + [...human] + query + JSON.stringify(stateOf) + shown.map((r) => marked(r.gid)) + JSON.stringify(reacts);
   if (sig === lastSig) return;
   lastSig = sig;
   const list = $('list');
@@ -168,9 +174,9 @@ async function refresh() {
   const t = team;
   try {
     // 서버가 답글의 원글을 찾는 범위(300개)와 맞춘다
-    const [ms, msgs] = await Promise.all([api(`/api/teams/${t}/members`), api(`/api/teams/${t}/messages?limit=300`)]);
+    const [ms, msgs, rx] = await Promise.all([api(`/api/teams/${t}/members`), api(`/api/teams/${t}/messages?limit=300`), api(`/api/teams/${t}/reactions`).catch(() => reacts)]);
     if (t !== team) return;
-    members = ms;
+    members = ms; reacts = rx || {};
     $('mems').innerHTML = memberList(ms);
     if (!seen) loadSeen(Math.max(0, ...msgs.map((m) => +new Date(m.at))));
     announce(msgs);
@@ -600,7 +606,7 @@ function drawThread() {
   drawRoot(root);
   drawChips(root); showHead();
   const { names, human } = people();
-  const sig = JSON.stringify([root.replies, [...human], stateOf, root.replies.map((g) => marked(g.gid))]);
+  const sig = JSON.stringify([root.replies, [...human], stateOf, root.replies.map((g) => marked(g.gid)), reacts]);
   if (sig !== repSig) {
     const box = $('th-body');
     const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
@@ -638,9 +644,46 @@ $('list').addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
   if (b.dataset.act === 'mark') toggleMark(team, b.dataset.gid);
+  else if (b.dataset.act === 'rx' || b.dataset.act === 'react') reactClick(b);
   else if (b.dataset.act === 'reply' || b.dataset.act === 'bundle') openThread(b.dataset.gid, b.dataset.act);
 });
-$('th-body').addEventListener('click', (e) => { const b = e.target.closest('[data-act="mark"]'); if (b) toggleMark(team, b.dataset.gid); });
+$('th-body').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act="mark"],[data-act="rx"],[data-act="react"]');
+  if (!b) return;
+  if (b.dataset.act === 'mark') toggleMark(team, b.dataset.gid); else reactClick(b);
+});
+
+// ---------- 이모지 반응 ----------
+const rxMenu = document.createElement('div'); rxMenu.id = 'rx-menu'; rxMenu.setAttribute('role', 'menu'); rxMenu.setAttribute('aria-label', 'Reactions'); rxMenu.hidden = true; document.body.appendChild(rxMenu);
+let rxFrom = null;
+function closeRx(focus) { rxMenu.hidden = true; if (focus && rxFrom?.isConnected) rxFrom.focus(); rxFrom = null; }
+async function toggleReact(gid, emoji) {
+  const t = team;
+  try {
+    await api('/api/reactions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team: t, gid, emoji }) });
+    if (t === team) { reacts = await api(`/api/teams/${t}/reactions`).catch(() => reacts); lastSig = ''; render(); drawThread(); }
+  } catch (er) { (openGid ? $('th-err') : $('err')).textContent = er.message; }
+}
+function reactClick(b) {
+  if (b.dataset.act === 'rx') { toggleReact(b.dataset.gid, b.dataset.e); return; }
+  if (!rxMenu.hidden && rxFrom === b) { closeRx(true); return; }
+  rxFrom = b; const gid = b.dataset.gid;
+  const per = reacts[gid] || {};
+  rxMenu.innerHTML = EMOJIS.map((e) => `<button type="button" role="menuitem" data-e="${e}" aria-pressed="${(per[e] || []).includes(me.name)}" aria-label="${e}">${e}</button>`).join('');
+  rxMenu.hidden = false;
+  const r = b.getBoundingClientRect();
+  rxMenu.style.left = Math.max(8, Math.min(innerWidth - rxMenu.offsetWidth - 8, r.right - rxMenu.offsetWidth)) + 'px';
+  rxMenu.style.top = Math.max(8, r.top - rxMenu.offsetHeight - 6) + 'px';
+  rxMenu.firstElementChild.focus();
+  rxMenu.onclick = (ev) => { const x = ev.target.closest('button[data-e]'); if (!x) return; closeRx(true); toggleReact(gid, x.dataset.e); };
+}
+rxMenu.addEventListener('keydown', (e) => {
+  const items = [...rxMenu.children], i = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + items.length - 1) % items.length].focus(); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeRx(true); }
+}, true);
+document.addEventListener('click', (e) => { if (!rxMenu.hidden && !e.target.closest('#rx-menu, [data-act="react"]')) closeRx(false); });
 $('th-close').addEventListener('click', () => closeThread(true));
 $('th-chips').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -769,7 +812,7 @@ function drawBookmarks() {
   if (bmFailed) {
     state.innerHTML = '북마크를 불러오지 못했어요. <button type="button">다시 시도</button>';
     state.querySelector('button').onclick = loadBookmarks;
-  } else state.textContent = !bmLoaded ? 'Loading…' : items.length ? '' : 'No bookmarks yet. Use the 북마크 button on a message.';
+  } else state.textContent = !bmLoaded ? 'Loading…' : items.length ? '' : 'No bookmarks yet. Use the Bookmark button on a message.';
   const html = items.map((b) => {
     const key = bmKey(b.team, b.gid);
     const { text: body, images } = splitImages(String(b.body).replace(REPLY_LINE, ''));

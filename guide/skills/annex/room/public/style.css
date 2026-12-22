@@ -194,6 +194,17 @@ form.compose.drag::after{content:"여기에 놓으면 사진 첨부";position:ab
 #img-full{max-width:calc(100vw - 32px);max-height:calc(100vh - 96px);object-fit:contain;border-radius:8px}
 #img-close{border:1px solid #fff6;background:none;color:#fff;border-radius:8px;padding:6px 14px;cursor:pointer}
 .photo:focus-visible,#photo:focus-visible,#rphoto:focus-visible,.att button:focus-visible,#img-close:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+/* 이모지 반응 */
+.rxs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.rx{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:1px 9px;font-size:13px;cursor:pointer}
+.rx:hover{background:var(--hover)}
+.rx[aria-pressed="true"]{background:var(--chip);border-color:var(--acc);color:var(--acc)}
+.rx:focus-visible,#rx-menu button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+#rx-menu{position:fixed;z-index:50;display:flex;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:4px}
+#rx-menu[hidden]{display:none}
+#rx-menu button{border:0;background:none;font-size:20px;border-radius:8px;padding:4px 7px;cursor:pointer}
+#rx-menu button:hover{background:var(--hover)}
+#rx-menu button[aria-pressed="true"]{background:var(--chip)}
 /* 휴대폰으로 열기 */
 #who{display:flex;align-items:center;gap:8px;min-width:0;flex:1;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;border-radius:8px;padding:4px 6px;margin:-4px -6px;cursor:pointer;text-align:left}
 #who:hover,#who[aria-expanded="true"]{background:var(--hover)}

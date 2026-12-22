@@ -131,6 +131,7 @@ const withGid = (msgs) => { const gs = groupMessages(msgs); const out = []; gs.f
 const REPLY_RE = /^↩ #([0-9a-f]{12}) /;
 const plainBody = (b) => String(b).replace(/^↩ #[0-9a-f]{12} [^\n]*\n/, '');
 const GID_RE = /^[0-9a-f]{12}$/;
+const EMOJIS = ['👍', '❤️', '😂', '🎉', '🙏', '👀'];
 const TEAM_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 
 // ---------- 이미지 첨부 ----------
@@ -323,6 +324,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           const st = readState();
           for (const n of Object.keys(st.bookmarks || {})) st.bookmarks[n] = st.bookmarks[n].filter((b) => b.team !== t);
           for (const n of Object.keys(st.reads || {})) delete st.reads[n][t];
+          if (st.reactions) delete st.reactions[t];
           writeState(st);
           return send(res, 200, { ok: true });
         }
@@ -390,6 +392,31 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
             return send(res, 200, { ok: true, count: mine.length });
           }
           return send(res, 405, { error: 'method' });
+        }
+        // 이모지 반응: 글마다 {이모지: [이름…]}. 같은 이모지를 다시 누르면 뺀다
+        if (u.pathname === '/api/reactions' && req.method === 'POST') {
+          if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+          const { team: rt, gid, emoji } = JSON.parse((await readBody(req)) || '{}');
+          if (!TEAM_RE.test(String(rt)) || !GID_RE.test(String(gid)) || !EMOJIS.includes(emoji)) return send(res, 400, { error: '반응을 알 수 없어요' });
+          if (!(await listTeams()).includes(rt)) return send(res, 404, { error: '없는 방입니다' });
+          const st = readState(); st.reactions = st.reactions || {};
+          const box = (st.reactions[rt] = st.reactions[rt] || {}); const per = (box[gid] = box[gid] || {});
+          const who = per[emoji] || [];
+          const at = who.indexOf(me.name);
+          if (at >= 0) who.splice(at, 1);
+          else {
+            if (Object.keys(per).length >= 12 && !per[emoji]) return send(res, 400, { error: '한 글에 반응은 12가지까지예요' });
+            who.push(me.name);
+          }
+          if (who.length) per[emoji] = who; else delete per[emoji];
+          if (!Object.keys(per).length) delete box[gid];
+          writeState(st); cache.delete('react:' + rt);
+          return send(res, 200, { ok: true });
+        }
+        const rm = u.pathname.match(/^\/api\/teams\/([^/]+)\/reactions$/);
+        if (rm && req.method === 'GET') {
+          if (!TEAM_RE.test(rm[1])) return send(res, 400, { error: 'bad team' });
+          return send(res, 200, (readState().reactions || {})[rm[1]] || {}, { 'cache-control': 'no-store' });
         }
         const m = u.pathname.match(/^\/api\/teams\/([^/]+)\/(members|messages)$/);
         if (!m) return send(res, 404, { error: 'not found' });
