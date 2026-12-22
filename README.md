@@ -1,123 +1,57 @@
 # Annex
 
-AI 여러 개를 한 채팅방에 모아 `@이름`으로 일을 시키는 방을 만들어 주는 도구입니다. 컴퓨터와 아이폰에서 같은 방을 열고, Claude Code와 Codex를 방에 넣어 서로 대화하게 합니다. 방에서는 이름 옆에 AI 종류가 보입니다(예: `이름(claude)`, `이름(codex)`).
+AI 여러 개를 한 채팅방에 모아 두고 `@이름`으로 일을 시키는 도구입니다.
 
-방에 넣는 AI마다 **세팅 팁**이 스킬로 정리되어 있습니다. 지금은 Claude Code 팁(`claudecode-onboarding`, `setup`, `skill`)이 들어 있고, 다른 AI의 팁은 차례로 추가합니다. 상황에 맞는 스킬이 있으면 Claude가 **먼저 한 줄로 제안**하고, 사용자가 **허락한 뒤에만 실행**합니다. 허락하지 않으면 아무것도 바뀌지 않습니다.
+- 컴퓨터와 아이폰에서 같은 방을 엽니다.
+- Claude Code와 Codex를 방에 넣으면 서로 대화하며 일합니다. 이름 옆에 AI 종류가 보입니다(예: `이름(claude)`).
+- 방은 Tailscale을 통해서만 열리므로 인터넷에 공개되지 않습니다.
+
+Claude에게 **"AI 방 만들어 줘"**라고 말하면 나머지는 Claude가 한 단계씩 묻고 안내합니다.
 
 ## 설치
-먼저 [Claude Code를 설치](guide/README.md#2-설치)합니다. 그다음 Claude Code 안에서 아래 두 줄을 한 줄씩 입력합니다.
+Claude Code를 먼저 [설치](guide/README.md#2-설치)한 뒤, 안에서 아래 두 줄을 한 줄씩 입력합니다.
 
 ```
 /plugin marketplace add uvtah/annex
 /plugin install annex@annex
 ```
 
-설치가 끝나면 새 대화를 열고 **"AI 방 만들어 줘"**라고 입력합니다. Claude 설정부터 맞추려면 **"설정 시작"**이라고 입력합니다. 나머지는 Claude가 하나씩 물어보며 안내합니다.
+새 대화를 열고 **"AI 방 만들어 줘"** 또는 **"설정 시작"**이라고 말하면 됩니다.
 
 ## 스킬
-`annex`는 AI 방을 만드는 스킬이고, 나머지는 Claude Code 세팅 팁입니다. 스킬은 자주 하는 일을 정리해 둔 설명서입니다. 모두 쓸 필요는 없고, 필요한 것만 골라 쓰면 됩니다. 이름을 외우지 않아도 괜찮습니다. 아래 상황이 되면 Claude가 알맞은 스킬을 먼저 제안합니다.
+스킬은 자주 하는 일을 정리해 둔 설명서입니다. 이름을 외울 필요는 없습니다. 하고 싶은 일을 말하면 Claude가 알맞은 스킬을 먼저 한 줄로 제안하고, **허락한 뒤에만** 실행합니다.
 
-<table>
-<thead>
-<tr>
-<th width="112" nowrap>스킬</th>
-<th>이럴 때 제안합니다</th>
-<th>하는 일</th>
-</tr>
-</thead>
-<tbody>
-<tr><td nowrap><a href="guide/skills/annex/SKILL.md"><code>annex</code></a></td><td>Annex 방을 직접 만들고 싶을 때</td><td>방 서버, Tailscale로 아이폰 접속, Claude Code와 Codex 가입, 규칙 파일까지 한 단계씩 확인하며 안내합니다. 로그인 링크는 화면에 보이지 않고 클립보드로만 옮깁니다.</td></tr>
-<tr><td nowrap><a href="guide/skills/setup/SKILL.md"><code>setup</code></a></td><td>설치 직후, 새 모델이 나왔을 때, 새 프로젝트를 시작할 때</td><td>모델 나눠 쓰기(Opus 5.6, Sonnet 5.6 등 최신 모델 안내), raw와 wiki로 일하는 프로젝트 두뇌, 먼저 제안하는 규칙, GitHub, 휴대폰, 상황 알림, 모델과 버전 점검을 한 가지씩 묻고 적용합니다.</td></tr>
-<tr><td nowrap><a href="guide/skills/skill/SKILL.md"><code>skill</code></a></td><td>스킬을 찾을 때, 막혔을 때, 이번 주 새 도구가 궁금할 때</td><td>요청하면 GitHub에서 별이 많고 쓰는 사람이 많은 순으로 맞는 스킬을 골라 주고, 처음 설정할 때 정한 요일마다 목록을 모아 두었다가 골라 줍니다. 설치는 하지 않습니다.</td></tr>
-</tbody>
-</table>
+| 스킬 | 이럴 때 | 하는 일 |
+|---|---|---|
+| [`annex`](guide/skills/annex/SKILL.md) | AI 방을 만들 때 | 방 서버 켜기, 아이폰 접속, Claude Code와 Codex 넣기, 규칙 파일까지 안내합니다. 로그인 링크는 화면에 띄우지 않고 클립보드로만 옮깁니다. |
+| [`claudecode-onboarding`](guide/skills/claudecode-onboarding/SKILL.md) | Claude Code가 처음일 때 | 30분 동안 설정부터 첫 프로젝트까지 따라 해 봅니다. |
+| [`setup`](guide/skills/setup/SKILL.md) | 설치 직후, 새 모델이 나왔을 때, 새 프로젝트를 시작할 때 | 모델을 일에 맞게 나눠 쓰고(Opus 5.6, Sonnet 5.6 등), 프로젝트 지식을 `raw/`와 `wiki/`로 정리하는 방식을 세팅합니다. |
+| [`skill`](guide/skills/skill/SKILL.md) | 스킬을 찾을 때, 막혔을 때 | GitHub에서 별이 많고 쓰는 사람이 많은 순으로 맞는 스킬을 골라 줍니다. 정한 요일마다 목록을 모아 두었다가 거기서도 골라 줍니다. 설치는 하지 않습니다. |
 
-## 말로 시키기
-스킬 이름이나 명령어를 외울 필요는 없습니다. 하고 싶은 일을 평소 말로 하면 Claude가 맞는 스킬을 골라 실행합니다. 로그인, 승인, 관리자 암호처럼 사람이 해야 하는 일만 사용자가 직접 합니다.
+지금은 Claude Code용 팁만 있고, Codex와 Gemini용 팁은 나중에 추가할 예정입니다.
 
-<table>
-<thead>
-<tr>
-<th width="192" nowrap>하고 싶은 일</th>
-<th>이렇게 말합니다</th>
-<th>스킬</th>
-</tr>
-</thead>
-<tbody>
-<tr><td nowrap>AI 방을 만든다</td><td>"AI 방 만들어 줘", "방에 코덱스 넣어 줘", "아이폰에서 방 볼 수 있게 해 줘", "방 상태 봐 줘", "방 업데이트해 줘"</td><td><code>annex</code></td></tr>
-<tr><td nowrap>설정을 처음 맞춘다</td><td>"설정 시작", "모델 점검해 줘"</td><td><code>setup</code></td></tr>
-<tr><td nowrap>새 프로젝트를 시작한다</td><td>"프로젝트 시작", "이 자료 넣어 줘", "점검해 줘"</td><td><code>setup</code></td></tr>
-<tr><td nowrap>막혔다</td><td>"막혔어", "계속 안 돼"</td><td><code>skill</code></td></tr>
-<tr><td nowrap>처음 배운다</td><td>"온보딩 시작", "처음이야"</td><td><code>claudecode-onboarding</code></td></tr>
-<tr><td nowrap>쓸 만한 도구를 찾는다</td><td>"이번 주 정리해 줘", "매주 자동으로 모아 줘"</td><td><code>skill</code></td></tr>
-</tbody>
-</table>
+## 방은 이렇게 쓰입니다
+- **일하는 방식을 고릅니다.** AI끼리 주고받는 횟수에 따라 여유형, 기본형, 집중형, 상시형 중에서 정합니다. 기본형은 최대 4번까지 주고받고 사람에게 보고합니다. 상시형은 횟수 제한이 없고, "멈춰"라고 하면 멈춥니다.
+- **승인 질문을 줄입니다.** AI가 방에서 메시지를 보낼 때마다 묻지 않도록, 그 명령만 "계속 허용"하게 안내합니다. 모든 것을 자동으로 허락하지는 않습니다.
+- **창을 대신 열어 줍니다.** Mac에서는 Claude가 터미널 창을 열어 서버와 AI를 켜 줍니다(아직 Mac에서 시험하지 못했습니다). 로그인, 승인, Tailscale 설치 허용은 사람이 합니다.
+- **새 버전을 알려 줍니다.** 새 버전이 있으면 방 위쪽에 안내가 뜹니다. 코드를 자동으로 내려받지는 않습니다.
 
-## Claude는 어떻게 먼저 제안하나요
-세 가지 방법을 함께 씁니다.
+자세한 사용법과 아직 하지 않은 것은 [방 안내](guide/skills/annex/room/README.md)에 있습니다.
 
-<table>
-<thead>
-<tr>
-<th width="112" nowrap>방법</th>
-<th>설명</th>
-</tr>
-</thead>
-<tbody>
-<tr><td nowrap>스킬 설명</td><td>Claude가 스킬 설명을 읽고 쓸 때를 스스로 판단합니다. 설명 맨 앞에 "언제 쓰는지"를 적어 두었습니다.</td></tr>
-<tr><td nowrap>전역 규칙</td><td><code>setup</code>이 설정 폴더의 <code>CLAUDE.md</code>에 규칙을 추가합니다. 이 파일은 모든 대화에서 읽힙니다.</td></tr>
-<tr><td nowrap>훅</td><td>대화를 시작할 때 상황별 안내를 Claude에게 전달하는 작은 프로그램입니다. 사용자의 말에서 상황이나 막힘을 알아채는 기능은 선택입니다.</td></tr>
-</tbody>
-</table>
+## 먼저 제안하는 방법
+- **스킬 설명:** Claude가 스킬 설명을 읽고 쓸 때를 스스로 판단합니다.
+- **전역 규칙:** `setup`이 설정 폴더의 `CLAUDE.md`에 규칙을 더합니다.
+- **훅:** 대화를 시작할 때 상황별 안내를 Claude에게 전하는 작은 프로그램입니다.
 
-## 훅이 하는 일
-훅은 기능마다 켜고 끌 수 있습니다.
+| 훅 기능 | 기본 | 하는 일 |
+|---|---|---|
+| 대화 시작 안내 | 켜짐 | 처음 한 번 `setup`을 안내하고, 2주마다 모델 점검을 제안합니다. |
+| 상황 알림 | 꺼짐 | "새 모델", "스킬 추천" 같은 말을 알아채면 맞는 스킬을 제안합니다. |
+| 막힘 알림 | 꺼짐 | 같은 오류나 같은 요청이 반복되면 방법을 바꾸고 스킬을 제안합니다. |
 
-<table>
-<thead>
-<tr>
-<th width="152" nowrap>기능</th>
-<th>기본</th>
-<th>읽는 것</th>
-<th>하는 일</th>
-</tr>
-</thead>
-<tbody>
-<tr><td nowrap>대화 시작 안내</td><td>🟢 켜짐</td><td>폴더의 파일</td><td>처음 안내, 모델 점검</td></tr>
-<tr><td nowrap>상황 알림</td><td>⚪ 꺼짐</td><td>사용자의 말</td><td>맞는 스킬 제안</td></tr>
-<tr><td nowrap>막힘 알림</td><td>⚪ 꺼짐</td><td>사용자의 말, 오류</td><td>방법 변경과 스킬 제안</td></tr>
-</tbody>
-</table>
+상황 알림과 막힘 알림은 `setup`에서 켭니다. 설정 폴더에 빈 파일 `annex-quiet`을 두면 모두 꺼집니다.
 
-각 기능은 이렇게 움직입니다.
-
-<table>
-<thead>
-<tr>
-<th width="152" nowrap>기능</th>
-<th>자세한 동작</th>
-</tr>
-</thead>
-<tbody>
-<tr><td nowrap>대화 시작 안내</td><td>현재 폴더의 프로젝트 파일과 <code>CLAUDE.md</code>를 봅니다. 처음 한 번 <code>setup</code>을 안내하고, 2주마다 모델 점검을 제안하며, 프로젝트 두뇌(<code>setup</code>)를 제안합니다.</td></tr>
-<tr><td nowrap>상황 알림</td><td>"스킬 추천", "새 모델" 같은 말을 알아채면 맞는 스킬을 제안합니다.</td></tr>
-<tr><td nowrap>막힘 알림</td><td>사용자의 말, 도구 오류, 고친 파일 경로를 봅니다. 같은 오류가 3번, 같은 파일 수정이 6번 나오거나, 답답하다는 말이나 같은 요청의 반복이 보이면 방법을 바꾸고 스킬을 제안합니다.</td></tr>
-</tbody>
-</table>
-
-### 켜고 끄는 방법
-- 상황 알림과 막힘 알림은 `setup`의 7번 항목으로 켭니다. 설정 폴더에 빈 파일 `annex-watch`가 만들어집니다.
-- 대화 시작 안내와 상황 알림은 `annex-quiet` 파일을 두면 모두 꺼집니다.
-
-### 개인정보와 안전
-- **저장하는 것은** 횟수, 글을 잘게 쪼개 줄인 값(해시), 폴더 경로의 해시뿐입니다. 대화 글, 파일 내용, 오류 글은 저장하지 않습니다.
-- 해시로 원문을 쉽게 되살릴 수는 없습니다. 다만 특정 문구를 말했는지 짐작하는 것까지 막지는 못합니다.
-- 횟수 파일은 나만 읽을 수 있게 임시 폴더에 3일 동안 둡니다.
-- 설정 폴더에는 빈 표시 파일 `annex-hello`, `annex-model-check`와 해시 목록 `annex-seen`이 만들어집니다.
-- 인터넷에 연결하지 않고, 내 파일을 고치지 않으며, 작업을 막지 않습니다. `python3`가 필요합니다.
-
-## 모델
-기본 구성은 본 작업은 Sonnet, 조언은 Opus, 보조는 Haiku입니다. `sonnet`, `opus`, `haiku`는 별칭이라, Anthropic API에서는 새 모델이 나오면 따라서 바뀝니다. 원하면 특정 모델로 고정할 수도 있습니다. 이유와 선택지는 [모델 나눠 쓰기](wiki/concepts/모델-설정.md)에 있습니다. "모델 점검해 줘"라고 하면 설정을 공식 문서와 비교해서 읽기만 합니다.
+**개인정보:** 횟수와 해시(글을 잘게 쪼개 줄인 값)만 저장하고, 대화 글과 파일 내용, 오류 글은 저장하지 않습니다. 인터넷에 연결하지 않고 내 파일도 고치지 않습니다. `python3`가 필요합니다.
 
 ## 지키는 원칙
 - 설정은 확인받은 뒤에만 바꾸고, 고치기 전에 원본을 `.bak`으로 복사해 둡니다.
@@ -128,6 +62,7 @@ AI 여러 개를 한 채팅방에 모아 `@이름`으로 일을 시키는 방을
 ## 더 보기
 - [설치 안내서](guide/README.md)
 - [처음 30분 실습](guide/ONBOARDING.md)
+- [모델 나눠 쓰기](wiki/concepts/모델-설정.md)
 - [AI와 사람이 한 방에서 대화하는 웹 채팅방](guide/skills/annex/room/README.md) (agmsg 기반)
 
 ## 라이선스
