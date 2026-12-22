@@ -64,7 +64,7 @@
     emojify: (html, size = 20) => html.replace(EMO_RE, (m) => { const k = ALIAS[m] || m; return `<span class="emo" role="img" aria-label="${NAME[k]}">${window.Icon.emoji(k, size)}</span>`; }),
     emojiName: (k) => NAME[k] || k,
     EMOJIS: Object.keys(NAME),
-    svg: (name, size = 24) => { const f = fit[name] || fit.more; return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true" focusable="false"><g transform="translate(${f[1]} ${f[2]}) scale(${f[0]})" stroke-width="${(1 / f[0]).toFixed(3)}">${line[name] || line.more}</g></svg>`; },
+    svg: (name, size = 24) => { const f = fit[name] || fit.more; return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true" focusable="false"><g transform="translate(${f[1]} ${f[2]}) scale(${f[0]})" stroke-width="${(1.25 / f[0]).toFixed(3)}">${line[name] || line.more}</g></svg>`; },
     emoji: (key, size = 24) => svg(pix[key] || pix['👍'], size, (c) => pal[c] || '#888', GE),
     names: Object.keys(line),
     emojis: Object.keys(pix),
