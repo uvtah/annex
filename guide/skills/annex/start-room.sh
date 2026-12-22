@@ -6,8 +6,23 @@
 #   start-room.sh link <이름> --owner | pbcopy   로그인 링크 만들기 (화면에 안 보이게)
 #   start-room.sh revoke <이름>    그 이름의 로그인 끊기
 #   start-room.sh restart [--tailscale]   켜져 있는 방 서버를 끄고 최신 코드로 다시 켜기
+#   start-room.sh update [--tailscale]    플러그인을 최신으로 받고 이 파일도 새로 고친 뒤 서버를 다시 켜기
 set -euo pipefail
 BASE="${ANNEX_PLUGIN_CACHE:-$HOME/.claude/plugins/cache/annex/annex}"
+if [ "${1:-}" = "update" ]; then
+  shift
+  command -v claude >/dev/null 2>&1 || { echo "claude 명령을 찾지 못했습니다. Claude Code가 설치되어 있어야 합니다." >&2; exit 1; }
+  echo "플러그인을 최신으로 받습니다..." >&2
+  claude plugin marketplace update annex >&2
+  claude plugin update annex@annex >&2 || echo "(이미 최신이면 위 안내가 나올 수 있습니다)" >&2
+  # 이 도우미 파일도 최신으로 바꾼다(새 파일을 만든 뒤 바꿔 끼우므로 실행 중에도 안전하다)
+  NEWER=$(ls -d "$BASE"/*/skills/annex/start-room.sh 2>/dev/null | sort -V | tail -1 || true)
+  SELF="$HOME/.config/annex/start-room.sh"
+  if [ -n "$NEWER" ] && [ -f "$SELF" ] && ! cmp -s "$NEWER" "$SELF"; then
+    cp "$NEWER" "$SELF.new" && chmod +x "$SELF.new" && mv "$SELF.new" "$SELF" && echo "start-room.sh도 새로 고쳤습니다." >&2
+  fi
+  set -- restart "$@"
+fi
 SRV=$(ls -d "$BASE"/*/skills/annex/room/server.mjs 2>/dev/null | sort -V | tail -1 || true)
 [ -n "$SRV" ] || { echo "Annex 방 코드를 찾지 못했습니다. Annex 플러그인이 설치되어 있는지 확인하세요." >&2; exit 1; }
 case "${1:-}" in
