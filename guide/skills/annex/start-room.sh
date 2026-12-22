@@ -3,10 +3,11 @@
 # 사용법:
 #   start-room.sh                  이 컴퓨터에서만 열기
 #   start-room.sh --tailscale      Tailscale 주소로 열기 (아이폰 등 내 기기에서 접속)
+#   start-room.sh --https          Tailscale https 주소로 열기 (앱처럼 설치하려면 이쪽)
 #   start-room.sh link <이름> --owner | pbcopy   로그인 링크 만들기 (화면에 안 보이게)
 #   start-room.sh revoke <이름>    그 이름의 로그인 끊기
-#   start-room.sh restart [--tailscale]   켜져 있는 방 서버를 끄고 최신 코드로 다시 켜기
-#   start-room.sh update [--tailscale]    플러그인을 최신으로 받고 이 파일도 새로 고친 뒤 서버를 다시 켜기
+#   start-room.sh restart [--tailscale|--https]   켜져 있는 방 서버를 끄고 최신 코드로 다시 켜기
+#   start-room.sh update [--tailscale|--https]    플러그인을 최신으로 받고 이 파일도 새로 고친 뒤 서버를 다시 켜기
 set -euo pipefail
 BASE="${ANNEX_PLUGIN_CACHE:-$HOME/.claude/plugins/cache/annex/annex}"
 if [ "${1:-}" = "update" ]; then
@@ -42,12 +43,23 @@ if [ "${1:-}" = "restart" ]; then
   fi
 fi
 ARGS=(serve)
-if [ "${1:-}" = "--tailscale" ]; then
+find_ts() {
   TS=""
   for t in tailscale /Applications/Tailscale.app/Contents/MacOS/Tailscale; do
     if command -v "$t" >/dev/null 2>&1 || [ -x "$t" ]; then TS="$t"; break; fi
   done
   [ -n "$TS" ] || { echo "Tailscale을 찾지 못했습니다. 앱을 설치하고 로그인하세요." >&2; exit 1; }
+}
+if [ "${1:-}" = "--https" ]; then
+  # 앱처럼 설치하려면 https 주소가 필요하다. Tailscale serve가 내 기기들 안에서만 https로 이어 준다(인터넷 공개 아님)
+  find_ts
+  DNS=$("$TS" status --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).Self.DNSName.replace(/\.$/,""))}catch{}})' || true)
+  [ -n "$DNS" ] || { echo "Tailscale 기기 이름(MagicDNS)을 읽지 못했습니다. Tailscale 관리 화면에서 MagicDNS와 HTTPS 인증서를 켰는지 확인하세요." >&2; exit 1; }
+  "$TS" serve --bg --https=443 http://127.0.0.1:8800 >&2 || { echo "tailscale serve를 켜지 못했습니다. 위 안내를 확인하세요(HTTPS 인증서를 켜야 합니다)." >&2; exit 1; }
+  echo "https 주소: https://$DNS  (끄려면: $TS serve --https=443 off)" >&2
+  ARGS+=(--host 127.0.0.1 --url "https://$DNS")
+elif [ "${1:-}" = "--tailscale" ]; then
+  find_ts
   IP=$("$TS" ip -4 2>/dev/null | head -1 || true)
   [ -n "$IP" ] || { echo "Tailscale 주소를 읽지 못했습니다. Tailscale 앱이 켜져 있고 로그인되어 있는지 확인하세요." >&2; exit 1; }
   ARGS+=(--host "$IP" --url "http://$IP:8800")

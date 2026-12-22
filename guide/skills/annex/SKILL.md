@@ -83,6 +83,7 @@ Tailscale은 내 기기끼리만 연결되는 비공개 통로다. 방 주소를
 
 - 계정이 서로 다르면 두 기기가 서로 보이지 않는다. 기기 목록에 컴퓨터가 안 보이면 계정부터 확인한다.
 - 아이폰에서 방 주소를 열면 Safari에 "보안 안 됨"이 뜨는데, `http` 주소라서 나오는 표시이고 Tailscale 연결 안에서는 괜찮다.
+- **앱처럼 설치하려면 https가 필요하다.** 주소창의 "설치" 버튼은 https 주소에서만 나온다. Tailscale 관리 화면(DNS 메뉴)에서 MagicDNS와 HTTPS 인증서를 켠 뒤, `~/.config/annex/start-room.sh --https`로 켠다(`update --https`, `restart --https`도 같다). 이 모드는 `tailscale serve`로 내 기기들 안에서만 https로 이어 준다(인터넷 공개 아님). 인증서를 받으면 기기 이름이 공개 인증서 기록에 남는다. 끄려면 `tailscale serve --https=443 off`. https 주소는 `http` 주소와 다른 곳이라 새 로그인 링크가 필요하다.
 - 시험에서는 계정 로그인, 앱 설치, VPN 허용을 사용자가 직접 했다. Claude는 대신할 수 없다.
 
 ## 링크 만들기
