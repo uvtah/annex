@@ -82,6 +82,7 @@ function sessionOf(req) {
   const h = sha(t), now = Date.now();
   return readState().sessions.find((x) => x.h === h && x.exp > now) || null;
 }
+const recent = new Map(); // 중복 전송 방지(같은 사람·방·글, 3초)
 const fails = new Map();
 function tooMany(ip) {
   const f = fails.get(ip) || { n: 0, at: Date.now() };
@@ -185,6 +186,10 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
             targets = [...names].filter((n) => n !== me.name);
           }
           if (!targets.length) return send(res, 400, { error: '보낼 대상이 없어요' });
+          const dkey = `${me.name}|${team}|${body}`, nowMs = Date.now();
+          if ((recent.get(dkey) || 0) > nowMs - 3000) return send(res, 200, { ok: true, dup: true, to: [] });
+          recent.set(dkey, nowMs);
+          if (recent.size > 200) for (const [k, t] of recent) if (t < nowMs - 3000) recent.delete(k);
           if (!mine) { await run('join.sh', [team, me.name, 'agmsg-app', CONF]); cache.clear(); }
           for (const to of targets) await run('send.sh', [team, me.name, to, '--body', '-'], body);
           cache.clear();

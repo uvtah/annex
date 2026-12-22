@@ -51,6 +51,8 @@ try {
   r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: '@ghost 안녕' }) }); assert.equal(r.status, 400); pass('없는 멤버 거부');
   r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: '@alice 안녕 `$(id)` "따옴표"' }) });
   assert.equal(r.status, 200); pass('@alice 전송');
+  const dup = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: '@alice 안녕 `$(id)` "따옴표"' }) });
+  assert.equal((await dup.json()).dup, true); pass('같은 글을 3초 안에 다시 보내면 무시(중복 방지)');
   r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: '@all 전원 집합' }) });
   assert.deepEqual((await r.json()).to.sort(), ['alice', 'bob']); pass('@all 은 사람 제외 전원에게');
 

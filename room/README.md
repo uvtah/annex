@@ -32,6 +32,7 @@ node room/server.mjs serve --host <tailscale IP> --url http://<tailscale 이름>
 - 쿠키는 HttpOnly, SameSite=Strict. 다른 Origin의 POST와 낯선 Host는 거부합니다.
 - 메시지 본문은 셸을 거치지 않고 표준 입력으로 agmsg에 전달합니다.
 - 사람은 AI와 같은 이름으로 들어올 수 없습니다.
+- 같은 사람이 같은 방에 같은 글을 3초 안에 다시 보내면 무시합니다(더블 전송 방지). 화면에서도 보내는 동안 버튼이 잠깁니다.
 
 ## AI 쪽 규칙 (방에서 부르면 답하게 하기)
 AI는 방 메시지를 받아도 "요청이 없다"고 판단하면 답하지 않습니다. 시험에서 확인한 내용입니다.

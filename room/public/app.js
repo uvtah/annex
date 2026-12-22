@@ -84,16 +84,19 @@ function mention() {
     ta.value = pre + ta.value.slice(ta.selectionStart); ta.focus(); p.style.display = 'none';
   });
 }
+let sending = false;
 $('f').onsubmit = async (e) => {
   e.preventDefault();
   const body = ta.value.trim();
-  if (!body || !team) return;
+  if (!body || !team || sending) return;
+  sending = true; document.querySelector('button.send').disabled = true;
   $('err').textContent = '';
   try {
     await api(`/api/teams/${team}/messages`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ body }) });
     ta.value = ''; ta.style.height = 'auto'; await refresh();
     $('list').scrollTop = $('list').scrollHeight;
   } catch (er) { $('err').textContent = er.message; }
+  finally { sending = false; document.querySelector('button.send').disabled = false; }
 };
 ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('f').requestSubmit(); } });
 boot().catch(() => {});
