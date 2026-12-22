@@ -8,8 +8,15 @@
 #   start-room.sh revoke <이름>    그 이름의 로그인 끊기
 #   start-room.sh restart [--tailscale|--https]   켜져 있는 방 서버를 끄고 최신 코드로 다시 켜기
 #   start-room.sh update [--tailscale|--https]    플러그인을 최신으로 받고 이 파일도 새로 고친 뒤 서버를 다시 켜기
+#   (restart, update, 처음 켜기 어디에나 --background 를 붙이면 터미널 창 없이 뒤에서 계속 돈다. 기록은 ~/.config/annex/room.log)
+#   start-room.sh status           서버가 돌고 있는지 보기
+#   start-room.sh stop             서버 끄기(이 스크립트가 켠 것만)
 set -euo pipefail
 BASE="${ANNEX_PLUGIN_CACHE:-$HOME/.claude/plugins/cache/annex/annex}"
+# --background 는 어느 명령에 붙여도 같다. 먼저 떼어 둔다
+BG=0; _args=()
+for _x in "$@"; do if [ "$_x" = "--background" ]; then BG=1; else _args+=("$_x"); fi; done
+set -- ${_args[@]+"${_args[@]}"}
 if [ "${1:-}" = "update" ]; then
   shift
   command -v claude >/dev/null 2>&1 || { echo "claude 명령을 찾지 못했습니다. Claude Code가 설치되어 있어야 합니다." >&2; exit 1; }
@@ -30,6 +37,21 @@ case "${1:-}" in
   link|revoke|sessions) exec node "$SRV" "$@" ;;
 esac
 PIDFILE="${ANNEX_PID_FILE:-$HOME/.config/annex/room.pid}"
+LOGFILE="${ANNEX_LOG_FILE:-$HOME/.config/annex/room.log}"
+running_pid() { local p; p=$(cat "$PIDFILE" 2>/dev/null || true); [ -n "$p" ] && ps -p "$p" -o args= 2>/dev/null | grep -q "server.mjs" && echo "$p"; }
+case "${1:-}" in
+  status)
+    if P=$(running_pid); then echo "방 서버가 돌고 있어요 (번호 $P)"; else echo "방 서버가 꺼져 있어요"; fi
+    [ -f "$LOGFILE" ] && { echo "--- 마지막 기록($LOGFILE)"; tail -n 5 "$LOGFILE"; }
+    exit 0 ;;
+  stop)
+    if P=$(running_pid); then
+      kill "$P" 2>/dev/null || true
+      for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$P" 2>/dev/null || break; sleep 0.5; done
+      echo "방 서버를 껐어요"
+    else echo "켜져 있는 방 서버를 찾지 못했어요"; fi
+    exit 0 ;;
+esac
 if [ "${1:-}" = "restart" ]; then
   shift
   # 이 스크립트가 켠 서버만 끈다(pid 파일에 적힌 번호이고 server.mjs 인 경우만)
@@ -67,4 +89,19 @@ fi
 echo "방 코드: $SRV" >&2
 mkdir -p "$(dirname "$PIDFILE")"; echo $$ > "$PIDFILE"
 export ANNEX_LAUNCHER="~/.config/annex/start-room.sh"
+if [ "$BG" = 1 ]; then
+  # 터미널 창 없이 뒤에서 켠다. 터미널을 닫아도 계속 돈다(Mac을 다시 시작하면 다시 켜야 한다)
+  [ -f "$LOGFILE" ] && [ "$(wc -c < "$LOGFILE")" -gt 1000000 ] && : > "$LOGFILE"
+  nohup node "$SRV" "${ARGS[@]}" >> "$LOGFILE" 2>&1 < /dev/null &
+  echo $! > "$PIDFILE"
+  disown 2>/dev/null || true
+  sleep 2
+  if kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+    echo "방 서버를 뒤에서 켰어요 (번호 $(cat "$PIDFILE")). 이 창은 닫아도 돼요." >&2
+    tail -n 3 "$LOGFILE" >&2
+  else
+    echo "서버가 바로 멈췄어요. 기록을 확인하세요:" >&2; tail -n 8 "$LOGFILE" >&2; exit 1
+  fi
+  exit 0
+fi
 exec node "$SRV" "${ARGS[@]}"
