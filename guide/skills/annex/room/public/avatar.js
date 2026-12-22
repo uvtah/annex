@@ -9,6 +9,12 @@
   // 이름 → 안정적인 숫자(같은 이름이면 늘 같은 모양과 색)
   function hash(s) { let h = 2166136261; for (const ch of s) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }
   function rng(seed) { let x = seed || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; }
+  // 줄마다 이어진 칸을 한 덩어리로 묶어 경로(path) 하나로 만든다. 칸마다 <rect>를 쓰는 것보다 글자 수와 화면 요소가 훨씬 적다
+  function runs(rows) {
+    let d = '';
+    rows.forEach((row, y) => { for (const m of String(row).matchAll(/1+/g)) d += `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`; });
+    return d;
+  }
   const N = 8; // 8x8 칸, 좌우 대칭
   function cells(name) {
     const r = rng(hash(name));
@@ -33,14 +39,12 @@
       // 사람은 꽃 같은 뚱뚱한 X 모양 픽셀(7x7, 가운데가 두툼하고 네 모서리가 꽃잎). 색은 이름마다 다르다.
       // 눈(세로 2칸 x 가로 1칸) 둘레 8방향은 모두 몸이어야 한다. 배경과 닿는 눈은 만들지 않는다.
       const rows = ['0110110', '1111111', '1111111', '0111110', '1111111', '1111111', '0110110'];
-      let rects = '';
-      rows.forEach((row, y) => { [...row].forEach((c, x) => { if (c === '1') rects += `<rect x="${x}" y="${y}" width="1" height="1"/>`; }); });
-      inner = `<svg class="avatar-c" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 7 7" shape-rendering="crispEdges" role="img" aria-label="${label}"><g fill="${color(name)}">${rects}</g><g fill="#24242a"><rect x="2" y="2" width="1" height="2"/><rect x="4" y="2" width="1" height="2"/></g></svg>`;
+      const body = runs(rows);
+      inner = `<svg class="avatar-c" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 7 7" shape-rendering="crispEdges" role="img" aria-label="${label}"><path fill="${color(name)}" d="${body}"/><path fill="#24242a" d="M2 2h1v2H2zM4 2h1v2H4z"/></svg>`;
     } else {
       const g = cells(name), c = color(name);
-      let rects = '';
-      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (g[y][x]) rects += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
-      inner = `<svg class="avatar-c" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="${label}"><g fill="${c}">${rects}</g><g fill="#24242a"><rect x="2" y="2" width="1" height="2"/><rect x="5" y="2" width="1" height="2"/></g></svg>`;
+      const body = runs(g.map((r) => r.join('')));
+      inner = `<svg class="avatar-c" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="${label}"><path fill="${c}" d="${body}"/><path fill="#24242a" d="M2 2h1v2H2zM5 2h1v2H5z"/></svg>`;
     }
     const st = o.status && STATUS[o.status];
     const dot = st ? `<i class="avatar-s" title="${st[1]}" style="background:${st[0]};width:${Math.max(7, Math.round(size * 0.3))}px;height:${Math.max(7, Math.round(size * 0.3))}px"></i>` : '';
