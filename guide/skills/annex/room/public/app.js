@@ -655,37 +655,6 @@ $('th-body').addEventListener('click', (e) => {
   toggleMark(team, b.dataset.gid);
 });
 
-// ---------- 이모지 넣기 ----------
-// 반응(리액션) 대신, 글을 쓸 때 이모지를 넣는다. 글에는 이모지 글자가 그대로 저장되고(AI도 읽고 쓴다) 화면에서만 픽셀 그림으로 보인다
-const emoMenu = document.createElement('div'); emoMenu.id = 'rx-menu'; emoMenu.setAttribute('role', 'menu'); emoMenu.setAttribute('aria-label', 'Emoji'); emoMenu.hidden = true; document.body.appendChild(emoMenu);
-let emoFrom = null, emoTa = null;
-function closeEmo(focus) { emoMenu.hidden = true; if (focus && emoFrom?.isConnected) emoFrom.focus(); emoFrom = null; }
-function openEmo(btn, box) {
-  if (!emoMenu.hidden && emoFrom === btn) { closeEmo(true); return; }
-  emoFrom = btn; emoTa = box;
-  emoMenu.innerHTML = Icon.EMOJIS.map((e) => `<button type="button" role="menuitem" data-e="${e}" aria-label="${Icon.emojiName(e)}" data-tip="${Icon.emojiName(e)}">${Icon.emoji(e, 24)}</button>`).join('');
-  emoMenu.hidden = false;
-  const r = btn.getBoundingClientRect();
-  emoMenu.style.left = Math.max(8, Math.min(innerWidth - emoMenu.offsetWidth - 8, r.left)) + 'px';
-  emoMenu.style.top = (r.top - emoMenu.offsetHeight - 8 >= 8 ? r.top - emoMenu.offsetHeight - 8 : r.bottom + 8) + 'px';
-  emoMenu.firstElementChild.focus();
-}
-emoMenu.addEventListener('click', (ev) => {
-  const x = ev.target.closest('button[data-e]'); if (!x || !emoTa) return;
-  const t = emoTa, s = t.selectionStart ?? t.value.length, e = t.selectionEnd ?? s;
-  t.value = t.value.slice(0, s) + x.dataset.e + t.value.slice(e);
-  t.selectionStart = t.selectionEnd = s + x.dataset.e.length;
-  closeEmo(false); t.focus(); t.dispatchEvent(new Event('input'));
-});
-emoMenu.addEventListener('keydown', (e) => {
-  const items = [...emoMenu.children], i = items.indexOf(document.activeElement);
-  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
-  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + items.length - 1) % items.length].focus(); }
-  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeEmo(true); }
-}, true);
-document.addEventListener('click', (e) => { if (!emoMenu.hidden && !e.target.closest('#rx-menu, #emo, #remo')) closeEmo(false); });
-$('emo').addEventListener('click', () => openEmo($('emo'), $('t')));
-$('remo').addEventListener('click', () => openEmo($('remo'), $('rt')));
 $('th-close').addEventListener('click', () => closeThread(true));
 $('th-chips').addEventListener('click', (e) => {
   const b = e.target.closest('button');
