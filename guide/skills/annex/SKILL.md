@@ -180,7 +180,7 @@ Claude는 **창을 열고 명령을 실행하는 것까지** 대신한다(`open-
 | 1 | 사용자 | 방 화면의 "새 버전이 있어요" 안내를 보거나 "방 업데이트해 줘"라고 말한다. 서버는 GitHub의 최신 버전 **번호만** 읽어 비교한다(끄려면 `ANNEX_NO_UPDATE_CHECK=1`) |
 | 2 | 사용자 | Claude Code에서 Annex 플러그인을 최신으로 바꾼다. 마켓플레이스 새로고침(`/plugin marketplace update annex`)과 플러그인 업데이트는 `/plugin` 화면에서 한다. 자동 업데이트를 켜 두어도 **Claude Code를 다시 시작하는 것만으로는 적용되지 않는 경우를 확인했다**(시험에서 새 버전이 올라왔는데 옛 경로가 그대로였다). 그럴 때는 `/plugin` 메뉴의 Marketplaces에서 `annex`를 열어 `Update marketplace`를 누르거나 `/plugin marketplace update annex`를 입력한 뒤, `/reload-plugins`로 새로 불러온다 |
 | 3 | Claude | 시작 명령 파일이 새 버전과 같은지 보고, 다르면 다시 복사한다(위 7단계의 `cp`). 서버 명령은 버전과 상관없이 같다 |
-| 4 | 사용자 | 서버 창에서 `Ctrl + C`로 멈추고 새 명령으로 다시 켠다. 로그인은 유지된다(`~/.config/annex/room`) |
+| 4 | 사용자 | 다른 터미널 창에서 `~/.config/annex/start-room.sh restart --tailscale`(컴퓨터만 쓰면 `restart`)를 입력한다. 켜져 있던 서버를 끄고 최신 코드로 다시 켠다(이 스크립트가 켠 서버만 끈다). 그 창이 새 서버 창이 되니 닫지 않는다. 옛 시작 파일에는 `restart`가 없으니 3단계 복사를 먼저 한다. 로그인은 유지된다(`~/.config/annex/room`) |
 | 5 | Claude | 방 화면의 "새 버전이 있어요" 안내가 사라졌는지 확인한다 |
 
 ## 정리

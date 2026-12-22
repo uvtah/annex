@@ -5,6 +5,7 @@
 #   start-room.sh --tailscale      Tailscale 주소로 열기 (아이폰 등 내 기기에서 접속)
 #   start-room.sh link <이름> --owner | pbcopy   로그인 링크 만들기 (화면에 안 보이게)
 #   start-room.sh revoke <이름>    그 이름의 로그인 끊기
+#   start-room.sh restart [--tailscale]   켜져 있는 방 서버를 끄고 최신 코드로 다시 켜기
 set -euo pipefail
 BASE="${ANNEX_PLUGIN_CACHE:-$HOME/.claude/plugins/cache/annex/annex}"
 SRV=$(ls -d "$BASE"/*/skills/annex/room/server.mjs 2>/dev/null | sort -V | tail -1 || true)
@@ -12,6 +13,19 @@ SRV=$(ls -d "$BASE"/*/skills/annex/room/server.mjs 2>/dev/null | sort -V | tail 
 case "${1:-}" in
   link|revoke|sessions) exec node "$SRV" "$@" ;;
 esac
+PIDFILE="${ANNEX_PID_FILE:-$HOME/.config/annex/room.pid}"
+if [ "${1:-}" = "restart" ]; then
+  shift
+  # 이 스크립트가 켠 서버만 끈다(pid 파일에 적힌 번호이고 server.mjs 인 경우만)
+  OLD=$(cat "$PIDFILE" 2>/dev/null || true)
+  if [ -n "$OLD" ] && ps -p "$OLD" -o args= 2>/dev/null | grep -q "server.mjs"; then
+    kill "$OLD" 2>/dev/null || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$OLD" 2>/dev/null || break; sleep 0.5; done
+    echo "켜져 있던 방 서버를 껐습니다." >&2
+  else
+    echo "켜져 있는 방 서버를 찾지 못했습니다. 새로 켭니다." >&2
+  fi
+fi
 ARGS=(serve)
 if [ "${1:-}" = "--tailscale" ]; then
   TS=""
@@ -24,5 +38,6 @@ if [ "${1:-}" = "--tailscale" ]; then
   ARGS+=(--host "$IP" --url "http://$IP:8800")
 fi
 echo "방 코드: $SRV" >&2
+mkdir -p "$(dirname "$PIDFILE")"; echo $$ > "$PIDFILE"
 export ANNEX_LAUNCHER="~/.config/annex/start-room.sh"
 exec node "$SRV" "${ARGS[@]}"
