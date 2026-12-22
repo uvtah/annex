@@ -7,7 +7,7 @@ Claude Code를 효율적으로 쓰도록 도와주는 도구입니다.
 먼저 [Claude Code를 설치](guide/README.md#2-설치)합니다. 그다음 Claude Code 안에서 아래 두 줄을 한 줄씩 입력합니다.
 
 ```
-/plugin marketplace add uvtah/annex-kit
+/plugin marketplace add uvtah/annex
 /plugin install annex@annex
 ```
 
