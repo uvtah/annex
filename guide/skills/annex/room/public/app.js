@@ -60,7 +60,7 @@ async function pickTeam(t) {
 
 async function boot() {
   me = await api('/api/me');
-  api('/api/version').then((v) => { if (v.update) { const b = $('upd'); b.textContent = `새 버전(${v.latest})이 있어요. Claude Code에서 "방 업데이트해 줘"라고 말하세요. (지금 ${v.current})`; b.hidden = false; } }).catch(() => {});
+  api('/api/version').then((v) => { if (v.update) { const b = $('upd'); b.textContent = `새 버전(${v.latest})이 있어요. Claude Code에서 "방 업데이트해 줘"라고 말하세요. 서버를 다시 켜야 적용돼요. (지금 ${v.current})`; b.hidden = false; } }).catch(() => {});
   $('who').textContent = me.name + (me.role === 'owner' ? ' (방 주인)' : '');
   const teams = await api('/api/teams');
   $('chs').innerHTML = teams.map((t) => `<div class="ch" data-t="${esc(t)}"># ${esc(t)}</div>`).join('') || '<div class="meta" style="padding:6px 16px">방이 없어요. 터미널에서 agmsg로 팀을 만들어 주세요</div>';
