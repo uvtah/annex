@@ -362,3 +362,9 @@ button.send{border:1px solid transparent;box-shadow:inset .5px .5px 0 rgba(255,2
 
 /* 굴절 시험(크롬 계열만, refract.js가 html.lg를 붙인다): 40px 원형 버튼의 가장자리에서 뒤쪽이 휘어 보인다 */
 html.lg #at,html.lg #photo,html.lg #rphoto,html.lg #emo,html.lg #remo,html.lg #menu,html.lg #expand,html.lg #collapse,html.lg #a2hs,html.lg #phone,html.lg #th-close{-webkit-backdrop-filter:blur(2px) url(#lg-40) saturate(190%);backdrop-filter:blur(2px) url(#lg-40) saturate(190%)}
+
+/* ---------- 위계: 상위 버튼만 유리, 글 아래 버튼(Reply, Bookmark)은 평평한 버튼 ---------- */
+.tools button{background:var(--card);border:1px solid var(--line);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;transition:background .15s}
+.tools button:hover{background:var(--hover)}
+.tools button:active{transform:none}
+.tools button[aria-pressed="true"]{background:var(--chip);border-color:var(--acc);color:var(--acc)}

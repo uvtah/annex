@@ -47,9 +47,5 @@
   }
   const ro = new ResizeObserver((list) => list.forEach((e) => fit(e.target)));
   document.querySelectorAll('#t, #rt, .search input, #live').forEach((el) => ro.observe(el));
-  // 글 아래 버튼(Reply, Bookmark)은 목록이 다시 그려질 때마다 새로 생기므로, 새로 생긴 것만 찾아서 지켜본다
-  const seen = () => document.querySelectorAll('.tools button:not([data-lg])').forEach((b) => { b.dataset.lg = '1'; ro.observe(b); });
-  new MutationObserver(seen).observe(document.body, { childList: true, subtree: true });
-  seen();
   document.documentElement.classList.add('lg');
 })();
