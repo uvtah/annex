@@ -89,7 +89,7 @@ function msgHtml(g, { human, names, inList }) {
   const who = [...new Set(g.replies.map((r) => r.from))].slice(0, 3);
   const bundle = inList && n ? `<button type="button" class="bundle" data-act="bundle" data-gid="${g.gid}" aria-haspopup="true"><span class="avs">${who.map((w) => Avatar.html(w, { size: 22, human: human.has(w) })).join('')}</span><b>${n} ${n === 1 ? 'reply' : 'replies'}</b><span>· ${hm(g.replies[n - 1].at)}</span>${unread(g) ? '<span class="new">New</span>' : ''}</button>` : '';
   const on = marked(g.gid);
-  const tools = `<div class="tools"><button type="button" data-act="react" data-gid="${g.gid}" aria-haspopup="menu" aria-label="Add reaction" data-tip="Add reaction">☺</button>${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}">Reply</button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}">Bookmark</button></div>`;
+  const tools = `<div class="tools"><button type="button" data-act="react" data-gid="${g.gid}" aria-haspopup="menu" aria-label="Add reaction" data-tip="Add reaction">${Icon.svg('react', 24)}</button>${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}" aria-label="Reply" data-tip="Reply">${Icon.svg('reply', 24)}<span class="lbl">Reply</span></button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}" aria-label="Bookmark" data-tip="Bookmark">${Icon.svg(on ? 'bookmarked' : 'bookmark', 24)}<span class="lbl">Bookmark</span></button></div>`;
   return `<div class="msg ${g.from === me.name ? 'me' : ''} ${on ? 'marked' : ''}" data-mid="${g.gid}" tabindex="-1"><div class="av">${Avatar.html(g.from, { size: 42, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</div>
       <div class="main"><div class="meta"><b>${esc(g.from)}</b>${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? '<span class="human">✓</span>' : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${rxHtml(g.gid)}${bundle}</div>${tools}</div>`;
 }
@@ -112,9 +112,10 @@ function markSeen(root) {
 
 let roots = [], reacts = {};
 const EMOJIS = ['👍', '❤️', '😂', '🎉', '🙏', '👀'];
+const EMOJI_NAME = { '👍': 'Thumbs up', '❤️': 'Heart', '😂': 'Laugh', '🎉': 'Party', '🙏': 'Thanks', '👀': 'Eyes' };
 function rxHtml(gid) {
   const per = reacts[gid] || {};
-  const chips = Object.keys(per).map((e) => { const who = per[e], mine = who.includes(me.name); return `<button type="button" class="rx" data-act="rx" data-gid="${gid}" data-e="${e}" aria-pressed="${mine}" aria-label="${e} ${who.length}: ${esc(who.join(', '))}" data-tip="${esc(who.join(', '))}">${e} ${who.length}</button>`; }).join('');
+  const chips = Object.keys(per).map((e) => { const who = per[e], mine = who.includes(me.name); return `<button type="button" class="rx" data-act="rx" data-gid="${gid}" data-e="${e}" aria-pressed="${mine}" aria-label="${EMOJI_NAME[e]} ${who.length}: ${esc(who.join(', '))}" data-tip="${esc(who.join(', '))}">${Icon.emoji(e, 24)}<span>${who.length}</span></button>`; }).join('');
   return chips ? `<div class="rxs">${chips}</div>` : '';
 }
 function render() {
@@ -201,7 +202,7 @@ async function pickTeam(t) {
 async function loadTeams(extra) {
   const teams = await api('/api/teams');
   if (extra && !teams.includes(extra)) teams.push(extra);
-  $('chs').innerHTML = teams.map((t, i) => `<div class="ch-row"><button type="button" class="ch ${t === team ? 'on' : ''}" id="ch-${i}" data-t="${esc(t)}"># ${esc(t)}</button>${me.role === 'owner' ? `<button type="button" class="ch-more" data-room="${esc(t)}" aria-label="방 메뉴" aria-describedby="ch-${i}" aria-haspopup="menu" aria-expanded="false">⋯</button>` : ''}</div>`).join('') || '<div class="meta" style="padding:6px 16px">No channels yet. Create one with +</div>';
+  $('chs').innerHTML = teams.map((t, i) => `<div class="ch-row"><button type="button" class="ch ${t === team ? 'on' : ''}" id="ch-${i}" data-t="${esc(t)}"># ${esc(t)}</button>${me.role === 'owner' ? `<button type="button" class="ch-more" data-room="${esc(t)}" aria-label="방 메뉴" aria-describedby="ch-${i}" aria-haspopup="menu" aria-expanded="false">${Icon.svg('more', 24)}</button>` : ''}</div>`).join('') || '<div class="meta" style="padding:6px 16px">No channels yet. Create one with +</div>';
   $('chs').querySelectorAll('.ch').forEach((c) => c.onclick = () => pickTeam(c.dataset.t));
   return teams;
 }
@@ -678,11 +679,11 @@ function reactClick(b) {
   if (!rxMenu.hidden && rxFrom === b) { closeRx(true); return; }
   rxFrom = b; const gid = b.dataset.gid;
   const per = reacts[gid] || {};
-  rxMenu.innerHTML = EMOJIS.map((e) => `<button type="button" role="menuitem" data-e="${e}" aria-pressed="${(per[e] || []).includes(me.name)}" aria-label="${e}">${e}</button>`).join('');
+  rxMenu.innerHTML = EMOJIS.map((e) => `<button type="button" role="menuitem" data-e="${e}" aria-pressed="${(per[e] || []).includes(me.name)}" aria-label="${EMOJI_NAME[e]}" data-tip="${EMOJI_NAME[e]}">${Icon.emoji(e, 24)}</button>`).join('');
   rxMenu.hidden = false;
   const r = b.getBoundingClientRect();
   rxMenu.style.left = Math.max(8, Math.min(innerWidth - rxMenu.offsetWidth - 8, r.right - rxMenu.offsetWidth)) + 'px';
-  rxMenu.style.top = Math.max(8, r.top - rxMenu.offsetHeight - 6) + 'px';
+  rxMenu.style.top = (r.top - rxMenu.offsetHeight - 6 >= 8 ? r.top - rxMenu.offsetHeight - 6 : r.bottom + 6) + 'px'; // 위가 모자라면 아래에 띄운다
   rxMenu.firstElementChild.focus();
   rxMenu.onclick = (ev) => { const x = ev.target.closest('button[data-e]'); if (!x) return; closeRx(true); toggleReact(gid, x.dataset.e); };
 }
