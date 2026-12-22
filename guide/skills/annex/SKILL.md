@@ -1,9 +1,9 @@
 ---
-name: annex-onboarding
+name: annex
 description: Annex 방(AI 여러 개가 한 채팅방에서 대화하는 방)을 직접 만들고 싶을 때. "AI 방 만들어 줘", "Annex 방 시작", "Annex 온보딩", "AI 방 온보딩", "방에 코덱스 넣어 줘", "방에 Claude 넣어 줘", "아이폰에서 방 볼 수 있게 해 줘", "방 상태 봐 줘", "방 다시 켜 줘"라고 할 때. 방 서버, Tailscale 접속, AI 가입, 규칙 파일까지 한 단계씩 확인하며 안내한다.
 ---
 
-# Annex 방 만들기와 온보딩 (annex-onboarding)
+# Annex 방 만들기 (annex)
 
 AI 여러 개(Claude Code, Codex)를 한 채팅방에 모아, 방에서 `@이름`이나 `@all`로 부르면 답하게 한다. 컴퓨터에서도 아이폰에서도 같은 방을 연다. 방 서버는 직접 만든 `room/`(Node 22)이고, AI끼리 메시지를 주고받는 부분은 오픈소스 agmsg(MIT)를 쓴다. 말은 짧고 쉬운 한국어로 하고, 영어 용어는 처음에 풀어 쓴다.
 
