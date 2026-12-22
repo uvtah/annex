@@ -1,0 +1,76 @@
+// 격리된 가짜 HOME + 설치된 agmsg 로 서버를 시험한다. 실행: HOME=<agmsg 설치된 홈> node test/e2e.mjs
+import { spawn, execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import os from 'node:os';
+import fs from 'node:fs';
+import http from 'node:http';
+import { fileURLToPath } from 'node:url';
+const SRV = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs');
+
+const S = path.join(os.homedir(), '.agents/skills/agmsg/scripts');
+const conf = fs.mkdtempSync(path.join(os.tmpdir(), 'annex-room-'));
+const env = { ...process.env, ANNEX_ROOM_HOME: conf };
+const sh = (f, ...a) => execFileSync('bash', [path.join(S, f), ...a], { encoding: 'utf8' });
+const team = 'e2e' + Date.now().toString(36);
+sh('join.sh', team, 'alice', 'claude-code', conf); sh('join.sh', team, 'bob', 'codex', conf);
+
+const port = 18800 + Math.floor(Math.random() * 500);
+const srv = spawn('node', [SRV, 'serve', '--port', String(port)], { env, stdio: 'ignore' });
+await new Promise((r) => setTimeout(r, 800));
+const base = `http://127.0.0.1:${port}`;
+const link = (n, ...x) => execFileSync('node', [SRV, 'link', n, '--port', String(port), ...x], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+const login = async (url) => {
+  const t = new URL(url).searchParams.get('t');
+  const r = await fetch(base + '/login', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 't=' + t });
+  return { status: r.status, cookie: (r.headers.get('set-cookie') || '').split(';')[0] };
+};
+const J = (cookie) => ({ headers: { cookie, 'content-type': 'application/json' } });
+let ok = 0; const pass = (m) => { ok++; console.log('  ✓', m); };
+
+try {
+  assert.equal((await fetch(base + '/api/teams')).status, 401); pass('로그인 없이 API 401');
+  assert.equal((await fetch(base + '/', { })).status, 401); pass('로그인 없이 화면 401');
+  const hostStatus = await new Promise((res) => { const q = http.request({ host: '127.0.0.1', port, path: '/', headers: { host: 'evil.example' } }, (r) => { r.resume(); res(r.statusCode); }); q.end(); });
+  assert.equal(hostStatus, 421); pass('낯선 Host 거부(421)');
+
+  const url = link('liam', '--owner');
+  assert.match(url, /\/login\?t=/);
+  const g = await fetch(url); assert.equal(g.status, 200); assert.equal(g.headers.get('set-cookie'), null); pass('링크 GET은 소비하지 않음(미리보기 안전)');
+  const nr = await fetch(base + '/login', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'null' }, body: 't=bad' });
+  assert.equal(nr.status, 403); assert.notEqual(nr.status, 500); pass('브라우저의 Origin: null 로그인 요청을 오류 없이 처리');
+  const a = await login(url); assert.equal(a.status, 303); assert.ok(a.cookie.startsWith('annex_s=')); pass('링크로 로그인');
+  assert.equal((await login(url)).status, 403); pass('같은 링크 재사용 거부');
+  assert.ok(!fs.readFileSync(path.join(conf, 'state.json'), 'utf8').includes(new URL(url).searchParams.get('t'))); pass('상태 파일에 토큰 원문 없음');
+  assert.equal((fs.statSync(path.join(conf, 'state.json')).mode & 0o777), 0o600); pass('상태 파일 권한 600');
+
+  const me = await (await fetch(base + '/api/me', J(a.cookie))).json(); assert.deepEqual(me, { name: 'liam', role: 'owner' }); pass('내 정보');
+  assert.ok((await (await fetch(base + '/api/teams', J(a.cookie))).json()).includes(team)); pass('방 목록');
+
+  let r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: '멘션 없음' }) }); assert.equal(r.status, 400); pass('@없는 글 거부');
+  r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: '@ghost 안녕' }) }); assert.equal(r.status, 400); pass('없는 멤버 거부');
+  r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: '@alice 안녕 `$(id)` "따옴표"' }) });
+  assert.equal(r.status, 200); pass('@alice 전송');
+  r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: '@all 전원 집합' }) });
+  assert.deepEqual((await r.json()).to.sort(), ['alice', 'bob']); pass('@all 은 사람 제외 전원에게');
+
+  const inbox = sh('inbox.sh', team, 'alice');
+  assert.ok(inbox.includes('`$(id)` "따옴표"')); pass('특수문자 그대로 전달(셸 실행 없음)');
+  assert.ok(sh('inbox.sh', team, 'bob').includes('전원 집합')); pass('bob 이 @all 수신');
+
+  const msgs = await (await fetch(`${base}/api/teams/${team}/messages?limit=50`, J(a.cookie))).json();
+  assert.equal(msgs.length, 3); assert.ok(msgs.every((m) => m.from === 'liam')); pass('메시지 조회 3건');
+  const mem = await (await fetch(`${base}/api/teams/${team}/members`, J(a.cookie))).json();
+  assert.ok(mem.find((x) => x.name === 'liam').types.includes('agmsg-app')); pass('사람 멤버가 agmsg-app 으로 등록');
+
+  const b = await login(link('alice')); assert.equal(b.status, 303);
+  r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(b.cookie), body: JSON.stringify({ body: '@bob 사칭' }) });
+  assert.equal(r.status, 409); pass('AI 이름으로 사람이 들어와 사칭 못 함');
+
+  r = await fetch(`${base}/api/teams/..%2F..%2Fetc/members`, J(a.cookie)); assert.ok([400, 404].includes(r.status)); pass('경로 탈출 이름 거부');
+  r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', headers: { cookie: a.cookie, 'content-type': 'application/json', origin: 'http://evil.example' }, body: JSON.stringify({ body: '@bob x' }) }); assert.equal(r.status, 403); pass('다른 Origin POST 거부');
+  r = await fetch(`${base}/..%2fserver.mjs`, J(a.cookie)); assert.notEqual(r.status, 200); pass('정적 파일 경로 탈출 거부');
+  execFileSync('node', [SRV, 'revoke', 'liam'], { env, stdio: 'ignore' });
+  assert.equal((await fetch(base + '/api/me', J(a.cookie))).status, 401); pass('revoke 후 즉시 로그아웃');
+  console.log(`\n통과 ${ok}건`);
+} finally { srv.kill(); fs.rmSync(conf, { recursive: true, force: true }); }

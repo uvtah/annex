@@ -1,0 +1,241 @@
+#!/usr/bin/env node
+// Annex 방 — agmsg 위에 얹는 웹 채팅방. 외부 패키지 없음(Node 22+).
+// agmsg는 scripts/ 를 통해서만 읽고 쓴다(docs/building-on-agmsg.md 규칙).
+import http from 'node:http';
+import { execFile } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HOME = os.homedir();
+const CONF = process.env.ANNEX_ROOM_HOME || path.join(HOME, '.config', 'annex', 'room');
+const STATE = path.join(CONF, 'state.json');
+const SCRIPTS = process.env.AGMSG_SCRIPTS || path.join(HOME, '.agents', 'skills', 'agmsg', 'scripts');
+const PUB = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
+const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/;
+const DAY = 86400e3;
+
+// ---------- 상태(해시만 저장) ----------
+const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const newToken = () => crypto.randomBytes(32).toString('base64url');
+function readState() {
+  try { return JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch { return { url: '', links: [], sessions: [] }; }
+}
+function writeState(s) {
+  fs.mkdirSync(CONF, { recursive: true, mode: 0o700 });
+  const tmp = STATE + '.' + process.pid + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
+  fs.renameSync(tmp, STATE);
+}
+function prune(s) {
+  const now = Date.now();
+  s.links = s.links.filter((l) => l.exp > now);
+  s.sessions = s.sessions.filter((x) => x.exp > now);
+  return s;
+}
+function makeLink(name, role) {
+  if (!NAME_RE.test(name)) throw new Error('이름은 영문·숫자·_- 로 1~32자여야 합니다');
+  const s = prune(readState());
+  const t = newToken();
+  s.links.push({ h: sha(t), name, role, exp: Date.now() + DAY });
+  writeState(s);
+  return t;
+}
+
+// ---------- agmsg 호출(셸 없이 execFile) ----------
+function run(file, args, stdin) {
+  return new Promise((resolve, reject) => {
+    const cp = execFile('bash', [path.join(SCRIPTS, file), ...args],
+      { timeout: 15000, maxBuffer: 8e6, env: process.env },
+      (e, so, se) => (e ? reject(Object.assign(e, { se })) : resolve(so)));
+    if (stdin !== undefined) cp.stdin.end(stdin);
+  });
+}
+const jsonl = (t) => t.split('\n').filter(Boolean).map((l) => JSON.parse(l));
+const cache = new Map();
+async function cached(key, ttl, fn) {
+  const c = cache.get(key);
+  if (c && Date.now() - c.at < ttl) return c.v;
+  const v = await fn();
+  cache.set(key, { at: Date.now(), v });
+  return v;
+}
+const listTeams = () => cached('teams', 1000, async () => jsonl(await run('api.sh', ['get', 'teams'])).map((x) => x.name));
+const listMembers = (t) => cached('m:' + t, 1000, async () => jsonl(await run('api.sh', ['get', 'teams', t, 'members'])));
+const listMessages = (t, limit) => cached(`msg:${t}:${limit}`, 700, async () =>
+  jsonl(await run('api.sh', ['get', 'teams', t, 'messages', '--limit', String(limit)])));
+
+// ---------- 인증 ----------
+function cookies(req) {
+  const o = {};
+  for (const p of (req.headers.cookie || '').split(';')) {
+    const i = p.indexOf('=');
+    if (i > 0) o[p.slice(0, i).trim()] = p.slice(i + 1).trim();
+  }
+  return o;
+}
+function sessionOf(req) {
+  const t = cookies(req).annex_s;
+  if (!t) return null;
+  const h = sha(t), now = Date.now();
+  return readState().sessions.find((x) => x.h === h && x.exp > now) || null;
+}
+const fails = new Map();
+function tooMany(ip) {
+  const f = fails.get(ip) || { n: 0, at: Date.now() };
+  if (Date.now() - f.at > 600e3) { f.n = 0; f.at = Date.now(); }
+  fails.set(ip, f);
+  return f.n >= 10;
+}
+
+// ---------- HTTP ----------
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.css': 'text/css' };
+function send(res, code, body, headers = {}) {
+  const isObj = typeof body === 'object' && !Buffer.isBuffer(body);
+  res.writeHead(code, {
+    'content-type': isObj ? 'application/json; charset=utf-8' : 'text/html; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'same-origin',
+    'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
+    ...headers,
+  });
+  res.end(isObj ? JSON.stringify(body) : body);
+}
+function readBody(req, max = 16384) {
+  return new Promise((resolve, reject) => {
+    let n = 0; const chunks = [];
+    req.on('data', (c) => { n += c.length; if (n > max) { reject(new Error('too large')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+const loginPage = (token, err) => `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Annex 입장</title>
+<body style="font-family:system-ui;max-width:420px;margin:12vh auto;padding:0 20px">
+<h2>방에 들어가기</h2>${err ? `<p style="color:#b00">${err}</p>` : ''}
+<p>이 링크는 한 번만 쓸 수 있어요. 버튼을 누르면 이 기기가 방에 등록됩니다.</p>
+<form method=post action=/login><input type=hidden name=t value="${token.replace(/[^A-Za-z0-9_-]/g, '')}">
+<button style="font-size:18px;padding:12px 24px">입장</button></form></body>`;
+
+export function createServer({ allowHosts = [], secure = false } = {}) {
+  const hosts = new Set(['localhost', '127.0.0.1', '[::1]', ...allowHosts]);
+  return http.createServer(async (req, res) => {
+    try {
+      const host = (req.headers.host || '').replace(/:\d+$/, '');
+      if (!hosts.has(host)) return send(res, 421, 'bad host');
+      const u = new URL(req.url, 'http://x');
+      const ip = req.socket.remoteAddress || '';
+
+      if (req.method === 'POST') {
+        const o = req.headers.origin;
+        let oh = null; try { oh = o ? new URL(o).host : undefined; } catch { oh = null; }
+        // /login 은 비밀 토큰이 있어야 하므로 Origin: null(브라우저가 숨길 때)도 허용
+        if (o && oh !== req.headers.host && !(o === 'null' && u.pathname === '/login')) return send(res, 403, { error: 'origin' });
+      }
+
+      if (u.pathname === '/login') {
+        if (req.method === 'GET') return send(res, 200, loginPage(u.searchParams.get('t') || ''));
+        if (req.method === 'POST') {
+          if (tooMany(ip)) return send(res, 429, loginPage('', '잠시 뒤에 다시 시도해 주세요'));
+          const t = new URLSearchParams(await readBody(req)).get('t') || '';
+          const s = prune(readState());
+          const h = sha(t);
+          const i = s.links.findIndex((l) => l.h === h);
+          if (i < 0) { fails.get(ip).n++; return send(res, 403, loginPage('', '만료되었거나 이미 쓴 링크입니다')); }
+          const [link] = s.links.splice(i, 1);
+          const sess = newToken();
+          s.sessions.push({ h: sha(sess), name: link.name, role: link.role, exp: Date.now() + 30 * DAY });
+          writeState(s);
+          return send(res, 303, '', { location: '/', 'set-cookie': `annex_s=${sess}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${30 * 86400}${secure ? '; Secure' : ''}` });
+        }
+      }
+
+      if (u.pathname.startsWith('/api/')) {
+        const me = sessionOf(req);
+        if (!me) return send(res, 401, { error: '로그인이 필요합니다' });
+        if (u.pathname === '/api/me') return send(res, 200, { name: me.name, role: me.role });
+        if (u.pathname === '/api/teams') return send(res, 200, await listTeams());
+        const m = u.pathname.match(/^\/api\/teams\/([^/]+)\/(members|messages)$/);
+        if (!m) return send(res, 404, { error: 'not found' });
+        const team = decodeURIComponent(m[1]);
+        if (!NAME_RE.test(team) || !(await listTeams()).includes(team)) return send(res, 404, { error: '없는 방입니다' });
+        if (m[2] === 'members' && req.method === 'GET') return send(res, 200, await listMembers(team));
+        if (m[2] === 'messages' && req.method === 'GET') {
+          const limit = Math.min(Math.max(parseInt(u.searchParams.get('limit') || '100', 10) || 100, 1), 300);
+          return send(res, 200, await listMessages(team, limit));
+        }
+        if (m[2] === 'messages' && req.method === 'POST') {
+          if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+          const { body } = JSON.parse((await readBody(req)) || '{}');
+          if (typeof body !== 'string' || !body.trim() || body.length > 4000) return send(res, 400, { error: '메시지는 1~4000자여야 합니다' });
+          const members = await run('api.sh', ['get', 'teams', team, 'members']).then(jsonl);
+          const mine = members.find((x) => x.name === me.name);
+          if (mine && !mine.types.includes('agmsg-app')) return send(res, 409, { error: '이 이름은 이미 AI가 쓰고 있어요' });
+          const names = new Set();
+          for (const x of body.matchAll(/@([A-Za-z0-9][A-Za-z0-9_-]*)/g)) names.add(x[1]);
+          if (!names.size) return send(res, 400, { error: '@이름 또는 @all 로 누구를 부를지 적어 주세요' });
+          let targets;
+          if (names.has('all')) targets = members.map((x) => x.name).filter((n) => n !== me.name);
+          else {
+            const known = new Set(members.map((x) => x.name));
+            const bad = [...names].filter((n) => !known.has(n));
+            if (bad.length) return send(res, 400, { error: '없는 멤버: ' + bad.map((b) => '@' + b).join(' ') });
+            targets = [...names].filter((n) => n !== me.name);
+          }
+          if (!targets.length) return send(res, 400, { error: '보낼 대상이 없어요' });
+          if (!mine) { await run('join.sh', [team, me.name, 'agmsg-app', CONF]); cache.clear(); }
+          for (const to of targets) await run('send.sh', [team, me.name, to, '--body', '-'], body);
+          cache.clear();
+          return send(res, 200, { ok: true, to: targets });
+        }
+        return send(res, 405, { error: 'method' });
+      }
+
+      // 정적 파일
+      let f = u.pathname === '/' ? '/index.html' : u.pathname;
+      const full = path.normalize(path.join(PUB, f));
+      if (!full.startsWith(PUB + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return send(res, 404, 'not found');
+      if (f === '/index.html' && !sessionOf(req)) return send(res, 401, '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body style="font-family:system-ui;max-width:420px;margin:12vh auto;padding:0 20px"><h2>로그인 링크가 필요해요</h2><p>방을 연 기기의 터미널에서 <code>node server.mjs link 내이름</code> 으로 일회용 링크를 만들어 주세요.</p>');
+      res.writeHead(200, { 'content-type': MIME[path.extname(full)] || 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" });
+      fs.createReadStream(full).pipe(res);
+    } catch (e) {
+      send(res, 500, { error: String(e.se || e.message || e).slice(0, 300) });
+    }
+  });
+}
+
+// ---------- CLI ----------
+function arg(argv, flag, def) { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : def; }
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [cmd, ...rest] = process.argv.slice(2);
+  if (cmd === 'serve') {
+    const port = parseInt(arg(rest, '--port', '8800'), 10);
+    const bind = arg(rest, '--host', '127.0.0.1');
+    const url = arg(rest, '--url', '');
+    const allow = rest.flatMap((x, i) => (x === '--allow-host' ? [rest[i + 1]] : []));
+    let secure = false;
+    if (url) { const uu = new URL(url); allow.push(uu.hostname); secure = uu.protocol === 'https:'; }
+    const s = readState(); if (url) { s.url = url; writeState(s); }
+    createServer({ allowHosts: allow, secure }).listen(port, bind, () => {
+      console.log(`Annex 방 실행 중: http://${bind}:${port}  (agmsg: ${SCRIPTS})`);
+      if (!prune(readState()).sessions.length) console.log('아직 로그인한 사람이 없어요. 다른 터미널에서: node server.mjs link <내이름> --owner');
+    });
+  } else if (cmd === 'link') {
+    const name = rest.find((x) => !x.startsWith('--'));
+    if (!name) { console.error('사용법: node server.mjs link <이름> [--owner]'); process.exit(2); }
+    const t = makeLink(name, rest.includes('--owner') ? 'owner' : 'member');
+    const base = (readState().url || `http://localhost:${arg(rest, '--port', '8800')}`).replace(/\/$/, '');
+    console.log(`${base}/login?t=${t}`);
+    console.error('이 링크는 한 번만 쓸 수 있고 24시간 안에 써야 해요. 받은 사람이 이 이름으로 방에 들어옵니다. 채팅창이나 AI에게 붙여 넣지 마세요.');
+  } else if (cmd === 'sessions') {
+    for (const x of prune(readState()).sessions) console.log(x.name, x.role, new Date(x.exp).toISOString());
+  } else if (cmd === 'revoke') {
+    const s = readState(); const n = rest[0];
+    s.sessions = s.sessions.filter((x) => x.name !== n); s.links = s.links.filter((x) => x.name !== n); writeState(s);
+    console.log(`${n} 의 로그인과 링크를 모두 지웠습니다`);
+  } else {
+    console.log('사용법: node server.mjs serve [--port 8800] [--host 127.0.0.1] [--url https://주소] [--allow-host 이름]\n       node server.mjs link <이름> [--owner]\n       node server.mjs sessions | revoke <이름>');
+  }
+}

@@ -131,6 +131,7 @@ Claude Code를 효율적으로 쓰도록 도와주는 도구입니다.
 ## 더 보기
 - [설치 안내서](guide/README.md)
 - [처음 30분 실습](guide/ONBOARDING.md)
+- [AI와 사람이 한 방에서 대화하는 웹 채팅방](room/README.md) (agmsg 기반)
 
 ## 라이선스
 [MIT](LICENSE)입니다. 저작권 표시와 라이선스 문구를 남기면 자유롭게 쓰고, 고치고, 나눌 수 있습니다.

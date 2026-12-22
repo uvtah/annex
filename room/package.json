@@ -1,0 +1,1 @@
+{"name":"annex-room","version":"0.1.0","private":true,"type":"module","license":"MIT","engines":{"node":">=22"},"scripts":{"start":"node server.mjs serve","test":"node test/e2e.mjs"}}
