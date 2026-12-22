@@ -326,6 +326,14 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           writeState(st);
           return send(res, 200, { ok: true });
         }
+        if (u.pathname === '/api/phone-link' && req.method === 'POST') {
+          // 내 이름으로 한 번만 쓰는 로그인 링크를 만든다(다른 기기에서 열기용). 아직 안 쓴 링크가 많으면 거절한다
+          const st = readState();
+          if (prune(st).links.filter((l) => l.name === me.name).length >= 10) return send(res, 429, { error: '아직 안 쓴 링크가 너무 많아요. 하루 뒤에 다시 만들어 주세요' });
+          const base = (st.url || `${secure ? 'https' : 'http'}://${req.headers.host}`).replace(/\/$/, '');
+          const t = makeLink(me.name, me.role);
+          return send(res, 200, { url: `${base}/login?t=${t}`, https: base.startsWith('https:') }, { 'cache-control': 'no-store' });
+        }
         if (u.pathname === '/api/teams') return send(res, 200, await listTeams());
         if (u.pathname === '/api/upload' && req.method === 'POST') {
           const ut = u.searchParams.get('team') || '';

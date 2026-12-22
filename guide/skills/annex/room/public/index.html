@@ -23,7 +23,7 @@
   <button type="button" id="bmnav" class="ch">Bookmarks<span class="count" id="bmcount"></span></button>
   <div class="sec sec-row"><span>Channels</span><button type="button" id="add" aria-label="Create channel" aria-haspopup="dialog">+</button></div><div id="chs"></div>
   <div class="sec">Members</div><div id="mems"></div>
-  <div class="me-foot" id="who"></div>
+  <div class="me-foot"><div id="who"></div><button type="button" id="phone" aria-label="Open on phone" aria-haspopup="dialog" title="Open on phone"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></button></div>
 </aside>
 <main>
   <header><button id="menu" aria-label="Menu">☰</button><b id="title">#</b><span id="live">Connecting</span></header>
@@ -83,6 +83,16 @@
     </form>
   </div>
 </div>
+<div id="ph-back" class="back" hidden>
+  <div id="ph" role="dialog" aria-modal="true" aria-labelledby="ph-title" aria-describedby="ph-note">
+    <h2 id="ph-title">Open on phone</h2>
+    <div id="ph-qr" role="img" aria-label="QR 코드"></div>
+    <p id="ph-note">아이폰 카메라로 QR을 비추거나, 링크를 복사해 휴대폰으로 보내세요. 한 번만 쓸 수 있고 24시간 안에 써야 해요. 다른 사람에게 보내지 마세요.</p>
+    <p id="ph-warn"></p>
+    <p id="ph-err" role="alert"></p>
+    <div class="actions"><button type="button" id="ph-copy" disabled>Copy link</button><button type="button" id="ph-close">Close</button></div>
+  </div>
+</div>
 <div id="del-back" class="back" hidden>
   <div id="del" role="dialog" aria-modal="true" aria-labelledby="del-title" aria-describedby="del-warn">
     <h2 id="del-title">방 삭제</h2>
@@ -103,6 +113,7 @@
 </div>
 <div id="announce" class="sr" aria-live="polite"></div>
 <script src="/avatar.js"></script>
+<script src="/qr.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

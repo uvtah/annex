@@ -105,6 +105,12 @@ try {
   r = await fetch(base + '/api/teams/' + nc, { method: 'DELETE', ...J(a.cookie), body: JSON.stringify({ confirm: nc }) }); assert.equal(r.status, 200); pass('방 삭제');
   assert.ok(!(await (await fetch(base + '/api/teams', J(a.cookie))).json()).includes(nc)); pass('지운 방이 목록에서 사라짐');
   r = await fetch(base + '/api/teams/' + nc, { method: 'DELETE', ...J(a.cookie), body: JSON.stringify({ confirm: nc }) }); assert.equal(r.status, 404); pass('없는 방 삭제는 404');
+  // 휴대폰으로 열기: 내 이름으로 한 번만 쓰는 링크
+  r = await fetch(base + '/api/phone-link', { method: 'POST' }); assert.equal(r.status, 401); pass('로그인 없이 휴대폰 링크 거부');
+  r = await fetch(base + '/api/phone-link', { method: 'POST', headers: { cookie: a.cookie } }); assert.equal(r.status, 200);
+  const pl = await r.json(); assert.match(pl.url, /\/login\?t=[0-9A-Za-z_-]{20,}/); pass('휴대폰 링크 만들기');
+  const pj = await login(pl.url); assert.equal(pj.status, 303); assert.ok(pj.cookie.startsWith('annex_s=')); pass('휴대폰 링크로 로그인');
+  assert.equal((await login(pl.url)).status === 303, false); pass('휴대폰 링크는 한 번만 쓸 수 있음');
 
   // 내게 온 글 모아 보기(Activity)와 읽음
   sh('send.sh', team, 'alice', 'liam', '--body-file', (() => { const f = path.join(conf, 'q.txt'); fs.writeFileSync(f, '점심은 어떻게 할까요?'); return f; })());

@@ -327,6 +327,10 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); closePhoto(); }
     return;
   }
+  if (!$('ph-back').hidden) {
+    if (e.key === 'Escape') { e.preventDefault(); closePhone(); }
+    return;
+  }
   if (!$('del-back').hidden) {
     if (e.key === 'Escape') { e.preventDefault(); closeDelete(); }
     return;
@@ -513,7 +517,7 @@ const participants = (root) => {
   return others().map((x) => x.name).filter((n) => all.has(n));
 };
 const coverMain = () => {
-  const dialog = !$('dlg-back').hidden || !$('img-back').hidden || !$('del-back').hidden;
+  const dialog = !$('dlg-back').hidden || !$('img-back').hidden || !$('del-back').hidden || !$('ph-back').hidden;
   const on = dialog || (!!openGid && narrow.matches);
   document.querySelector('main').inert = on; $('side').inert = on; thread.inert = dialog;
 };
@@ -936,6 +940,37 @@ $('act-yes').addEventListener('click', async () => {
     $('err').textContent = `읽음 처리를 못 한 방이 있어요: ${failed.map((t) => '#' + t).join(' ')}`;
   }
   await loadActivity();
+});
+
+// ---------- 휴대폰으로 열기 ----------
+let phoneUrl = '', phoneBusy = false;
+async function openPhone() {
+  if (phoneBusy) return;
+  phoneBusy = true;
+  $('ph-qr').innerHTML = ''; $('ph-err').textContent = ''; $('ph-warn').textContent = ''; $('ph-copy').disabled = true;
+  $('ph-back').hidden = false; coverMain();
+  $('ph-close').focus();
+  try {
+    const r = await api('/api/phone-link', { method: 'POST' });
+    phoneUrl = r.url;
+    const svg = window.QR && QR.svg(phoneUrl);
+    if (svg) $('ph-qr').innerHTML = svg; else $('ph-err').textContent = 'QR을 만들지 못했어요. 링크 복사를 써 주세요';
+    if (!r.https) $('ph-warn').textContent = '이 방은 https가 아니라서 앱으로 설치할 수 없어요. 같은 Tailscale 안에서만 열려요.';
+    $('ph-copy').disabled = false;
+  } catch (er) { $('ph-err').textContent = er.message; }
+  finally { phoneBusy = false; }
+}
+function closePhone() {
+  $('ph-back').hidden = true; coverMain();
+  phoneUrl = ''; $('ph-qr').innerHTML = ''; // 링크는 화면에 남기지 않는다
+  $('phone').focus();
+}
+$('phone').addEventListener('click', openPhone);
+$('ph-close').addEventListener('click', closePhone);
+$('ph-copy').addEventListener('click', async () => {
+  if (!phoneUrl) return;
+  try { await navigator.clipboard.writeText(phoneUrl); $('ph-err').textContent = ''; say('링크를 복사했어요'); $('ph-copy').textContent = 'Copied'; setTimeout(() => { $('ph-copy').textContent = 'Copy link'; }, 1500); }
+  catch { $('ph-err').textContent = '복사하지 못했어요. QR을 써 주세요'; }
 });
 
 // ---------- 방 메뉴와 방 삭제 ----------
