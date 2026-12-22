@@ -240,7 +240,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const s = readState(); if (url) { s.url = url; writeState(s); }
     createServer({ allowHosts: allow, secure }).listen(port, bind, () => {
       console.log(`Annex 방 실행 중: http://${bind}:${port}  (agmsg: ${SCRIPTS})`);
-      if (!prune(readState()).sessions.length) console.log('아직 로그인한 사람이 없어요. 다른 터미널에서: node server.mjs link <내이름> --owner');
+      if (!prune(readState()).sessions.length) console.log('아직 로그인한 사람이 없어요. 다른 터미널에서: ' + (process.env.ANNEX_LAUNCHER || 'node server.mjs') + ' link <내이름(영문)> --owner');
     });
   } else if (cmd === 'link') {
     const name = rest.find((x) => !x.startsWith('--'));

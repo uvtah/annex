@@ -24,4 +24,5 @@ if [ "${1:-}" = "--tailscale" ]; then
   ARGS+=(--host "$IP" --url "http://$IP:8800")
 fi
 echo "방 코드: $SRV" >&2
+export ANNEX_LAUNCHER="~/.config/annex/start-room.sh"
 exec node "$SRV" "${ARGS[@]}"
