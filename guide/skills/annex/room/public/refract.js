@@ -13,5 +13,39 @@
     + '<feImage href="' + MAP + '" x="0" y="0" width="40" height="40" preserveAspectRatio="none" result="m"/>'
     + '<feDisplacementMap in="SourceGraphic" in2="m" scale="-34" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>';
   document.body.appendChild(d);
+
+  // 알약(입력창, 검색, 연결 상태)은 크기가 제각각이라, 크기를 잴 때마다 그 크기에 맞는 변위 지도를 캔버스로 그려 필터를 만든다
+  const svg = d.firstChild.querySelector('defs'), made = new Map();
+  function mapUri(w, h, r) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'), im = x.createImageData(w, h), bezel = Math.min(r, 18);
+    const hx = w / 2, hy = h / 2, ix = hx - r, iy = hy - r;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const px = i + 0.5 - hx, py = j + 0.5 - hy, qx = Math.abs(px) - ix, qy = Math.abs(py) - iy;
+      const out = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r; // 안쪽이면 음수
+      let nx = 0, ny = 0;
+      if (qx > 0 && qy > 0) { const l = Math.hypot(qx, qy) || 1; nx = Math.sign(px) * qx / l; ny = Math.sign(py) * qy / l; }
+      else if (qx > qy) nx = Math.sign(px); else ny = Math.sign(py);
+      const t = Math.max(0, 1 + out / bezel), k = t * t; // 가장자리에서 1, 안쪽으로 갈수록 0
+      const o = (j * w + i) * 4; im.data[o] = 128 + nx * k * 127; im.data[o + 1] = 128 + ny * k * 127; im.data[o + 2] = 128; im.data[o + 3] = 255;
+    }
+    x.putImageData(im, 0, 0); return c.toDataURL('image/png');
+  }
+  function fit(el) {
+    const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
+    if (w < 8 || h < 8) return;
+    const r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || h / 2, h / 2), id = 'lg-' + w + 'x' + h;
+    if (!made.has(id)) {
+      if (made.size > 40) { const k = made.keys().next().value; document.getElementById(k)?.remove(); made.delete(k); }
+      const f = document.createElementNS('http://www.w3.org/2000/svg', 'filter');
+      f.id = id; f.setAttribute('filterUnits', 'userSpaceOnUse'); f.setAttribute('x', 0); f.setAttribute('y', 0); f.setAttribute('width', w); f.setAttribute('height', h); f.setAttribute('color-interpolation-filters', 'sRGB');
+      f.innerHTML = '<feImage href="' + mapUri(w, h, r) + '" x="0" y="0" width="' + w + '" height="' + h + '" preserveAspectRatio="none" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="-30" xChannelSelector="R" yChannelSelector="G"/>';
+      svg.appendChild(f); made.set(id, 1);
+    }
+    const v = 'blur(2px) url(#' + id + ') saturate(190%)';
+    el.style.webkitBackdropFilter = v; el.style.backdropFilter = v;
+  }
+  const ro = new ResizeObserver((list) => list.forEach((e) => fit(e.target)));
+  document.querySelectorAll('#t, #rt, .search input, #live').forEach((el) => ro.observe(el));
   document.documentElement.classList.add('lg');
 })();
