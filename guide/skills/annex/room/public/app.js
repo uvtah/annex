@@ -42,6 +42,26 @@ function threadsOf(msgs) {
   return roots;
 }
 
+// 긴 글 접기: 목록, 스레드, 북마크가 같은 부품을 쓴다. 검색은 접힘과 상관없이 전체 본문을 본다
+const unfolded = new Set();
+const isLong = (text) => text.length > 800 || text.split('\n').length > 12;
+const codeLines = (text) => [...text.matchAll(/```[^\n]*\n([\s\S]*?)```/g)].reduce((n, m) => n + m[1].replace(/\n$/, '').split('\n').length, 0);
+function foldHtml(key, text, html) {
+  if (!isLong(text)) return `<div class="body">${html}</div>`;
+  const open = unfolded.has(key), code = codeLines(text);
+  return `<div class="body ${open ? '' : 'fold'}">${html}</div><div class="fold-row">${code ? `<span class="code-n">코드 ${code}줄</span>` : ''}<button type="button" class="more" data-act="fold" data-gid="${esc(key)}" aria-expanded="${open}">${open ? '접기' : '더 보기'}</button></div>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act="fold"]');
+  if (!b) return;
+  const key = b.dataset.gid, open = !unfolded.has(key);
+  if (open) unfolded.add(key); else unfolded.delete(key);
+  // 다시 그리지 않고 그 자리만 바꿔 초점을 지킨다
+  b.parentElement.previousElementSibling.classList.toggle('fold', !open);
+  b.textContent = open ? '접기' : '더 보기';
+  b.setAttribute('aria-expanded', String(open));
+});
+
 function msgHtml(g, { human, names, inList }) {
   const kindOf = (n) => { const m = members.find((x) => x.name === n); if (!m) return ''; if (m.types.includes('agmsg-app')) return ''; const t = m.types[0] || ''; return KIND[t] || t; };
   const to = /(^|\s)@all(\s|$)/.test(g.body) ? '@all' : g.to.map((x) => '@' + x).join(' ');
@@ -53,7 +73,7 @@ function msgHtml(g, { human, names, inList }) {
   const on = marked(g.gid);
   const tools = `<div class="tools">${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}">답글</button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}">북마크</button></div>`;
   return `<div class="msg ${g.from === me.name ? 'me' : ''} ${on ? 'marked' : ''}" data-mid="${g.gid}" tabindex="-1"><div class="av">${Avatar.html(g.from, { size: 42, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</div>
-      <div class="main"><div class="meta"><b>${esc(g.from)}</b>${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? '<span class="human">✓</span>' : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}<div class="body">${body}</div>${bundle}</div>${tools}</div>`;
+      <div class="main"><div class="meta"><b>${esc(g.from)}</b>${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? '<span class="human">✓</span>' : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${bundle}</div>${tools}</div>`;
 }
 const people = () => ({ names: new Set(members.map((x) => x.name)), human: new Set(members.filter((x) => x.types.includes('agmsg-app')).map((x) => x.name)) });
 
@@ -82,10 +102,11 @@ function render() {
   const list = $('list');
   const stick = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
   const top = list.scrollTop;
-  const had = list.contains(document.activeElement) && document.activeElement.dataset.act ? { ...document.activeElement.dataset } : null;
+  const had = list.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
   list.innerHTML = shown.map((g) => msgHtml(g, { names, human, inList: true })).join('') || `<div class="empty">${query ? '찾은 메시지가 없어요' : '아직 메시지가 없어요'}</div>`;
   list.scrollTop = stick ? list.scrollHeight : top;
-  if (had) focusInList(had.gid, had.act);
+  if (had?.act) focusInList(had.gid, had.act);
+  else if (had?.mid) list.querySelector(`[data-mid="${had.mid}"]`)?.focus({ preventScroll: true });
 }
 function focusInList(gid, act) {
   const find = (a) => $('list').querySelector(`[data-gid="${gid}"][data-act="${a}"]`);
@@ -101,8 +122,14 @@ function announce(msgs) {
   if (!fresh.length) return;
   const replies = fresh.filter((m) => REPLY_LINE.test(m.body)).length;
   const text = [fresh.length - replies ? `새 글 ${fresh.length - replies}개` : '', replies ? `새 답글 ${replies}개` : ''].filter(Boolean).join(', ');
-  $('announce').textContent = '';
-  setTimeout(() => { $('announce').textContent = text; }, 100);
+  say(text);
+}
+let said = [], sayTimer = null;
+function say(text) {
+  if (!said.length) $('announce').textContent = '';
+  said.push(text);
+  clearTimeout(sayTimer);
+  sayTimer = setTimeout(() => { $('announce').textContent = said.join(', '); said = []; }, 150);
 }
 
 let stateOf = {};
@@ -138,7 +165,7 @@ async function refresh() {
 
 async function pickTeam(t) {
   closeThread(false);
-  showBookmarkView(false);
+  showView(null);
   team = t; lastSig = ''; members = []; roots = []; seen = null; known = null; $('announce').textContent = ''; closePick(); showTo();
   $('title').textContent = '#' + t; $('side').classList.remove('open');
   document.querySelectorAll('.ch').forEach((c) => c.classList.toggle('on', c.dataset.t === t));
@@ -160,6 +187,8 @@ async function boot() {
   $('who').innerHTML = `${Avatar.html(me.name, { size: 22, human: true })}<span>${esc(me.name)}${me.role === 'owner' ? ' (방 주인)' : ''}</span>`;
   const teams = await loadTeams();
   await loadBookmarks();
+  loadActivity();
+  setInterval(loadActivity, 2500);
   const saved = localStorage.getItem('team');
   if (teams.length) await pickTeam(teams.includes(saved) ? saved : teams[0]);
   setInterval(refresh, 2500);
@@ -284,6 +313,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (!pickMode) {
     if (e.key === 'Escape' && openGid) { e.preventDefault(); closeThread(true); }
+    else if (e.key === 'Escape' && !$('act-confirm').hidden) { e.preventDefault(); closeConfirm(); }
     return;
   }
   const inPicker = e.target === ta || e.target === atBtn || pick.contains(e.target);
@@ -324,7 +354,7 @@ ta.addEventListener('keydown', (e) => {
 const thread = $('thread'), rt = $('rt');
 const narrow = matchMedia('(max-width:760px)');
 const drafts = new Map();
-let openGid = null, opener = null, excluded = new Set(), expanded = false, rootSig = '', repSig = '', chipSig = '', replying = false;
+let openGid = null, opener = null, excluded = new Set(), rootSig = '', repSig = '', chipSig = '', replying = false;
 const openRoot = () => roots.find((r) => r.gid === openGid);
 const participants = (root) => {
   const all = new Set([root, ...root.replies].flatMap((g) => [g.from, ...g.to]));
@@ -379,25 +409,20 @@ function drawChips(root) {
   }
 }
 
+// 패널을 다시 그려도 누르던 버튼에 초점을 되돌린다
+function keepFocus(box, draw) {
+  const { gid, act } = box.contains(document.activeElement) ? document.activeElement.dataset : {};
+  draw();
+  if (act) box.querySelector(`[data-gid="${gid}"][data-act="${act}"]`)?.focus({ preventScroll: true });
+}
+
 function drawRoot(root) {
   const { names, human } = people();
-  const sig = JSON.stringify([root.body, root.to, [...human], stateOf[root.from], expanded, marked(root.gid)]);
+  const sig = JSON.stringify([root.body, root.to, [...human], stateOf[root.from], marked(root.gid)]);
   if (sig === rootSig) return;
   rootSig = sig;
   const box = $('th-root');
-  const had = box.contains(document.activeElement) ? document.activeElement.className || document.activeElement.dataset.act : null;
-  box.innerHTML = msgHtml(root, { names, human, inList: false });
-  if (had === 'mark') box.querySelector('[data-act="mark"]').focus();
-  if (root.body.length <= 200 && root.body.split('\n').length <= 4) return;
-  const body = box.querySelector('.body');
-  body.classList.toggle('fold', !expanded);
-  const more = document.createElement('button');
-  more.type = 'button'; more.className = 'more';
-  more.textContent = expanded ? '접기' : '더 보기';
-  more.setAttribute('aria-expanded', String(expanded));
-  more.addEventListener('click', () => { expanded = !expanded; drawRoot(root); });
-  body.after(more);
-  if (had === 'more') more.focus();
+  keepFocus(box, () => { box.innerHTML = msgHtml(root, { names, human, inList: false }); });
 }
 
 function drawThread() {
@@ -414,9 +439,7 @@ function drawThread() {
     const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     const first = !repSig;
     repSig = sig;
-    const had = $('th-replies').contains(document.activeElement) ? document.activeElement.dataset.gid : null;
-    $('th-replies').innerHTML = root.replies.map((g) => msgHtml(g, { names, human, inList: false })).join('') || '<div class="empty">첫 답글을 남겨 보세요</div>';
-    if (had) $('th-replies').querySelector(`[data-gid="${had}"]`)?.focus({ preventScroll: true });
+    keepFocus($('th-replies'), () => { $('th-replies').innerHTML = root.replies.map((g) => msgHtml(g, { names, human, inList: false })).join('') || '<div class="empty">첫 답글을 남겨 보세요</div>'; });
     if (stick && !first) box.scrollTop = box.scrollHeight;
   }
 }
@@ -426,7 +449,7 @@ function openThread(gid, act) {
   if (openGid) drafts.set(openGid, rt.value);
   closePick();
   openGid = gid; opener = { gid, act };
-  excluded = new Set(); expanded = false; rootSig = repSig = chipSig = '';
+  excluded = new Set(); rootSig = repSig = chipSig = '';
   rt.value = drafts.get(gid) || ''; rt.style.height = 'auto';
   $('th-err').textContent = '';
   thread.hidden = false;
@@ -447,7 +470,8 @@ function closeThread(back) {
 $('list').addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
-  if (b.dataset.act === 'mark') toggleMark(team, b.dataset.gid); else openThread(b.dataset.gid, b.dataset.act);
+  if (b.dataset.act === 'mark') toggleMark(team, b.dataset.gid);
+  else if (b.dataset.act !== 'fold') openThread(b.dataset.gid, b.dataset.act);
 });
 $('th-body').addEventListener('click', (e) => { const b = e.target.closest('[data-act="mark"]'); if (b) toggleMark(team, b.dataset.gid); });
 $('th-close').addEventListener('click', () => closeThread(true));
@@ -525,7 +549,7 @@ $('nf').addEventListener('submit', async (e) => {
 
 // ---------- 북마크 ----------
 let bookmarks = [], bmLoaded = false, bmFailed = false, bmHtml = '';
-const bmOpenBody = new Set(), bmBusy = new Set();
+const bmBusy = new Set();
 const bmKey = (t, gid) => `${t}|${gid}`;
 function marked(gid) { return bookmarks.some((b) => b.team === team && b.gid === gid); }
 const bmRequest = (method, t, gid) => api('/api/bookmarks', { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team: t, gid }) });
@@ -571,26 +595,33 @@ function drawBookmarks() {
   const html = items.map((b) => {
     const key = bmKey(b.team, b.gid);
     const body = String(b.body).replace(REPLY_LINE, '');
-    const long = body.length > 200 || body.split('\n').length > 4;
-    const open = bmOpenBody.has(key);
     const at = new Date(b.at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    return `<article class="bm-item" data-k="${esc(key)}"><div class="meta"><b>${esc(b.from)}</b> · ${esc(at)} · #${esc(b.team)}</div><div class="body ${long && !open ? 'fold' : ''}">${esc(body)}</div><div class="bm-actions">${long ? `<button type="button" data-do="more" aria-expanded="${open}">${open ? '접기' : '더 보기'}</button>` : ''}<button type="button" data-do="remove">북마크 해제</button><button type="button" data-do="go">그 방으로 가기</button></div></article>`;
+    return `<article class="bm-item" data-k="${esc(key)}"><div class="meta"><b>${esc(b.from)}</b> · ${esc(at)} · #${esc(b.team)}</div>${foldHtml(b.gid, body, esc(body))}<div class="bm-actions"><button type="button" data-do="remove">북마크 해제</button><button type="button" data-do="go">그 방으로 가기</button></div></article>`;
   }).join('');
   if (html === bmHtml) return; // 같은 내용이면 다시 그리지 않아 초점을 지킨다
   bmHtml = html;
   $('bm-list').innerHTML = html;
 }
 
-function showBookmarkView(on) {
-  $('bm').hidden = !on; $('list').hidden = on; $('f').hidden = on;
-  if (on) $('bmnav').setAttribute('aria-current', 'page'); else $('bmnav').removeAttribute('aria-current');
-  $('bmnav').classList.toggle('on', on);
+let view = null; // null = 대화, 'bm' = 북마크, 'act' = 활동
+function showView(v) {
+  view = v;
+  $('list').hidden = !!v; $('f').hidden = !!v;
+  for (const [name, box, nav] of [['bm', 'bm', 'bmnav'], ['act', 'act', 'actnav']]) {
+    $(box).hidden = v !== name;
+    $(nav).classList.toggle('on', v === name);
+    if (v === name) $(nav).setAttribute('aria-current', 'page'); else $(nav).removeAttribute('aria-current');
+  }
+  $('act-confirm').hidden = true;
+}
+function enterView(v, title) {
+  closeThread(false); closePick();
+  showView(v);
+  document.querySelectorAll('#chs .ch').forEach((c) => c.classList.remove('on'));
+  $('title').textContent = title; $('err').textContent = ''; $('side').classList.remove('open');
 }
 async function openBookmarks() {
-  closeThread(false); closePick();
-  showBookmarkView(true);
-  document.querySelectorAll('#chs .ch').forEach((c) => c.classList.remove('on'));
-  $('title').textContent = '북마크'; $('err').textContent = ''; $('side').classList.remove('open');
+  enterView('bm', '북마크');
   drawBookmarks();
   $('bm-title').focus();
   await loadBookmarks();
@@ -603,7 +634,7 @@ async function goTo(b) {
     if (!(await loadTeams()).includes(b.team)) throw new Error('그 방을 찾지 못했어요');
     query = ''; $('q').value = '';
     await pickTeam(b.team);
-    if (team !== b.team || !$('bm').hidden) return; // 그사이 다른 곳으로 옮겼다
+    if (team !== b.team || view) return; // 그사이 다른 곳으로 옮겼다
     const root = roots.find((r) => r.gid === b.gid || r.replies.some((g) => g.gid === b.gid));
     if (!root) throw new Error('원글이 오래되어 대화에서 찾지 못했어요');
     if (root.gid !== b.gid) openThread(root.gid, 'reply');
@@ -626,13 +657,124 @@ $('bm-list').addEventListener('click', async (e) => {
     (next?.querySelector(`[data-do="${what}"]`) || $('bm-title')).focus();
   };
   if (act === 'go') { await goTo(b); return; }
-  if (act === 'more') {
-    if (bmOpenBody.has(key)) bmOpenBody.delete(key); else bmOpenBody.add(key);
-    drawBookmarks(); focusAt(index, 'more'); return;
-  }
   const done = toggleMark(b.team, b.gid);
   focusAt(index, 'remove');
   await done;
+});
+
+// ---------- 활동 ----------
+let activity = null, actFailed = false, actBusy = false, actTab = 'all', actHtml = '', knownUnread = null;
+const readHere = new Set(); // 서버 답보다 먼저 읽음으로 보인다
+const actKey = (x) => `${x.team}|${x.gid}`;
+const isUnread = (x) => x.unread && !readHere.has(actKey(x));
+const unreadCount = () => activity ? activity.unread - activity.items.filter((x) => x.unread && readHere.has(actKey(x))).length : 0;
+const markRead = (body) => api('/api/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+async function loadActivity() {
+  if (actBusy) return;
+  actBusy = true;
+  try {
+    activity = await api('/api/activity');
+    actFailed = false;
+    const now = activity.items.filter(isUnread).map(actKey);
+    const fresh = knownUnread ? now.filter((k) => !knownUnread.has(k)).length : 0;
+    knownUnread = new Set([...(knownUnread || []), ...now]);
+    if (fresh) say(`새 활동 ${fresh}개`);
+  } catch { actFailed = true; }
+  finally { actBusy = false; drawActivity(); }
+}
+
+const EMPTY = { all: '아직 내게 온 글이 없어요', reply: '아직 내게 온 답글이 없어요', unread: '안 읽은 글이 없어요', question: '답을 기다리는 질문이 없어요' };
+const PICK = { all: () => true, reply: (x) => x.reply, unread: isUnread, question: (x) => x.question };
+
+function drawActivity() {
+  const unreadN = unreadCount();
+  $('actcount').textContent = unreadN || '';
+  $('actnav').setAttribute('aria-label', unreadN ? `활동, 안 읽음 ${unreadN}개` : '활동');
+  if (view !== 'act') return;
+  $('tab-unread').textContent = activity ? `안 읽음 ${unreadN}` : '안 읽음';
+  $('tab-question').textContent = activity ? `질문 ${activity.questions}` : '질문';
+  $('act-all').disabled = !unreadN;
+  const items = activity ? activity.items.filter(PICK[actTab]) : [];
+  const state = actFailed ? '활동을 불러오지 못했어요. 잠시 뒤에 다시 읽어요.' : !activity ? '활동을 불러오는 중…' : items.length ? '' : EMPTY[actTab];
+  if ($('act-state').textContent !== state) $('act-state').textContent = state;
+  const html = items.map((x) => {
+    const at = new Date(x.at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const tags = [x.reply ? '<span class="tag">답글</span>' : '', x.question ? `<span class="tag">${x.answered ? '답함' : '질문'}</span>` : '', isUnread(x) ? '<span class="tag new">안 읽음</span>' : ''].join('');
+    return `<button type="button" class="act-item ${isUnread(x) ? 'unread' : ''} ${x.question && x.answered ? 'done' : ''}" data-k="${esc(actKey(x))}"><span class="meta"><b>${esc(x.from)}</b> · ${esc(at)} · #${esc(x.team)}${tags}</span><span class="text">${esc(x.body)}</span></button>`;
+  }).join('');
+  if (html === actHtml) return; // 같은 내용이면 다시 그리지 않아 초점을 지킨다
+  actHtml = html;
+  const box = $('act-list');
+  const rows = [...box.children];
+  const at = rows.indexOf(document.activeElement);
+  const key = at >= 0 ? rows[at].dataset.k : null;
+  box.innerHTML = html;
+  if (at < 0) return;
+  const next = [...box.children].find((r) => r.dataset.k === key) || box.children[Math.min(at, box.children.length - 1)];
+  (next || $('tab-' + actTab)).focus({ preventScroll: true });
+}
+
+function selectTab(name) {
+  actTab = name;
+  for (const t of $('act-tabs').children) {
+    const on = t.dataset.tab === name;
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+  }
+  $('act-list').setAttribute('aria-labelledby', 'tab-' + name);
+  drawActivity();
+}
+$('act-tabs').addEventListener('click', (e) => { const t = e.target.closest('[data-tab]'); if (t) selectTab(t.dataset.tab); });
+$('act-tabs').addEventListener('keydown', (e) => {
+  const tabs = [...$('act-tabs').children], i = tabs.indexOf(e.target);
+  const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+  if (to === undefined || i < 0) return;
+  e.preventDefault();
+  const next = tabs[(to + tabs.length) % tabs.length];
+  selectTab(next.dataset.tab); next.focus();
+});
+
+$('actnav').addEventListener('click', () => {
+  enterView('act', '활동');
+  drawActivity();
+  $('act-title').focus();
+  loadActivity();
+});
+
+$('act-list').addEventListener('click', async (e) => {
+  const row = e.target.closest('.act-item');
+  const item = row && activity.items.find((x) => actKey(x) === row.dataset.k);
+  if (!item) return;
+  if (isUnread(item)) {
+    const key = actKey(item);
+    readHere.add(key); drawActivity();
+    markRead({ team: item.team, gid: item.gid }).catch((er) => {
+      readHere.delete(key); drawActivity();
+      $('err').textContent = `읽음 처리를 못 했어요. ${er.message}`;
+    });
+  }
+  await goTo(item);
+});
+
+function closeConfirm() { $('act-confirm').hidden = true; ($('act-all').disabled ? $('act-title') : $('act-all')).focus(); }
+$('act-all').addEventListener('click', () => { $('act-confirm').hidden = false; $('act-no').focus(); });
+$('act-no').addEventListener('click', closeConfirm);
+$('act-yes').addEventListener('click', async () => {
+  if (!activity) return;
+  const items = activity.items.slice();
+  const teams = [...new Set(items.map((x) => x.team))];
+  const added = items.filter(isUnread).map(actKey);
+  added.forEach((k) => readHere.add(k));
+  $('err').textContent = '';
+  drawActivity(); closeConfirm();
+  const results = await Promise.allSettled(teams.map((t) => markRead({ team: t, all: true })));
+  const failed = teams.filter((_, i) => results[i].status === 'rejected');
+  if (failed.length) {
+    added.filter((k) => failed.includes(k.split('|')[0])).forEach((k) => readHere.delete(k));
+    $('err').textContent = `읽음 처리를 못 한 방이 있어요: ${failed.map((t) => '#' + t).join(' ')}`;
+  }
+  await loadActivity();
 });
 
 boot().catch(() => {});

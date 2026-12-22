@@ -181,9 +181,11 @@ function deliverImages(team, names, members, targets) {
 const looksLikeQuestion = (b) => /[?？]/.test(plainBody(b).replace(/```[\s\S]*?```/g, ''));
 async function activityFor(me, st) {
   const reads = (st.reads && st.reads[me.name]) || {};
+  const teams = await listTeams();
+  // 방마다 동시에 읽는다(차례로 읽으면 방이 많을 때 느리다)
+  const perTeam = await Promise.all(teams.map(async (team) => ({ team, groups: groupMessages(await listMessages(team, 300)) })));
   const items = [];
-  for (const team of await listTeams()) {
-    const groups = groupMessages(await listMessages(team, 300));
+  for (const { team, groups } of perTeam) {
     const r = reads[team] || { upto: '', gids: [] };
     const readGids = new Set(r.gids || []);
     groups.forEach((g, i) => {
@@ -325,7 +327,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           res.writeHead(200, { 'content-type': IMG_MIME[fn.split('.')[1]], 'content-disposition': 'inline', 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'cross-origin-resource-policy': 'same-origin' });
           return fs.createReadStream(fp).pipe(res);
         }
-        if (u.pathname === '/api/activity' && req.method === 'GET') return send(res, 200, await activityFor(me, readState()));
+        if (u.pathname === '/api/activity' && req.method === 'GET') return send(res, 200, await cached('act:' + me.name, 1500, () => activityFor(me, readState())));
         if (u.pathname === '/api/read' && req.method === 'POST') {
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
           const { team: rt, gid, all } = JSON.parse((await readBody(req)) || '{}');
@@ -335,7 +337,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           const r = st.reads[me.name][rt] = st.reads[me.name][rt] || { upto: '', gids: [] };
           if (all) { r.upto = new Date().toISOString().replace(/\.\d+Z$/, 'Z'); r.gids = []; }
           else if (!r.gids.includes(gid)) { r.gids.push(gid); if (r.gids.length > 500) r.gids.shift(); }
-          writeState(st);
+          writeState(st); cache.delete('act:' + me.name);
           return send(res, 200, { ok: true });
         }
         if (u.pathname === '/api/bookmarks') {

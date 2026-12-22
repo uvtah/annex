@@ -19,6 +19,7 @@
 <aside id="side">
   <div class="brand"><b>Annex</b></div>
   <div class="search"><input id="q" type="search" placeholder="메시지 검색" autocomplete="off"></div>
+  <button type="button" id="actnav" class="ch">활동<span class="count" id="actcount"></span></button>
   <button type="button" id="bmnav" class="ch">북마크<span class="count" id="bmcount"></span></button>
   <div class="sec sec-row"><span>방</span><button type="button" id="add" aria-label="방 만들기" aria-haspopup="dialog">+</button></div><div id="chs"></div>
   <div class="sec">멤버</div><div id="mems"></div>
@@ -32,6 +33,18 @@
     <div class="bm-head"><h2 id="bm-title" tabindex="-1">북마크</h2><span id="bm-n"></span></div>
     <div id="bm-state" role="status"></div>
     <div id="bm-list"></div>
+  </div>
+  <div id="act" hidden>
+    <div class="bm-head"><h2 id="act-title" tabindex="-1">활동</h2><button type="button" id="act-all">모두 읽음</button></div>
+    <div id="act-confirm" role="group" aria-labelledby="act-ask" hidden><span id="act-ask">안 읽은 글을 모두 읽음으로 바꿀까요?</span><button type="button" id="act-yes">모두 읽음</button><button type="button" id="act-no">취소</button></div>
+    <div id="act-tabs" role="tablist" aria-label="활동 종류">
+      <button type="button" role="tab" id="tab-all" data-tab="all" aria-selected="true" aria-controls="act-list">전체</button>
+      <button type="button" role="tab" id="tab-reply" data-tab="reply" aria-selected="false" aria-controls="act-list" tabindex="-1">답글</button>
+      <button type="button" role="tab" id="tab-unread" data-tab="unread" aria-selected="false" aria-controls="act-list" tabindex="-1">안 읽음</button>
+      <button type="button" role="tab" id="tab-question" data-tab="question" aria-selected="false" aria-controls="act-list" tabindex="-1">질문</button>
+    </div>
+    <div id="act-state" role="status"></div>
+    <div id="act-list" role="tabpanel" aria-labelledby="tab-all"></div>
   </div>
   <div id="err"></div>
   <form id="f" class="compose"><div id="pick" role="listbox" aria-label="받는 사람" hidden></div>

@@ -101,7 +101,9 @@ body.page{display:block;overflow:auto}
 #th-close{border:0;background:none;font-size:22px;width:40px;height:32px;cursor:pointer}
 #th-body{flex:1;overflow-y:auto;padding:8px 0}
 #th-root{border-bottom:1px solid var(--line);padding-bottom:4px}
-#th-root .body.fold{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.body.fold{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.fold-row{display:flex;align-items:center;gap:10px}
+.code-n{font-size:12px;color:var(--dim)}
 .more{border:0;background:none;color:var(--acc);padding:4px 0;font-size:13px;cursor:pointer}
 #th-err{color:var(--err);font-size:13px;padding:0 16px}
 #rf{border-top:1px solid var(--line);padding:8px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
@@ -129,8 +131,29 @@ body.page{display:block;overflow:auto}
 #nn-ok{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:600}
 #nn-ok:disabled{opacity:.5;cursor:default}
 /* 북마크 */
-#bmnav{margin-top:8px}
+#actnav{margin-top:8px}
 #bmnav .count{margin-left:auto;font-size:12px;opacity:.7}
+#actnav .count{margin-left:auto;background:var(--acc);color:var(--accink);border-radius:10px;font-size:11px;padding:0 7px;font-weight:600}
+#actnav .count:empty{display:none}
+#act{flex:1;overflow-y:auto;padding:8px 0}
+#act[hidden],#act-confirm[hidden]{display:none}
+#act-all{margin-left:auto}
+#act-all,#act-confirm button{border:1px solid var(--line);background:none;border-radius:8px;padding:4px 12px;font-size:13px;cursor:pointer}
+#act-all:disabled{opacity:.5;cursor:default}
+#act-confirm{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;font-size:14px;background:var(--warn-bg);color:var(--warn-ink)}
+#act-tabs{display:flex;gap:4px;padding:4px 12px;border-bottom:1px solid var(--line)}
+#act-tabs button{border:0;background:none;border-radius:8px;padding:6px 10px;font-size:14px;color:var(--dim);cursor:pointer}
+#act-tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg)}
+#act-state:not(:empty){padding:16px;color:var(--dim);font-size:14px}
+.act-item{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 16px;cursor:pointer}
+.act-item:hover{background:var(--hover)}
+.act-item.unread{background:var(--me)}
+.act-item.done{opacity:.55}
+.act-item .meta,.act-item .text{display:block}
+.act-item .text{white-space:pre-wrap;word-break:break-word;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.tag{display:inline-block;margin-left:6px;border:1px solid var(--line);border-radius:8px;padding:0 6px;font-size:11px}
+.tag.new{background:var(--acc);border-color:var(--acc);color:var(--accink)}
+#act-tabs button:focus-visible,#act-all:focus-visible,#act-confirm button:focus-visible,.act-item:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 #bm{flex:1;overflow-y:auto;padding:8px 0}
 #bm[hidden],#list[hidden],form.compose[hidden]{display:none}
 .bm-head{display:flex;align-items:baseline;gap:8px;padding:4px 16px}
@@ -138,7 +161,6 @@ body.page{display:block;overflow:auto}
 #bm-n{font-size:13px;color:var(--dim)}
 #bm-state:not(:empty){padding:16px;color:var(--dim);font-size:14px}
 .bm-item{padding:10px 16px;border-bottom:1px solid var(--line)}
-.bm-item .body.fold{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .bm-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .bm-actions button,#bm-state button{border:1px solid var(--line);background:none;border-radius:8px;padding:4px 12px;font-size:13px;cursor:pointer}
 /* 아바타(임시) */
