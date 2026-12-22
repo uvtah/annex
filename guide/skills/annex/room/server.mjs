@@ -306,6 +306,26 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           cache.clear();
           return send(res, 200, { ok: true, name });
         }
+        const tm = u.pathname.match(/^\/api\/teams\/([^/]+)$/);
+        if (tm && req.method === 'DELETE') {
+          if (me.role !== 'owner') return send(res, 403, { error: '방을 지우는 건 방 주인만 할 수 있어요' });
+          const t = decodeURIComponent(tm[1]);
+          if (!TEAM_RE.test(t)) return send(res, 400, { error: '방 이름이 올바르지 않아요' });
+          if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+          let body; try { body = JSON.parse((await readBody(req)) || '{}'); } catch { return send(res, 400, { error: 'json only' }); }
+          if (body.confirm !== t) return send(res, 400, { error: '확인용 방 이름이 맞지 않아요' });
+          cache.clear();
+          if (!(await listTeams()).includes(t)) return send(res, 404, { error: '없는 방입니다' });
+          try { await run('team.sh', [t, '--delete', '--force', '--purge-messages', '--yes']); } catch (e) { return send(res, 500, { error: '방을 지우지 못했어요' }); }
+          cache.clear();
+          if ((await listTeams()).includes(t)) return send(res, 500, { error: '방을 지우지 못했어요' });
+          try { fs.rmSync(path.join(UPLOADS, t), { recursive: true, force: true }); } catch {}
+          const st = readState();
+          for (const n of Object.keys(st.bookmarks || {})) st.bookmarks[n] = st.bookmarks[n].filter((b) => b.team !== t);
+          for (const n of Object.keys(st.reads || {})) delete st.reads[n][t];
+          writeState(st);
+          return send(res, 200, { ok: true });
+        }
         if (u.pathname === '/api/teams') return send(res, 200, await listTeams());
         if (u.pathname === '/api/upload' && req.method === 'POST') {
           const ut = u.searchParams.get('team') || '';

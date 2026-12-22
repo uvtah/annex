@@ -100,6 +100,11 @@ try {
   r = await fetch(base + '/api/teams', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ name: nc }) }); assert.equal(r.status, 200); pass('방 만들기');
   assert.ok((await (await fetch(base + '/api/teams', J(a.cookie))).json()).includes(nc)); pass('만든 방이 목록에');
   r = await fetch(base + '/api/teams', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ name: nc }) }); assert.equal(r.status, 409); pass('이미 있는 방 이름 거부');
+  r = await fetch(base + '/api/teams/' + nc, { method: 'DELETE', ...J(b.cookie), body: JSON.stringify({ confirm: nc }) }); assert.equal(r.status, 403); pass('주인이 아니면 방 삭제 거부');
+  r = await fetch(base + '/api/teams/' + nc, { method: 'DELETE', ...J(a.cookie), body: JSON.stringify({ confirm: 'x' }) }); assert.equal(r.status, 400); pass('확인 이름이 틀리면 삭제 거부');
+  r = await fetch(base + '/api/teams/' + nc, { method: 'DELETE', ...J(a.cookie), body: JSON.stringify({ confirm: nc }) }); assert.equal(r.status, 200); pass('방 삭제');
+  assert.ok(!(await (await fetch(base + '/api/teams', J(a.cookie))).json()).includes(nc)); pass('지운 방이 목록에서 사라짐');
+  r = await fetch(base + '/api/teams/' + nc, { method: 'DELETE', ...J(a.cookie), body: JSON.stringify({ confirm: nc }) }); assert.equal(r.status, 404); pass('없는 방 삭제는 404');
 
   // 내게 온 글 모아 보기(Activity)와 읽음
   sh('send.sh', team, 'alice', 'liam', '--body-file', (() => { const f = path.join(conf, 'q.txt'); fs.writeFileSync(f, '점심은 어떻게 할까요?'); return f; })());
