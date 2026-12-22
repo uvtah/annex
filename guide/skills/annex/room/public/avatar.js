@@ -1,7 +1,7 @@
 'use strict';
 // 임시 아바타 모듈: 이 파일 하나만 고치면 화면 전체의 아바타가 바뀐다.
 // Avatar.html(이름, { human, size, status }) → 문자열(SVG 또는 원)
-//   human  : true면 뚱뚱한 X 모양 픽셀에 세로 2칸 눈(사람은 X, AI는 캐릭터로 구별)
+//   human  : true면 꽃 같은 뚱뚱한 X 모양 픽셀에 눈(사람은 X, AI는 캐릭터로 구별). 눈이 배경과 닿으면 안 된다
 //   size   : px (기본 36). 18, 20, 22, 42에서 읽히는지 avatar-lab.html로 확인한다.
 //   status : 'on' | 'off' | 'warn' | undefined(표시 안 함). 색만 쓰지 않고 title로 글도 같이 넣는다.
 (function () {
@@ -14,7 +14,8 @@
     const r = rng(hash(name));
     const g = Array.from({ length: N }, () => Array(N).fill(0));
     for (let y = 1; y < N - 1; y++) for (let x = 0; x < N / 2; x++) g[y][x] = r() < 0.62 ? 1 : 0;
-    for (let y = 2; y <= 4; y++) for (let x = 1; x <= 3; x++) g[y][x] = 1; // 얼굴 자리는 항상 채움
+    // 얼굴 자리는 항상 채운다. 눈(가로 2칸 x 세로 1칸)의 둘레 8방향이 모두 몸이어야 하므로 바깥 열(0)까지 채운다
+    for (let y = 2; y <= 4; y++) for (let x = 0; x <= 3; x++) g[y][x] = 1;
     g[0][2] = r() < 0.5 ? 1 : 0; g[0][3] = 1; // 머리 위 돌기
     for (let y = 0; y < N; y++) for (let x = 0; x < N / 2; x++) g[y][N - 1 - x] = g[y][x];
     return g;
@@ -27,15 +28,18 @@
     const size = o.size || 36, label = esc(name);
     let inner;
     if (o.human) {
-      // 사람은 뚱뚱한 X 모양 픽셀(8x8)에 1x2 눈 둘. 색은 이름마다 다르다.
+      // 사람은 꽃 같은 뚱뚱한 X 모양 픽셀(7x7, 가운데가 두툼하고 네 모서리가 꽃잎). 색은 이름마다 다르다.
+      // 눈(세로 2칸 x 가로 1칸) 둘레 8방향은 모두 몸이어야 한다. 배경과 닿는 눈은 만들지 않는다.
+      const rows = ['0110110', '1111111', '1111111', '0111110', '1111111', '1111111', '0110110'];
       let rects = '';
-      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (Math.abs(x - y) <= 1 || Math.abs(x + y - (N - 1)) <= 1) rects += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
-      inner = `<svg class="avatar-c" width="${size}" height="${size}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="${label}"><g fill="${color(name)}">${rects}</g><g fill="#24242a"><rect x="2" y="2" width="1" height="2"/><rect x="5" y="2" width="1" height="2"/></g></svg>`;
+      rows.forEach((row, y) => { [...row].forEach((c, x) => { if (c === '1') rects += `<rect x="${x}" y="${y}" width="1" height="1"/>`; }); });
+      const w = Math.round(size * 0.88), m = Math.round((size - w) / 2);
+      inner = `<svg class="avatar-c" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 7 7" shape-rendering="crispEdges" role="img" aria-label="${label}"><g fill="${color(name)}">${rects}</g><g fill="#24242a"><rect x="2" y="2" width="1" height="2"/><rect x="4" y="2" width="1" height="2"/></g></svg>`;
     } else {
       const g = cells(name), c = color(name);
       let rects = '';
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (g[y][x]) rects += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
-      inner = `<svg class="avatar-c" width="${size}" height="${size}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="${label}"><g fill="${c}">${rects}</g><g fill="#24242a"><rect x="2" y="3" width="1" height="1"/><rect x="5" y="3" width="1" height="1"/></g></svg>`;
+      inner = `<svg class="avatar-c" width="${size}" height="${size}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="${label}"><g fill="${c}">${rects}</g><g fill="#24242a"><rect x="1" y="3" width="2" height="1"/><rect x="5" y="3" width="2" height="1"/></g></svg>`;
     }
     const st = o.status && STATUS[o.status];
     const dot = st ? `<i class="avatar-s" title="${st[1]}" style="background:${st[0]};width:${Math.max(7, Math.round(size * 0.3))}px;height:${Math.max(7, Math.round(size * 0.3))}px"></i>` : '';
