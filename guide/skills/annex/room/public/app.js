@@ -82,16 +82,16 @@ document.addEventListener('click', (e) => {
 function msgHtml(g, { human, names, inList }) {
   const kindOf = (n) => { const m = members.find((x) => x.name === n); if (!m) return ''; if (m.types.includes('agmsg-app')) return ''; const t = m.types[0] || ''; return KIND[t] || t; };
   const to = /(^|\s)@all(\s|$)/.test(g.body) ? '@all' : g.to.map((x) => '@' + x).join(' ');
-  const body = esc(g.body).replace(MENTION, (m, n) => (names.has(n) || n === 'all') ? `<span class="chip">@${n}</span>` : m);
+  const body = Icon.emojify(esc(g.body).replace(MENTION, (m, n) => (names.has(n) || n === 'all') ? `<span class="chip">@${n}</span>` : m));
   // 원글을 못 찾은 답글은 인용 줄을 남겨 무엇에 대한 답인지 보인다
   const quote = inList && g.quote ? `<div class="quote">${esc(g.quote)}</div>` : '';
   const n = g.replies.length;
   const who = [...new Set(g.replies.map((r) => r.from))].slice(0, 3);
   const bundle = inList && n ? `<button type="button" class="bundle" data-act="bundle" data-gid="${g.gid}" aria-haspopup="true"><span class="avs">${who.map((w) => Avatar.html(w, { size: 22, human: human.has(w) })).join('')}</span><b>${n} ${n === 1 ? 'reply' : 'replies'}</b><span>· ${hm(g.replies[n - 1].at)}</span>${unread(g) ? '<span class="new">New</span>' : ''}</button>` : '';
   const on = marked(g.gid);
-  const tools = `<div class="tools"><button type="button" data-act="react" data-gid="${g.gid}" aria-haspopup="menu" aria-label="Add reaction" data-tip="Add reaction">${Icon.svg('react', 24)}</button>${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}" aria-label="Reply" data-tip="Reply">${Icon.svg('reply', 24)}<span class="lbl">Reply</span></button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}" aria-label="Bookmark" data-tip="Bookmark">${Icon.svg(on ? 'bookmarked' : 'bookmark', 24)}<span class="lbl">Bookmark</span></button></div>`;
+  const tools = `<div class="tools">${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}" aria-label="Reply" data-tip="Reply">${Icon.svg('reply', 20)}<span class="lbl">Reply</span></button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}" aria-label="Bookmark" data-tip="Bookmark">${Icon.svg(on ? 'bookmarked' : 'bookmark', 20)}<span class="lbl">Bookmark</span></button></div>`;
   return `<div class="msg ${g.from === me.name ? 'me' : ''} ${on ? 'marked' : ''}" data-mid="${g.gid}" tabindex="-1"><div class="av">${Avatar.html(g.from, { size: 42, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</div>
-      <div class="main"><div class="meta"><b>${esc(g.from)}</b>${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? '<span class="human">✓</span>' : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${rxHtml(g.gid)}${bundle}</div>${tools}</div>`;
+      <div class="main"><div class="meta"><b>${esc(g.from)}</b>${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? '<span class="human">✓</span>' : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${bundle}</div>${tools}</div>`;
 }
 const people = () => ({ names: new Set(members.map((x) => x.name)), human: new Set(members.filter((x) => x.types.includes('agmsg-app')).map((x) => x.name)) });
 
@@ -110,18 +110,11 @@ function markSeen(root) {
   seen.t[root.gid] = at; saveSeen();
 }
 
-let roots = [], reacts = {};
-const EMOJIS = ['👍', '❤️', '😂', '🎉', '🙏', '👀'];
-const EMOJI_NAME = { '👍': 'Thumbs up', '❤️': 'Heart', '😂': 'Laugh', '🎉': 'Party', '🙏': 'Thanks', '👀': 'Eyes' };
-function rxHtml(gid) {
-  const per = reacts[gid] || {};
-  const chips = Object.keys(per).map((e) => { const who = per[e], mine = who.includes(me.name); return `<button type="button" class="rx" data-act="rx" data-gid="${gid}" data-e="${e}" aria-pressed="${mine}" aria-label="${EMOJI_NAME[e]} ${who.length}: ${esc(who.join(', '))}" data-tip="${esc(who.join(', '))}">${Icon.emoji(e, 24)}<span>${who.length}</span></button>`; }).join('');
-  return chips ? `<div class="rxs">${chips}</div>` : '';
-}
+let roots = [];
 function render() {
   const { names, human } = people();
   const shown = query ? roots.filter((r) => [r, ...r.replies].some((g) => (g.from + ' ' + g.body).toLowerCase().includes(query))) : roots;
-  const sig = JSON.stringify(shown) + shown.map((r) => unread(r)) + [...human] + query + JSON.stringify(stateOf) + shown.map((r) => marked(r.gid)) + JSON.stringify(reacts);
+  const sig = JSON.stringify(shown) + shown.map((r) => unread(r)) + [...human] + query + JSON.stringify(stateOf) + shown.map((r) => marked(r.gid));
   if (sig === lastSig) return;
   lastSig = sig;
   const list = $('list');
@@ -175,9 +168,9 @@ async function refresh() {
   const t = team;
   try {
     // 서버가 답글의 원글을 찾는 범위(300개)와 맞춘다
-    const [ms, msgs, rx] = await Promise.all([api(`/api/teams/${t}/members`), api(`/api/teams/${t}/messages?limit=300`), api(`/api/teams/${t}/reactions`).catch(() => reacts)]);
+    const [ms, msgs] = await Promise.all([api(`/api/teams/${t}/members`), api(`/api/teams/${t}/messages?limit=300`)]);
     if (t !== team) return;
-    members = ms; reacts = rx || {};
+    members = ms;
     $('mems').innerHTML = memberList(ms);
     if (!seen) loadSeen(Math.max(0, ...msgs.map((m) => +new Date(m.at))));
     announce(msgs);
@@ -616,7 +609,7 @@ function drawThread() {
   drawRoot(root);
   drawChips(root); showHead();
   const { names, human } = people();
-  const sig = JSON.stringify([root.replies, [...human], stateOf, root.replies.map((g) => marked(g.gid)), reacts]);
+  const sig = JSON.stringify([root.replies, [...human], stateOf, root.replies.map((g) => marked(g.gid))]);
   if (sig !== repSig) {
     const box = $('th-body');
     const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
@@ -654,46 +647,45 @@ $('list').addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
   if (b.dataset.act === 'mark') toggleMark(team, b.dataset.gid);
-  else if (b.dataset.act === 'rx' || b.dataset.act === 'react') reactClick(b);
   else if (b.dataset.act === 'reply' || b.dataset.act === 'bundle') openThread(b.dataset.gid, b.dataset.act);
 });
 $('th-body').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-act="mark"],[data-act="rx"],[data-act="react"]');
+  const b = e.target.closest('[data-act="mark"]');
   if (!b) return;
-  if (b.dataset.act === 'mark') toggleMark(team, b.dataset.gid); else reactClick(b);
+  toggleMark(team, b.dataset.gid);
 });
 
-// ---------- 이모지 반응 ----------
-const rxMenu = document.createElement('div'); rxMenu.id = 'rx-menu'; rxMenu.setAttribute('role', 'menu'); rxMenu.setAttribute('aria-label', 'Reactions'); rxMenu.hidden = true; document.body.appendChild(rxMenu);
-let rxFrom = null;
-function closeRx(focus) { rxMenu.hidden = true; if (focus && rxFrom?.isConnected) rxFrom.focus(); rxFrom = null; }
-async function toggleReact(gid, emoji) {
-  const t = team;
-  try {
-    await api('/api/reactions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team: t, gid, emoji }) });
-    if (t === team) { reacts = await api(`/api/teams/${t}/reactions`).catch(() => reacts); lastSig = ''; render(); drawThread(); }
-  } catch (er) { (openGid ? $('th-err') : $('err')).textContent = er.message; }
+// ---------- 이모지 넣기 ----------
+// 반응(리액션) 대신, 글을 쓸 때 이모지를 넣는다. 글에는 이모지 글자가 그대로 저장되고(AI도 읽고 쓴다) 화면에서만 픽셀 그림으로 보인다
+const emoMenu = document.createElement('div'); emoMenu.id = 'rx-menu'; emoMenu.setAttribute('role', 'menu'); emoMenu.setAttribute('aria-label', 'Emoji'); emoMenu.hidden = true; document.body.appendChild(emoMenu);
+let emoFrom = null, emoTa = null;
+function closeEmo(focus) { emoMenu.hidden = true; if (focus && emoFrom?.isConnected) emoFrom.focus(); emoFrom = null; }
+function openEmo(btn, box) {
+  if (!emoMenu.hidden && emoFrom === btn) { closeEmo(true); return; }
+  emoFrom = btn; emoTa = box;
+  emoMenu.innerHTML = Icon.EMOJIS.map((e) => `<button type="button" role="menuitem" data-e="${e}" aria-label="${Icon.emojiName(e)}" data-tip="${Icon.emojiName(e)}">${Icon.emoji(e, 24)}</button>`).join('');
+  emoMenu.hidden = false;
+  const r = btn.getBoundingClientRect();
+  emoMenu.style.left = Math.max(8, Math.min(innerWidth - emoMenu.offsetWidth - 8, r.left)) + 'px';
+  emoMenu.style.top = (r.top - emoMenu.offsetHeight - 8 >= 8 ? r.top - emoMenu.offsetHeight - 8 : r.bottom + 8) + 'px';
+  emoMenu.firstElementChild.focus();
 }
-function reactClick(b) {
-  if (b.dataset.act === 'rx') { toggleReact(b.dataset.gid, b.dataset.e); return; }
-  if (!rxMenu.hidden && rxFrom === b) { closeRx(true); return; }
-  rxFrom = b; const gid = b.dataset.gid;
-  const per = reacts[gid] || {};
-  rxMenu.innerHTML = EMOJIS.map((e) => `<button type="button" role="menuitem" data-e="${e}" aria-pressed="${(per[e] || []).includes(me.name)}" aria-label="${EMOJI_NAME[e]}" data-tip="${EMOJI_NAME[e]}">${Icon.emoji(e, 24)}</button>`).join('');
-  rxMenu.hidden = false;
-  const r = b.getBoundingClientRect();
-  rxMenu.style.left = Math.max(8, Math.min(innerWidth - rxMenu.offsetWidth - 8, r.right - rxMenu.offsetWidth)) + 'px';
-  rxMenu.style.top = (r.top - rxMenu.offsetHeight - 6 >= 8 ? r.top - rxMenu.offsetHeight - 6 : r.bottom + 6) + 'px'; // 위가 모자라면 아래에 띄운다
-  rxMenu.firstElementChild.focus();
-  rxMenu.onclick = (ev) => { const x = ev.target.closest('button[data-e]'); if (!x) return; closeRx(true); toggleReact(gid, x.dataset.e); };
-}
-rxMenu.addEventListener('keydown', (e) => {
-  const items = [...rxMenu.children], i = items.indexOf(document.activeElement);
+emoMenu.addEventListener('click', (ev) => {
+  const x = ev.target.closest('button[data-e]'); if (!x || !emoTa) return;
+  const t = emoTa, s = t.selectionStart ?? t.value.length, e = t.selectionEnd ?? s;
+  t.value = t.value.slice(0, s) + x.dataset.e + t.value.slice(e);
+  t.selectionStart = t.selectionEnd = s + x.dataset.e.length;
+  closeEmo(false); t.focus(); t.dispatchEvent(new Event('input'));
+});
+emoMenu.addEventListener('keydown', (e) => {
+  const items = [...emoMenu.children], i = items.indexOf(document.activeElement);
   if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
   else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + items.length - 1) % items.length].focus(); }
-  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeRx(true); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeEmo(true); }
 }, true);
-document.addEventListener('click', (e) => { if (!rxMenu.hidden && !e.target.closest('#rx-menu, [data-act="react"]')) closeRx(false); });
+document.addEventListener('click', (e) => { if (!emoMenu.hidden && !e.target.closest('#rx-menu, #emo, #remo')) closeEmo(false); });
+$('emo').addEventListener('click', () => openEmo($('emo'), $('t')));
+$('remo').addEventListener('click', () => openEmo($('remo'), $('rt')));
 $('th-close').addEventListener('click', () => closeThread(true));
 $('th-chips').addEventListener('click', (e) => {
   const b = e.target.closest('button');

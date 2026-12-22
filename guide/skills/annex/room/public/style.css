@@ -201,6 +201,7 @@ html:has(body.page){overflow:auto}
 #th-atts{padding:6px 12px 0}
 #th-att-note{padding:2px 12px}
 #rphoto{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);align-self:flex-end;cursor:pointer;display:grid;place-items:center}
+#emo,#remo{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);align-self:flex-end;cursor:pointer;display:grid;place-items:center}
 #rphoto:hover{background:var(--hover)}
 form.compose.drag::after{content:"여기에 놓으면 사진 첨부";position:absolute;inset:4px;display:grid;place-items:center;border:2px dashed var(--acc);border-radius:14px;background:var(--chip);color:var(--acc);font-weight:600;pointer-events:none}
 #img-back{position:fixed;inset:0;z-index:11;background:#000d;display:grid;place-items:center;padding:16px}
@@ -222,11 +223,8 @@ form.compose.drag::after{content:"여기에 놓으면 사진 첨부";position:ab
 #ah .actions{display:flex;justify-content:flex-end}
 #ah .actions button{border:1px solid var(--line);background:none;color:var(--ink);border-radius:8px;padding:6px 14px;cursor:pointer}
 /* 이모지 반응 */
-.rxs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.rx{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:1px 9px;font-size:13px;cursor:pointer}
-.rx:hover{background:var(--hover)}
-.rx[aria-pressed="true"]{background:var(--chip);border-color:var(--acc);color:var(--acc)}
-.rx:focus-visible,#rx-menu button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.emo{display:inline-flex;vertical-align:-4px;line-height:0;margin:0 1px}
+#rx-menu button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 #rx-menu{position:fixed;z-index:50;display:flex;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:4px}
 #rx-menu[hidden]{display:none}
 #rx-menu button{border:0;background:none;font-size:20px;border-radius:8px;padding:4px 7px;cursor:pointer}
@@ -297,7 +295,7 @@ form.compose.drag::after{content:"여기에 놓으면 사진 첨부";position:ab
    아이콘 버튼은 모두 네모(모서리만 둥글게), 높이 40. 아이콘은 픽셀 그림(icons.js)이다 */
 i[data-i]{display:grid;place-items:center;line-height:0;font-style:normal}
 :root{--r:50%}
-#at,#photo,#rphoto,button.send{border-radius:50%} /* 입력 줄 버튼은 원형 */
+#at,#photo,#rphoto,#emo,#remo,button.send{border-radius:50%} /* 입력 줄 버튼은 원형 */
 #collapse,#expand,#menu,#a2hs,#phone,#th-close{flex:none;width:var(--ctl);height:var(--ctl);border:0;background:none;border-radius:var(--r);color:var(--ink);cursor:pointer;display:grid;place-items:center;padding:0;margin:0}
 #collapse,#phone{color:var(--dim)}
 #menu{display:none}
@@ -320,6 +318,32 @@ header{align-items:center;min-height:var(--bar);padding:10px var(--s4) 10px;padd
 @media(hover:none),(max-width:760px){.tools button{padding:0 10px 0 6px}.tools .lbl{display:inline;font-size:13px}.tools{gap:8px}}
 .tools button[aria-pressed="true"]{color:var(--acc)}
 /* 반응: 칩은 네모, 이모지는 픽셀 그림 */
-.rx{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:16px}
-#rx-menu{border-radius:12px;gap:4px}
+#rx-menu{border-radius:20px;gap:4px;flex-wrap:wrap;width:max-content;max-width:min(300px,calc(100vw - 16px));padding:var(--s2)}
 #rx-menu button{width:var(--ctl);height:var(--ctl);padding:0;display:grid;place-items:center;border-radius:50%}
+
+/* ---------- 여백 기준: 왼쪽 메뉴와 같은 규칙(DESIGN.md) ----------
+   덩어리(글 한 개)끼리는 위아래 8px(4+4)씩 띄우고, 안쪽 여백은 12/16, 목록 위아래는 12 */
+#list,#th-body{padding:var(--s3) 0}
+.msg{margin:var(--s1) var(--s2);padding:var(--s3) var(--s4);gap:var(--s3);border-radius:12px}
+.tools{top:var(--s2);right:var(--s3)}
+/* 글 아래 버튼: 아이콘(20칸 판, 안쪽 영역 13)과 글자(14px, 줄 높이 20)의 높이를 같게 하고 가운데로 맞춘다 */
+.tools button{font-size:14px;line-height:20px;gap:var(--s2)}
+.tools button svg{flex:none;display:block}
+.tools .lbl{line-height:20px;display:none}
+@media(hover:none),(max-width:760px){.tools .lbl{display:inline-block}.tools button{padding:0 var(--s4) 0 var(--s3)}}
+.rxs{display:none}
+
+/* ---------- 리퀴드 글래스 버튼 (DESIGN.md) ----------
+   둥근 버튼과 상태 알약은 반투명 유리: 흐림(blur) + 위쪽 빛줄기 + 안쪽 테두리 빛 + 부드러운 그림자.
+   색은 아래 토큰만 바꾸면 전체가 바뀐다 */
+:root{--g-bg:linear-gradient(150deg,rgba(255,255,255,.9),rgba(255,255,255,.5));--g-bd:rgba(20,30,60,.12);--g-hi:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -6px 10px rgba(120,140,200,.10);--g-sh:0 1px 2px rgba(20,30,60,.10),0 4px 12px rgba(20,30,60,.08);--g-hov:linear-gradient(150deg,#fff,rgba(255,255,255,.75))}
+@media(prefers-color-scheme:dark){:root{--g-bg:linear-gradient(150deg,rgba(255,255,255,.17),rgba(255,255,255,.05));--g-bd:rgba(255,255,255,.16);--g-hi:inset 0 1px 0 rgba(255,255,255,.38),inset 0 -6px 10px rgba(255,255,255,.04);--g-sh:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.28);--g-hov:linear-gradient(150deg,rgba(255,255,255,.26),rgba(255,255,255,.09))}}
+#at,#photo,#rphoto,#emo,#remo,#menu,#expand,#collapse,#a2hs,#phone,#th-close,.tools button,#live{background:var(--g-bg);border:1px solid var(--g-bd);box-shadow:var(--g-hi),var(--g-sh);-webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);transition:background .15s,box-shadow .15s,transform .1s}
+#at:hover,#photo:hover,#rphoto:hover,#emo:hover,#remo:hover,#menu:hover,#expand:hover,#collapse:hover,#a2hs:hover,#phone:hover,#th-close:hover,.tools button:hover{background:var(--g-hov)}
+#at:active,#photo:active,#rphoto:active,#emo:active,#remo:active,#menu:active,#expand:active,#collapse:active,#a2hs:active,#phone:active,#th-close:active,.tools button:active,button.send:active{transform:scale(.96)}
+#add:hover,.ch-more:hover{background:var(--g-bg);box-shadow:var(--g-hi);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.tools button[aria-pressed="true"]{background:var(--chip);border-color:var(--acc)}
+button.send{background:linear-gradient(155deg,color-mix(in srgb,var(--acc) 70%,#fff),var(--acc) 55%,color-mix(in srgb,var(--acc) 78%,#000));border:1px solid color-mix(in srgb,var(--acc) 60%,#fff);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -8px 12px rgba(0,0,40,.18),0 4px 14px color-mix(in srgb,var(--acc) 40%,transparent)}
+#live{box-shadow:var(--g-hi),var(--g-sh)}
+#live::before{box-shadow:0 0 6px currentColor,inset 0 1px 0 rgba(255,255,255,.6)}
+#rx-menu{background:var(--g-bg);-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);border:1px solid var(--g-bd);box-shadow:var(--g-hi),0 12px 32px rgba(0,0,0,.3)}

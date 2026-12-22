@@ -29,6 +29,24 @@
   // 색: 밝기와 채도는 거의 고정, 색상만 이름마다 다르게(서로 튀지 않게)
   const hue = (name) => hash(name + '#') % 360;
   const color = (name) => `hsl(${hue(name)} 68% 58%)`;
+  // 유리(리퀴드 글래스) 느낌: 모양은 그대로 픽셀이고, 색 위에 빛·그림자 덮개만 겹친다. 덮개는 문서에 한 번만 두고 모든 아바타가 같이 쓴다
+  function defs() {
+    if (document.getElementById('av-defs')) return;
+    const d = document.createElement('div');
+    d.id = 'av-defs'; d.setAttribute('aria-hidden', 'true'); d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+    d.innerHTML = '<svg width="0" height="0"><defs>'
+      + '<linearGradient id="av-hl" x1="0" y1="0" x2=".7" y2=".9"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".35" stop-color="#fff" stop-opacity=".3"/><stop offset=".7" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+      + '<linearGradient id="av-sh" x1=".15" y1=".25" x2=".9" y2="1"><stop offset="0" stop-color="#2a1170" stop-opacity="0"/><stop offset="1" stop-color="#2a1170" stop-opacity=".34"/></linearGradient>'
+      + '<linearGradient id="av-ir" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ff5e6" stop-opacity=".3"/><stop offset=".5" stop-color="#7ff5e6" stop-opacity="0"/><stop offset="1" stop-color="#7a5cff" stop-opacity=".28"/></linearGradient>'
+      + '<radialGradient id="av-bl" cx=".5" cy="1.05" r=".55"><stop offset="0" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'
+      + '</defs></svg>';
+    (document.body || document.documentElement).appendChild(d);
+  }
+  defs();
+  const GLASS = (body) => `<path fill="url(#av-ir)" d="${body}"/><path fill="url(#av-sh)" d="${body}"/><path fill="url(#av-bl)" d="${body}"/><path fill="url(#av-hl)" d="${body}"/>`;
+  // 테두리: 몸 색을 밝게 푼 얇은 선을 몸 아래에 깔아 가장자리만 은은히 비치게 한다(색이 스며든 유리 테두리)
+  const RIM = (name, body) => `<path fill="none" stroke="hsl(${hue(name)} 90% 84% / .85)" stroke-width=".2" stroke-linejoin="miter" d="${body}"/>`;
+  const EYE_SHINE = (xs) => xs.map((x) => `<rect x="${x + 0.2}" y="2.15" width=".35" height=".35" fill="#fff" fill-opacity=".85"/>`).join('');
   const STATUS = { on: ['#2bac76', '접속 중'], off: ['#9aa0aa', '접속 안 함'], warn: ['#e8912d', '못 받은 글 있음'] };
   function html(name, o = {}) {
     const size = o.size || 36, label = esc(name);
@@ -40,11 +58,11 @@
       // 눈(세로 2칸 x 가로 1칸) 둘레 8방향은 모두 몸이어야 한다. 배경과 닿는 눈은 만들지 않는다.
       const rows = ['0110110', '1111111', '1111111', '0111110', '1111111', '1111111', '0110110'];
       const body = runs(rows);
-      inner = `<svg class="avatar-c" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 7 7" shape-rendering="crispEdges" role="img" aria-label="${label}"><path fill="${color(name)}" d="${body}"/><path fill="#24242a" d="M2 2h1v2H2zM4 2h1v2H4z"/></svg>`;
+      inner = `<svg class="avatar-c" overflow="visible" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 7 7" shape-rendering="crispEdges" role="img" aria-label="${label}">${RIM(name, body)}<path fill="${color(name)}" d="${body}"/>${GLASS(body)}<path fill="#1c1c26" d="M2 2h1v2H2zM4 2h1v2H4z"/>${EYE_SHINE([2, 4])}</svg>`;
     } else {
       const g = cells(name), c = color(name);
       const body = runs(g.map((r) => r.join('')));
-      inner = `<svg class="avatar-c" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="${label}"><path fill="${c}" d="${body}"/><path fill="#24242a" d="M2 2h1v2H2zM5 2h1v2H5z"/></svg>`;
+      inner = `<svg class="avatar-c" overflow="visible" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="${label}">${RIM(name, body)}<path fill="${c}" d="${body}"/>${GLASS(body)}<path fill="#1c1c26" d="M2 2h1v2H2zM5 2h1v2H5z"/>${EYE_SHINE([2, 5])}</svg>`;
     }
     const st = o.status && STATUS[o.status];
     const dot = st ? `<i class="avatar-s" title="${st[1]}" style="background:${st[0]};width:${Math.max(7, Math.round(size * 0.3))}px;height:${Math.max(7, Math.round(size * 0.3))}px"></i>` : '';

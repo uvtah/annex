@@ -13,7 +13,7 @@
     panel: '<rect x="3" y="4" width="18" height="16"/><path d="M9 4v16"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
-    react: '<circle cx="10" cy="14" r="7.5"/><path d="M7.5 12.5h.01M12.5 12.5h.01M6.8 16.2c.9 1.3 1.9 1.8 3.2 1.8s2.3-.5 3.2-1.8M19 2v6M16 5h6"/>',
+    smile: '<circle cx="12" cy="12" r="8"/><path d="M9.5 10.5h.01M14.5 10.5h.01M8.5 14.5c1 1.5 2.2 2 3.5 2s2.5-.5 3.5-2"/>',
     reply: '<path d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
     bookmark: '<path d="M6 3h12v18l-6-4.5L6 21z"/>',
     bookmarked: '<path d="M6 3h12v18l-6-4.5L6 21z" fill="currentColor"/>',
@@ -21,8 +21,15 @@
     plus: '<path d="M12 5v14M5 12h14"/>',
     more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
   };
+  // 맞춤표: 이름 → [배율, 가로 이동, 세로 이동]. 24칸 판 안에서 그림이 16×16 안쪽 영역(4~20)에 꽉 차고 한가운데(12,12)에 오도록 계산한 값
+  const fit = {"at":[0.8056,2.333,2.349],"image":[0.8056,2.333,2.333],"up":[0.9667,0.4,-0.083],"phone":[0.725,3.3,3.3],"panel":[0.8056,2.333,2.333],"menu":[0.9062,1.125,1.125],"download":[0.9062,1.125,1.125],"smile":[0.9062,1.125,1.125],"reply":[0.9062,1.125,1.125],"bookmark":[0.8056,2.333,2.333],"bookmarked":[0.8056,2.333,2.333],"close":[1.0357,-0.429,-0.429],"plus":[1.0357,-0.429,-0.429],"more":[1.035,-0.425,-0.425]};
   const pal = { y: '#d4e157', k: '#24242a', r: '#e5557a', o: '#f5a742', p: '#a24fd8', w: '#f4f4f7', c: '#4dd0e1', g: '#4cc38a', b: '#6f8cff' };
   const pix = {
+    '✅': ['............','.gggggggggg.','.gggggggggg.','.gggggggggg.','.ggggggggwg.','.gggggggwgg.','.ggwgggwggg.','.gggwgwgggg.','.ggggwggggg.','.gggggggggg.','.gggggggggg.','............'],
+    '❌': ['............','.rrrrrrrrrr.','.rrrrrrrrrr.','.rrwrrrrwrr.','.rrrwrrwrrr.','.rrrrwwrrrr.','.rrrrwwrrrr.','.rrrwrrwrrr.','.rrwrrrrwrr.','.rrrrrrrrrr.','.rrrrrrrrrr.','............'],
+    '🔥': ['.....o......','....oo......','....ooo..o..','...oooo.oo..','..ooooooooo.','..oooyyyooo.','.oooyyyyyoo.','.ooyyyyyyoo.','.ooyyyyyyoo.','..ooyyyyoo..','...oooooo...','............'],
+    '⚠️': ['............','.....yy.....','.....yy.....','....yyyy....','....ykky....','...yykkyy...','...yykkyy...','..yyyyyyyy..','..yyykkyyy..','.yyyyyyyyyy.','.yyyyyyyyyy.','............'],
+    '😊': ['............','..yyyyyyyy..','.yyyyyyyyyy.','yyyykyykyyyy','yyyykyykyyyy','yyyyyyyyyyyy','ykyyyyyyyyky','yykyyyyyykyy','.yykkkkkkyy.','..yyyyyyyy..','............','............'],
     '👍': ['....yy......', '....yyy.....', '....yyy.....', '....yyyy....', '.yyyyyyyyyy.', '.yyyyyyyyyyy', '.yyyyyyyyyyy', '.yyyyyyyyyy.', '.yyyyyyyyyyy', '.yyyyyyyyyy.', '.yyyyyyyyy..', '............'],
     '❤️': ['............', '.rrrr..rrrr.', 'rrrrrrrrrrrr', 'rrwrrrrrrrrr', 'rwrrrrrrrrrr', 'rrrrrrrrrrrr', '.rrrrrrrrrr.', '..rrrrrrrr..', '...rrrrrr...', '....rrrr....', '.....rr.....', '............'],
     '😂': ['............', '..yyyyyyyy..', '.yyyyyyyyyy.', 'yyykyyykyyyy', 'yyykyyykyyyy', 'yyyyyyyyyyyy', 'yykkkkkkkkyy', 'yykwwwwwwkyy', '.yykwwwwkyy.', '..yykkkkyy..', '...yyyyyy...', '............'],
@@ -45,11 +52,19 @@
       }
     });
     const d = Object.entries(byColor).map(([col, p]) => `<path d="${p.join('')}" fill="${col}"/>`).join('');
-    const px = G * Math.max(1, Math.round(size / 12)); // 칸 하나가 정수 픽셀이 되게
+    const px = size;
     return `<svg viewBox="0 0 ${G} ${G}" width="${px}" height="${px}" shape-rendering="crispEdges" aria-hidden="true" focusable="false">${d}</svg>`;
   }
+  const NAME = { '👍': 'Thumbs up', '❤️': 'Heart', '😂': 'Laugh', '🎉': 'Party', '🙏': 'Thanks', '👀': 'Eyes', '✅': 'Done', '❌': 'No', '🔥': 'Fire', '⚠️': 'Warning', '😊': 'Smile' };
+  const ALIAS = { '❤': '❤️', '⚠': '⚠️' };
+  const keys = [...Object.keys(NAME), ...Object.keys(ALIAS)].sort((a, b) => b.length - a.length);
+  const EMO_RE = new RegExp(keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
   window.Icon = {
-    svg: (name, size = 24) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true" focusable="false">${line[name] || line.more}</svg>`,
+    // 글 속의 이모지 글자를 픽셀 그림으로 바꾼다(저장되는 글은 그대로 글자라 AI도 읽는다). 이미 HTML로 바꾼 글에 쓴다
+    emojify: (html, size = 20) => html.replace(EMO_RE, (m) => { const k = ALIAS[m] || m; return `<span class="emo" role="img" aria-label="${NAME[k]}">${window.Icon.emoji(k, size)}</span>`; }),
+    emojiName: (k) => NAME[k] || k,
+    EMOJIS: Object.keys(NAME),
+    svg: (name, size = 24) => { const f = fit[name] || fit.more; return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true" focusable="false"><g transform="translate(${f[1]} ${f[2]}) scale(${f[0]})" stroke-width="${(1.5 / f[0]).toFixed(3)}">${line[name] || line.more}</g></svg>`; },
     emoji: (key, size = 24) => svg(pix[key] || pix['👍'], size, (c) => pal[c] || '#888', GE),
     names: Object.keys(line),
     emojis: Object.keys(pix),
