@@ -1,5 +1,5 @@
 #!/bin/bash
-# annex-room 준비 점검 (맥 기준)
+# annex-onboarding 준비 점검 (맥 기준)
 # 사용법: check.sh
 # 읽기만 한다. 설치하거나 바꾸지 않고, 링크와 토큰 같은 비밀값은 출력하지 않는다.
 
@@ -13,10 +13,9 @@ item() {
 has() { command -v "$1" >/dev/null 2>&1; }
 
 SCRIPTS="${AGMSG_SCRIPTS:-$HOME/.agents/skills/agmsg/scripts}"
+HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOMDIR=""
-for d in "$HOME/annex-public" "$HOME/annex" "$PWD"; do
-  [ -f "$d/room/server.mjs" ] && { ROOMDIR="$d"; break; }
-done
+[ -f "$HERE/room/server.mjs" ] && ROOMDIR="$HERE/room"
 
 echo "| 항목 | 상태 | 다음에 할 일 |"
 echo "|---|---|---|"
@@ -33,7 +32,7 @@ has sqlite3; item "sqlite3" $? "확인됨" "없음" "sqlite3가 필요합니다.
 has git; item "git" $? "확인됨" "없음" "git을 설치합니다"
 
 [ -f "$SCRIPTS/send.sh" ]; item "agmsg 설치" $? "확인됨" "없음" "agmsg를 설치합니다. 설치 파일을 먼저 읽고 사용자가 정한 뒤에 합니다"
-[ -n "$ROOMDIR" ]; item "Annex 방 코드" $? "확인됨 ($ROOMDIR)" "없음" "공개 저장소를 ~/annex-public에 받습니다"
+[ -n "$ROOMDIR" ]; item "Annex 방 코드" $? "확인됨 ($ROOMDIR)" "없음" "Annex 플러그인을 다시 설치합니다(방 코드는 스킬 안에 들어 있습니다)"
 
 TS=""
 for t in tailscale /Applications/Tailscale.app/Contents/MacOS/Tailscale; do

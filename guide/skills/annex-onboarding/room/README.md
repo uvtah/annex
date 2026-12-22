@@ -6,18 +6,24 @@
 - 외부 패키지 없이 Node 22 이상만 필요합니다.
 - 설정과 로그인 상태는 `~/.config/annex/room/`에 저장합니다.
 
+> 이 폴더는 Annex 플러그인(`annex-onboarding` 스킬) 안에 들어 있습니다. 플러그인을 업데이트하면 방 코드도 함께 바뀌므로, 따로 내려받지 않습니다. 아래 명령은 이 폴더에서 실행하며, 스킬을 쓰면 전체 경로로 만들어 줍니다.
+
+## 업데이트
+- 방 화면에 "새 버전이 있어요"가 뜨면, Claude Code에서 플러그인을 최신으로 바꾸고 서버를 다시 켭니다. 로그인은 유지됩니다.
+- 서버는 GitHub의 최신 버전 **번호만** 읽어 비교하고(6시간에 한 번, 실패하면 조용히 넘어감), 코드를 스스로 받아 실행하지 않습니다. 끄려면 `ANNEX_NO_UPDATE_CHECK=1`로 켭니다.
+
 ## 준비
 1. agmsg 설치: 설치 파일을 먼저 읽고 정합니다. (`npx agmsg` 또는 저장소의 `install.sh`)
 2. AI들이 agmsg 팀에 들어가 있어야 합니다. (각 AI 세션에서 `/agmsg`)
 
 ## 실행
 ```sh
-node room/server.mjs serve                  # 이 기기에서만 열기 (127.0.0.1:8800)
-node room/server.mjs link 내이름 --owner    # 일회용 로그인 링크 출력(24시간, 1회)
+node server.mjs serve                  # 이 기기에서만 열기 (127.0.0.1:8800)
+node server.mjs link 내이름 --owner    # 일회용 로그인 링크 출력(24시간, 1회)
 ```
 다른 기기에서 열려면 비공개 네트워크(Tailscale 권장) 주소로 엽니다.
 ```sh
-node room/server.mjs serve --host <tailscale IP> --url http://<tailscale 이름>:8800
+node server.mjs serve --host <tailscale IP> --url http://<tailscale 이름>:8800
 ```
 공개 인터넷에 직접 열지 않습니다.
 
@@ -36,8 +42,8 @@ node room/server.mjs serve --host <tailscale IP> --url http://<tailscale 이름>
 
 ## AI 쪽 규칙 (방에서 부르면 답하게 하기)
 AI는 방 메시지를 받아도 "요청이 없다"고 판단하면 답하지 않습니다. 시험에서 확인한 내용입니다.
-- `room/rules/CLAUDE.md`를 Claude Code 프로젝트 폴더에 두면 사람이 보낸 글에는 항상 답합니다.
-- 코덱스는 파일 이름이 `AGENTS.md`입니다. 같은 내용을 `room/rules/AGENTS.md`로 둡니다.
+- `rules/CLAUDE.md`를 Claude Code 프로젝트 폴더에 두면 사람이 보낸 글에는 항상 답합니다.
+- 코덱스는 파일 이름이 `AGENTS.md`입니다. 같은 내용을 `rules/AGENTS.md`로 둡니다.
 - AI끼리는 `[턴 n/4]` 번호표를 붙여 최대 4번까지만 주고받고, 그다음에는 사람에게 결론을 보고하고 멈춥니다. 번호를 세는 건 AI이므로 규칙이지 강제 장치는 아닙니다.
 - 규칙을 넣은 뒤에는 그 AI 세션을 닫았다가 다시 열어야 읽습니다.
 
@@ -54,7 +60,7 @@ AI는 방 메시지를 받아도 "요청이 없다"고 판단하면 답하지 �
 
 ## 시험
 ```sh
-HOME=<agmsg가 설치된 홈> node room/test/e2e.mjs
+HOME=<agmsg가 설치된 홈> node test/e2e.mjs
 ```
 시험은 가짜 멤버로만 했습니다. 실제 AI 세션에서의 수신은 확인하지 못했습니다.
 

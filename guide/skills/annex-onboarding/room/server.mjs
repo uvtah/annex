@@ -16,6 +16,20 @@ const SCRIPTS = process.env.AGMSG_SCRIPTS || path.join(HOME, '.agents', 'skills'
 const PUB = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/;
 const DAY = 86400e3;
+// ---------- 버전 (플러그인 버전과 같다. 최신 번호만 읽어 비교하고, 코드는 받지 않는다) ----------
+const PLUGIN_JSON = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '.claude-plugin', 'plugin.json');
+const LATEST_URL = 'https://raw.githubusercontent.com/uvtah/annex/main/guide/.claude-plugin/plugin.json';
+const CURRENT = (() => { try { return JSON.parse(fs.readFileSync(PLUGIN_JSON, 'utf8')).version || null; } catch { return null; } })();
+const latestCache = { v: null, at: 0 };
+const verNum = (v) => String(v || '').split('.').map((x) => parseInt(x, 10) || 0);
+const isNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+async function latestVersion() {
+  if (process.env.ANNEX_NO_UPDATE_CHECK) return null;
+  if (Date.now() - latestCache.at < 6 * 3600e3) return latestCache.v;
+  latestCache.at = Date.now();
+  try { const r = await fetch(LATEST_URL, { signal: AbortSignal.timeout(3000) }); if (r.ok) latestCache.v = (await r.json()).version || null; } catch { /* 실패하면 조용히 넘어간다 */ }
+  return latestCache.v;
+}
 
 // ---------- 상태(해시만 저장) ----------
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -157,6 +171,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         const me = sessionOf(req);
         if (!me) return send(res, 401, { error: '로그인이 필요합니다' });
         if (u.pathname === '/api/me') return send(res, 200, { name: me.name, role: me.role });
+        if (u.pathname === '/api/version') { const latest = await latestVersion(); return send(res, 200, { current: CURRENT, latest, update: !!(CURRENT && latest && isNewer(latest, CURRENT)) }); }
         if (u.pathname === '/api/teams') return send(res, 200, await listTeams());
         const m = u.pathname.match(/^\/api\/teams\/([^/]+)\/(members|messages)$/);
         if (!m) return send(res, 404, { error: 'not found' });

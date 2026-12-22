@@ -10,7 +10,7 @@ const SRV = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'serve
 
 const S = path.join(os.homedir(), '.agents/skills/agmsg/scripts');
 const conf = fs.mkdtempSync(path.join(os.tmpdir(), 'annex-room-'));
-const env = { ...process.env, ANNEX_ROOM_HOME: conf };
+const env = { ...process.env, ANNEX_ROOM_HOME: conf, ANNEX_NO_UPDATE_CHECK: '1' };
 const sh = (f, ...a) => execFileSync('bash', [path.join(S, f), ...a], { encoding: 'utf8' });
 const team = 'e2e' + Date.now().toString(36);
 sh('join.sh', team, 'alice', 'claude-code', conf); sh('join.sh', team, 'bob', 'codex', conf);
@@ -44,6 +44,8 @@ try {
   assert.ok(!fs.readFileSync(path.join(conf, 'state.json'), 'utf8').includes(new URL(url).searchParams.get('t'))); pass('상태 파일에 토큰 원문 없음');
   assert.equal((fs.statSync(path.join(conf, 'state.json')).mode & 0o777), 0o600); pass('상태 파일 권한 600');
 
+  const ver = await (await fetch(base + '/api/version', J(a.cookie))).json(); assert.ok('current' in ver && ver.update === false); pass('버전 확인(검사 끔: 업데이트 없음)');
+  assert.equal((await fetch(base + '/api/version')).status, 401); pass('버전 확인도 로그인 필요');
   const me = await (await fetch(base + '/api/me', J(a.cookie))).json(); assert.deepEqual(me, { name: 'liam', role: 'owner' }); pass('내 정보');
   assert.ok((await (await fetch(base + '/api/teams', J(a.cookie))).json()).includes(team)); pass('방 목록');
 
