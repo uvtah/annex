@@ -116,6 +116,23 @@ const listMembers = (t) => cached('m:' + t, 1000, async () => withPresence(jsonl
 const listMessages = (t, limit) => cached(`msg:${t}:${limit}`, 700, async () =>
   jsonl(await run('api.sh', ['get', 'teams', t, 'messages', '--limit', String(limit)])));
 
+// 같은 사람이 같은 글을 여러 명에게 보낸 줄은 한 묶음이다(화면과 같은 규칙). 묶음 번호(gid)는 그중 가장 이른 글 번호의 끝 12자리.
+const gidOf = (id) => String(id).replace(/-/g, '').slice(-12);
+function groupMessages(msgs) {
+  const groups = []; let g = null;
+  for (const m of msgs) {
+    if (g && g.from === m.from && g.body === m.body && Math.abs(new Date(m.at) - new Date(g.at)) < 3000) { g.ids.push(m.id); g.to.push(m.to); }
+    else { g = { from: m.from, body: m.body, at: m.at, ids: [m.id], to: [m.to] }; groups.push(g); }
+  }
+  for (const x of groups) x.gid = gidOf([...x.ids].sort()[0]);
+  return groups;
+}
+const withGid = (msgs) => { const gs = groupMessages(msgs); const out = []; gs.forEach((x) => x.ids.forEach((id, i) => out.push({ ...msgs.find((m) => m.id === id), gid: x.gid }))); return out; };
+const REPLY_RE = /^↩ #([0-9a-f]{12}) /;
+const plainBody = (b) => String(b).replace(/^↩ #[0-9a-f]{12} [^\n]*\n/, '');
+const GID_RE = /^[0-9a-f]{12}$/;
+const TEAM_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+
 // ---------- 인증 ----------
 function cookies(req) {
   const o = {};
@@ -209,7 +226,41 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         if (!me) return send(res, 401, { error: '로그인이 필요합니다' });
         if (u.pathname === '/api/me') return send(res, 200, { name: me.name, role: me.role });
         if (u.pathname === '/api/version') { const latest = await latestVersion(); return send(res, 200, { current: CURRENT, latest, update: !!(CURRENT && latest && isNewer(latest, CURRENT)) }); }
+        if (u.pathname === '/api/teams' && req.method === 'POST') {
+          if (me.role !== 'owner') return send(res, 403, { error: '방을 만드는 건 방 주인만 할 수 있어요' });
+          if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+          const { name } = JSON.parse((await readBody(req)) || '{}');
+          if (typeof name !== 'string' || !TEAM_RE.test(name)) return send(res, 400, { error: '이름은 소문자, 숫자, -, _ 만 쓰고 1~32자로 적어 주세요' });
+          cache.clear();
+          if ((await listTeams()).includes(name)) return send(res, 409, { error: '이미 있는 방이에요' });
+          await run('join.sh', [name, me.name, 'agmsg-app', CONF]);
+          cache.clear();
+          return send(res, 200, { ok: true, name });
+        }
         if (u.pathname === '/api/teams') return send(res, 200, await listTeams());
+        if (u.pathname === '/api/bookmarks') {
+          const st = readState(); st.bookmarks = st.bookmarks || {};
+          const mine = st.bookmarks[me.name] || [];
+          if (req.method === 'GET') return send(res, 200, mine);
+          if (req.method === 'POST' || req.method === 'DELETE') {
+            if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+            const { team: bt, gid } = JSON.parse((await readBody(req)) || '{}');
+            if (!TEAM_RE.test(String(bt)) && !NAME_RE.test(String(bt)) || !GID_RE.test(String(gid))) return send(res, 400, { error: '북마크할 글을 알 수 없어요' });
+            const at = mine.findIndex((x) => x.team === bt && x.gid === gid);
+            if (req.method === 'DELETE') {
+              if (at >= 0) mine.splice(at, 1);
+            } else if (at < 0) {
+              if (!(await listTeams()).includes(bt)) return send(res, 404, { error: '없는 방입니다' });
+              const g = groupMessages(await listMessages(bt, 300)).find((x) => x.gid === gid);
+              if (!g) return send(res, 404, { error: '그 글을 찾지 못했어요(너무 오래됐을 수 있어요)' });
+              if (mine.length >= 500) return send(res, 400, { error: '북마크는 500개까지 둘 수 있어요' });
+              mine.push({ team: bt, gid, from: g.from, to: g.to, body: g.body, at: g.at, saved: new Date().toISOString() });
+            }
+            st.bookmarks[me.name] = mine; writeState(st);
+            return send(res, 200, { ok: true, count: mine.length });
+          }
+          return send(res, 405, { error: 'method' });
+        }
         const m = u.pathname.match(/^\/api\/teams\/([^/]+)\/(members|messages)$/);
         if (!m) return send(res, 404, { error: 'not found' });
         const team = decodeURIComponent(m[1]);
@@ -217,17 +268,26 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         if (m[2] === 'members' && req.method === 'GET') return send(res, 200, await listMembers(team));
         if (m[2] === 'messages' && req.method === 'GET') {
           const limit = Math.min(Math.max(parseInt(u.searchParams.get('limit') || '100', 10) || 100, 1), 300);
-          return send(res, 200, await listMessages(team, limit));
+          return send(res, 200, withGid(await listMessages(team, limit)));
         }
         if (m[2] === 'messages' && req.method === 'POST') {
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
-          const { body } = JSON.parse((await readBody(req)) || '{}');
+          const { body: raw, reply_to } = JSON.parse((await readBody(req)) || '{}');
+          const body = raw;
           if (typeof body !== 'string' || !body.trim() || body.length > 4000) return send(res, 400, { error: '메시지는 1~4000자여야 합니다' });
           const members = await run('api.sh', ['get', 'teams', team, 'members']).then(jsonl);
           const mine = members.find((x) => x.name === me.name);
           if (mine && !mine.types.includes('agmsg-app')) return send(res, 409, { error: '이 이름은 이미 AI가 쓰고 있어요' });
           const names = new Set();
           for (const x of body.matchAll(/@([A-Za-z0-9][A-Za-z0-9_-]*)/g)) names.add(x[1]);
+          let parent = null;
+          if (reply_to != null) {
+            if (!GID_RE.test(String(reply_to))) return send(res, 400, { error: '답할 글을 알 수 없어요' });
+            parent = groupMessages(await listMessages(team, 300)).find((x) => x.gid === reply_to);
+            if (!parent) return send(res, 404, { error: '답할 글을 찾지 못했어요(너무 오래됐을 수 있어요)' });
+            // 받는 사람을 안 적었으면 그 글을 쓴 사람과 받은 사람에게 간다
+            if (!names.size) for (const n of [parent.from, ...parent.to]) if (n !== me.name && members.some((x) => x.name === n)) names.add(n);
+          }
           if (!names.size) return send(res, 400, { error: '@이름 또는 @all 로 누구를 부를지 적어 주세요' });
           let targets;
           if (names.has('all')) targets = members.map((x) => x.name).filter((n) => n !== me.name);
@@ -243,7 +303,13 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           recent.set(dkey, nowMs);
           if (recent.size > 200) for (const [k, t] of recent) if (t < nowMs - 3000) recent.delete(k);
           if (!mine) { await run('join.sh', [team, me.name, 'agmsg-app', CONF]); cache.clear(); }
-          for (const to of targets) await run('send.sh', [team, me.name, to, '--body', '-'], body);
+          // 답글은 첫 줄에 원글 표시를 붙인다. AI도 맥락을 읽고, 화면은 이 줄로 묶음을 만든다
+          let out = body;
+          if (parent) {
+            const ex = plainBody(parent.body).replace(/\s+/g, ' ').trim().slice(0, 40);
+            out = `↩ #${parent.gid} ${parent.from}: ${ex}\n${body}`;
+          }
+          for (const to of targets) await run('send.sh', [team, me.name, to, '--body', '-'], out);
           cache.clear();
           return send(res, 200, { ok: true, to: targets });
         }

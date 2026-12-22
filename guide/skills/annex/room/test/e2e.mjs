@@ -71,6 +71,36 @@ try {
   r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(b.cookie), body: JSON.stringify({ body: '@bob 사칭' }) });
   assert.equal(r.status, 409); pass('AI 이름으로 사람이 들어와 사칭 못 함');
 
+  // 답글 · 북마크 · 방 만들기
+  const m2 = await (await fetch(`${base}/api/teams/${team}/messages?limit=50`, J(a.cookie))).json();
+  assert.ok(m2.every((m) => /^[0-9a-f]{12}$/.test(m.gid))); pass('글마다 묶음 번호(gid)');
+  const gAll = m2.find((m) => m.body === '@all 전원 집합');
+  assert.equal(m2.filter((m) => m.gid === gAll.gid).length, 2); pass('같은 글의 사본은 같은 gid');
+  r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: '네 알겠어요', reply_to: gAll.gid }) });
+  assert.equal(r.status, 200); assert.deepEqual((await r.json()).to.sort(), ['alice', 'bob']); pass('답글: @ 없이 보내면 원글 받은 사람에게');
+  assert.ok(sh('inbox.sh', team, 'bob').includes(`↩ #${gAll.gid} liam: @all 전원 집합`)); pass('답글 첫 줄에 원글 표시가 붙어 전달');
+  r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: '@bob 따로', reply_to: 'zzzzzzzzzzzz' }) }); assert.equal(r.status, 400); pass('이상한 reply_to 거부');
+  r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: '@bob 따로', reply_to: '000000000000' }) }); assert.equal(r.status, 404); pass('없는 원글 404');
+  r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: '@alice 만', reply_to: gAll.gid }) });
+  assert.deepEqual((await r.json()).to, ['alice']); pass('답글에 @를 적으면 그 사람에게만');
+
+  r = await fetch(base + '/api/bookmarks', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, gid: gAll.gid }) }); assert.equal(r.status, 200);
+  let bm = await (await fetch(base + '/api/bookmarks', J(a.cookie))).json();
+  assert.equal(bm.length, 1); assert.equal(bm[0].body, '@all 전원 집합'); pass('북마크 달기');
+  await fetch(base + '/api/bookmarks', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, gid: gAll.gid }) });
+  assert.equal((await (await fetch(base + '/api/bookmarks', J(a.cookie))).json()).length, 1); pass('같은 글 두 번 달아도 하나');
+  assert.equal((await (await fetch(base + '/api/bookmarks', J(b.cookie))).json()).length, 0); pass('북마크는 사람마다 따로');
+  r = await fetch(base + '/api/bookmarks', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, gid: '000000000000' }) }); assert.equal(r.status, 404); pass('없는 글 북마크 거부');
+  r = await fetch(base + '/api/bookmarks', { method: 'DELETE', ...J(a.cookie), body: JSON.stringify({ team, gid: gAll.gid }) }); assert.equal(r.status, 200);
+  assert.equal((await (await fetch(base + '/api/bookmarks', J(a.cookie))).json()).length, 0); pass('북마크 떼기');
+
+  const nc = 'c' + Date.now().toString(36);
+  r = await fetch(base + '/api/teams', { method: 'POST', ...J(b.cookie), body: JSON.stringify({ name: nc }) }); assert.equal(r.status, 403); pass('주인이 아니면 방 만들기 거부');
+  r = await fetch(base + '/api/teams', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ name: 'Bad Name!' }) }); assert.equal(r.status, 400); pass('이상한 방 이름 거부');
+  r = await fetch(base + '/api/teams', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ name: nc }) }); assert.equal(r.status, 200); pass('방 만들기');
+  assert.ok((await (await fetch(base + '/api/teams', J(a.cookie))).json()).includes(nc)); pass('만든 방이 목록에');
+  r = await fetch(base + '/api/teams', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ name: nc }) }); assert.equal(r.status, 409); pass('이미 있는 방 이름 거부');
+
   r = await fetch(`${base}/api/teams/..%2F..%2Fetc/members`, J(a.cookie)); assert.ok([400, 404].includes(r.status)); pass('경로 탈출 이름 거부');
   r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', headers: { cookie: a.cookie, 'content-type': 'application/json', origin: 'http://evil.example' }, body: JSON.stringify({ body: '@bob x' }) }); assert.equal(r.status, 403); pass('다른 Origin POST 거부');
   r = await fetch(`${base}/..%2fserver.mjs`, J(a.cookie)); assert.notEqual(r.status, 200); pass('정적 파일 경로 탈출 거부');
