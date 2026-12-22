@@ -18,6 +18,21 @@ const REPLY_LINE = /^↩ #([0-9a-f]{12}) [^\n]*(\n|$)/;
 const MENTION = /@([A-Za-z0-9][A-Za-z0-9_-]*)/g;
 const hm = (at) => new Date(at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
 
+// 서버가 붙인 사진 줄은 글에서 떼고 사진으로 그린다
+const IMG_LINE = /^\[이미지 ([0-9a-f]{32}\.(?:png|jpg|webp|gif)) · [^\]\n]*\]$/;
+function splitImages(body) {
+  const images = [], rest = [];
+  for (const line of String(body).split('\n')) {
+    const m = IMG_LINE.exec(line);
+    if (m) images.push(m[1]); else rest.push(line);
+  }
+  return { text: images.length ? rest.join('\n') : String(body), images };
+}
+function photosHtml(t, images, gid) {
+  if (!images.length) return '';
+  return `<div class="photos">${images.map((n, i) => `<button type="button" class="photo" data-act="photo" data-gid="${esc(gid)}-${i}" data-src="/api/files/${esc(encodeURIComponent(t))}/${n}" aria-label="첨부한 사진 크게 보기"><img src="/api/files/${esc(encodeURIComponent(t))}/${n}" alt="첨부한 사진" loading="lazy"></button>`).join('')}</div>`;
+}
+
 // 서버가 붙인 gid로 사본을 합치고, 답글은 스레드 맨 위 글 아래에 모은다
 function threadsOf(msgs) {
   const byId = new Map();
@@ -25,7 +40,8 @@ function threadsOf(msgs) {
     let g = byId.get(m.gid);
     if (g) { g.to.push(m.to); continue; }
     const line = REPLY_LINE.exec(m.body);
-    g = { gid: m.gid, from: m.from, at: m.at, to: [m.to], body: line ? m.body.slice(line[0].length) : m.body, parent: line ? line[1] : null, quote: line ? line[0].trim() : '', replies: [] };
+    const { text, images } = splitImages(line ? m.body.slice(line[0].length) : m.body);
+    g = { gid: m.gid, from: m.from, at: m.at, to: [m.to], body: text, images, parent: line ? line[1] : null, quote: line ? line[0].trim().replace(/\[이미지 [0-9a-f]{8,}.*$/, '(사진)') : '', replies: [] };
     byId.set(m.gid, g);
   }
   const rootOf = (g) => {
@@ -73,7 +89,7 @@ function msgHtml(g, { human, names, inList }) {
   const on = marked(g.gid);
   const tools = `<div class="tools">${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}">답글</button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}">북마크</button></div>`;
   return `<div class="msg ${g.from === me.name ? 'me' : ''} ${on ? 'marked' : ''}" data-mid="${g.gid}" tabindex="-1"><div class="av">${Avatar.html(g.from, { size: 42, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</div>
-      <div class="main"><div class="meta"><b>${esc(g.from)}</b>${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? '<span class="human">✓</span>' : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${bundle}</div>${tools}</div>`;
+      <div class="main"><div class="meta"><b>${esc(g.from)}</b>${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? '<span class="human">✓</span>' : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${bundle}</div>${tools}</div>`;
 }
 const people = () => ({ names: new Set(members.map((x) => x.name)), human: new Set(members.filter((x) => x.types.includes('agmsg-app')).map((x) => x.name)) });
 
@@ -166,7 +182,7 @@ async function refresh() {
 async function pickTeam(t) {
   closeThread(false);
   showView(null);
-  team = t; lastSig = ''; members = []; roots = []; seen = null; known = null; $('announce').textContent = ''; closePick(); showTo();
+  team = t; lastSig = ''; members = []; roots = []; seen = null; known = null; $('announce').textContent = ''; closePick(); overLimit = false; drawAtts(); $('err').textContent = ''; showTo();
   $('title').textContent = '#' + t; $('side').classList.remove('open');
   document.querySelectorAll('.ch').forEach((c) => c.classList.toggle('on', c.dataset.t === t));
   localStorage.setItem('team', t);
@@ -220,7 +236,7 @@ function recipientsOf(text) {
 
 function showTo() {
   let text = '';
-  if (me && members.length && ta.value.trim()) {
+  if (me && members.length && (ta.value.trim() || attsOf(team).length)) {
     const { bad, targets } = recipientsOf(ta.value);
     const off = targets.filter((x) => x.online === false).length;
     if (bad.length) text = `없는 멤버: ${bad.map((n) => '@' + n).join(' ')}`;
@@ -307,7 +323,11 @@ atBtn.addEventListener('click', () => {
 document.addEventListener('click', (e) => { if (pickMode && e.target !== ta && !atBtn.contains(e.target) && !pick.contains(e.target)) closePick(); });
 document.addEventListener('keydown', (e) => {
   if (e.isComposing) return;
-  if (!$('dlg-back').hidden) { // 가장 위에 뜬 창부터 닫는다
+  if (!$('img-back').hidden) { // 가장 위에 뜬 창부터 닫는다
+    if (e.key === 'Escape') { e.preventDefault(); closePhoto(); }
+    return;
+  }
+  if (!$('dlg-back').hidden) {
     if (e.key === 'Escape') { e.preventDefault(); closeDialog(); }
     return;
   }
@@ -328,18 +348,142 @@ document.addEventListener('keydown', (e) => {
 let sending = false;
 $('f').onsubmit = async (e) => {
   e.preventDefault();
-  const body = ta.value.trim();
-  if (!body || !team || sending) return;
+  const body = ta.value.trim(), t = team;
+  if (!t || sending) return;
+  const list = attsOf(t);
+  if (list.some((x) => x.status !== 'done')) { showAttNote(); return; }
+  // 서버는 받는 사람이 적힌 글이 있어야 한다. 사진만으로는 보낼 수 없다
+  if (!body) { if (list.length) $('to').textContent = '받는 사람을 골라 주세요'; return; }
   closePick();
-  sending = true; document.querySelector('button.send').disabled = true;
+  sending = true; syncSend();
   $('err').textContent = '';
   try {
-    await api(`/api/teams/${team}/messages`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ body }) });
-    ta.value = ''; ta.style.height = 'auto'; showTo(); await refresh();
+    const sent = list.slice();
+    const r = await api(`/api/teams/${t}/messages`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ body, ...(sent.length ? { images: sent.map((x) => x.name) } : {}) }) });
+    attachments.set(t, attsOf(t).filter((x) => !sent.includes(x)));
+    overLimit = false;
+    ta.value = ''; ta.style.height = 'auto'; drawAtts(); showTo(); await refresh();
     $('list').scrollTop = $('list').scrollHeight;
+    const skipped = r.images?.skipped || [];
+    if (skipped.length) $('err').textContent = `${skipped.join(', ')}에게는 사진 파일이 안 갔어요(글만 갔어요)`;
   } catch (er) { $('err').textContent = er.message; }
-  finally { sending = false; document.querySelector('button.send').disabled = false; }
+  finally { sending = false; syncSend(); }
 };
+
+// ---------- 사진 첨부 ----------
+const attachments = new Map(); // 방마다 따로 둔다. 올린 이름은 그 방에서만 쓸 수 있다
+const PHOTO_MAX = 4, PHOTO_BYTES = 5 * 1024 * 1024;
+let attId = 0, overLimit = false;
+const attsOf = (t) => attachments.get(t) || [];
+const syncSend = () => { document.querySelector('button.send').disabled = sending || attsOf(team).some((x) => x.status !== 'done'); };
+
+function showAttNote() {
+  const list = attsOf(team);
+  const note = list.some((x) => x.status === 'up') ? '사진을 올리는 중이라 아직 보낼 수 없어요'
+    : list.some((x) => x.status === 'error') ? '올리지 못한 사진이 있어요. 다시 시도하거나 빼 주세요'
+    : overLimit ? '사진은 4장까지예요' : '';
+  if ($('att-note').textContent !== note) $('att-note').textContent = note;
+  syncSend();
+}
+
+function drawAtts() {
+  const list = attsOf(team), box = $('atts');
+  const had = box.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
+  box.hidden = !list.length;
+  box.innerHTML = list.map((x) => `<div class="att">${x.preview ? `<img src="${esc(x.preview)}" alt="보낼 사진">` : ''}${x.status === 'up' ? '<span>올리는 중…</span>' : ''}${x.status === 'error' ? `<span class="bad">${esc(x.error)}</span><button type="button" data-do="retry" data-id="${x.id}">다시 시도</button>` : ''}<button type="button" data-do="drop" data-id="${x.id}" aria-label="사진 빼기">× 빼기</button></div>`).join('');
+  if (had) (box.querySelector(`[data-id="${had.id}"][data-do="${had.do}"]`) || box.querySelector(`[data-id="${had.id}"]`) || $('photo')).focus();
+  showAttNote();
+}
+
+async function upload(t, x) {
+  x.status = 'up'; x.error = ''; drawAtts();
+  try {
+    if (x.file.size > PHOTO_BYTES) throw new Error('사진은 5MB까지 보낼 수 있어요');
+    const r = await api(`/api/upload?team=${encodeURIComponent(t)}`, { method: 'POST', headers: { 'content-type': x.file.type }, body: x.file });
+    x.name = r.name; x.status = 'done';
+  } catch (er) {
+    x.status = 'error';
+    x.error = er instanceof TypeError ? '연결이 끊겨 올리지 못했어요' : er.message;
+  }
+  if (!attsOf(t).includes(x)) return; // 올리는 동안 뺀 사진
+  say(x.status === 'done' ? '사진 올림' : '사진 올리기 실패');
+  drawAtts();
+}
+
+function addPhotos(files) {
+  const t = team;
+  const photos = [...files].filter((f) => f.type.startsWith('image/'));
+  if (!t) return;
+  if (!photos.length) { if (files.length) $('err').textContent = 'PNG, JPG, WEBP, GIF 사진만 보낼 수 있어요'; return; }
+  const list = attsOf(t).slice();
+  const room = PHOTO_MAX - list.length;
+  overLimit = photos.length > room;
+  if (overLimit) say('사진은 4장까지예요');
+  const added = photos.slice(0, Math.max(0, room)).map((file) => ({ id: ++attId, file, status: 'up', preview: '' }));
+  attachments.set(t, [...list, ...added]);
+  $('err').textContent = '';
+  drawAtts(); showTo();
+  for (const x of added) {
+    // 서버의 CSP가 blob: 주소를 막아서 미리보기는 data: 주소로 만든다
+    const reader = new FileReader();
+    reader.onload = () => { x.preview = reader.result; if (attsOf(t).includes(x)) drawAtts(); };
+    reader.readAsDataURL(x.file);
+    upload(t, x);
+  }
+}
+
+$('photo').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', () => { addPhotos($('file').files); $('file').value = ''; });
+$('atts').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-do]');
+  if (!b) return;
+  const t = team, list = attsOf(t), i = list.findIndex((x) => String(x.id) === b.dataset.id);
+  if (i < 0) return;
+  if (b.dataset.do === 'retry') { upload(t, list[i]); return; }
+  attachments.set(t, list.filter((_, n) => n !== i));
+  overLimit = false; drawAtts(); showTo();
+  const rest = $('atts').querySelectorAll('[data-do="drop"]');
+  (rest[Math.min(i, rest.length - 1)] || $('photo')).focus();
+});
+ta.addEventListener('paste', (e) => {
+  const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+  if (!files.length) return;
+  if (!e.clipboardData.getData('text/plain')) e.preventDefault();
+  addPhotos(files);
+});
+
+const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+const dragOff = () => $('f').classList.remove('drag');
+// 다른 곳에 놓아도 브라우저가 파일을 열며 화면을 벗어나지 않게 한다
+for (const type of ['dragover', 'drop']) document.addEventListener(type, (e) => { if (hasFiles(e)) e.preventDefault(); if (type === 'drop') dragOff(); });
+const mainBox = document.querySelector('main');
+mainBox.addEventListener('dragover', (e) => { if (hasFiles(e) && !view && team) { e.preventDefault(); $('f').classList.add('drag'); } });
+mainBox.addEventListener('dragleave', (e) => { if (!mainBox.contains(e.relatedTarget)) dragOff(); });
+mainBox.addEventListener('drop', (e) => {
+  if (!hasFiles(e) || view) return;
+  e.preventDefault(); dragOff(); addPhotos(e.dataTransfer.files);
+});
+
+// ---------- 사진 보기 ----------
+let photoFrom = null;
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act="photo"]');
+  if (!b) return;
+  photoFrom = { el: b, src: b.dataset.src, box: b.closest('#list, #th-body, #bm-list')?.id };
+  $('img-full').src = b.dataset.src;
+  $('img-back').hidden = false; coverMain();
+  $('img-close').focus();
+});
+function closePhoto() {
+  $('img-back').hidden = true; $('img-full').removeAttribute('src'); coverMain();
+  if (!photoFrom) return;
+  // 그사이 화면을 다시 그렸으면 같은 사진을 다시 찾는다
+  const el = photoFrom.el.isConnected ? photoFrom.el : $(photoFrom.box)?.querySelector(`[data-src="${photoFrom.src}"]`);
+  (el || ta).focus({ preventScroll: true });
+}
+$('img-close').addEventListener('click', closePhoto);
+$('img-back').addEventListener('click', (e) => { if (e.target === $('img-back')) closePhoto(); });
+
 ta.addEventListener('keydown', (e) => {
   if (e.isComposing) return;
   if (pickMode && !e.shiftKey && (e.key === 'Enter' || (e.key === 'Tab' && pickMode === 'typed'))) {
@@ -361,7 +505,7 @@ const participants = (root) => {
   return others().map((x) => x.name).filter((n) => all.has(n));
 };
 const coverMain = () => {
-  const dialog = !$('dlg-back').hidden;
+  const dialog = !$('dlg-back').hidden || !$('img-back').hidden;
   const on = dialog || (!!openGid && narrow.matches);
   document.querySelector('main').inert = on; $('side').inert = on; thread.inert = dialog;
 };
@@ -471,7 +615,7 @@ $('list').addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
   if (b.dataset.act === 'mark') toggleMark(team, b.dataset.gid);
-  else if (b.dataset.act !== 'fold') openThread(b.dataset.gid, b.dataset.act);
+  else if (b.dataset.act === 'reply' || b.dataset.act === 'bundle') openThread(b.dataset.gid, b.dataset.act);
 });
 $('th-body').addEventListener('click', (e) => { const b = e.target.closest('[data-act="mark"]'); if (b) toggleMark(team, b.dataset.gid); });
 $('th-close').addEventListener('click', () => closeThread(true));
@@ -594,9 +738,9 @@ function drawBookmarks() {
   } else state.textContent = !bmLoaded ? '북마크를 불러오는 중…' : items.length ? '' : '북마크한 글이 없어요. 글에 마우스를 올려 북마크를 눌러 보세요. 폰에서는 글 옆의 북마크를 누르면 돼요.';
   const html = items.map((b) => {
     const key = bmKey(b.team, b.gid);
-    const body = String(b.body).replace(REPLY_LINE, '');
+    const { text: body, images } = splitImages(String(b.body).replace(REPLY_LINE, ''));
     const at = new Date(b.at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    return `<article class="bm-item" data-k="${esc(key)}"><div class="meta"><b>${esc(b.from)}</b> · ${esc(at)} · #${esc(b.team)}</div>${foldHtml(b.gid, body, esc(body))}<div class="bm-actions"><button type="button" data-do="remove">북마크 해제</button><button type="button" data-do="go">그 방으로 가기</button></div></article>`;
+    return `<article class="bm-item" data-k="${esc(key)}"><div class="meta"><b>${esc(b.from)}</b> · ${esc(at)} · #${esc(b.team)}</div>${foldHtml(b.gid, body, esc(body))}${photosHtml(b.team, images, b.gid)}<div class="bm-actions"><button type="button" data-do="remove">북마크 해제</button><button type="button" data-do="go">그 방으로 가기</button></div></article>`;
   }).join('');
   if (html === bmHtml) return; // 같은 내용이면 다시 그리지 않아 초점을 지킨다
   bmHtml = html;
@@ -687,6 +831,15 @@ async function loadActivity() {
 const EMPTY = { all: '아직 내게 온 글이 없어요', reply: '아직 내게 온 답글이 없어요', unread: '안 읽은 글이 없어요', question: '답을 기다리는 질문이 없어요' };
 const PICK = { all: () => true, reply: (x) => x.reply, unread: isUnread, question: (x) => x.question };
 
+// 미리보기에서는 사진 줄을 "사진 N장"으로 줄인다. 서버가 400자에서 자르면 수를 알 수 없다
+function preview(body) {
+  const lines = String(body).split('\n');
+  const isPhoto = (l) => /^\[이미지 [0-9a-f]/.test(l);
+  const n = lines.filter(isPhoto).length;
+  if (!n) return body;
+  return [...lines.filter((l) => !isPhoto(l)), body.length >= 400 ? '사진' : `사진 ${n}장`].join('\n');
+}
+
 function drawActivity() {
   const unreadN = unreadCount();
   $('actcount').textContent = unreadN || '';
@@ -701,7 +854,7 @@ function drawActivity() {
   const html = items.map((x) => {
     const at = new Date(x.at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     const tags = [x.reply ? '<span class="tag">답글</span>' : '', x.question ? `<span class="tag">${x.answered ? '답함' : '질문'}</span>` : '', isUnread(x) ? '<span class="tag new">안 읽음</span>' : ''].join('');
-    return `<button type="button" class="act-item ${isUnread(x) ? 'unread' : ''} ${x.question && x.answered ? 'done' : ''}" data-k="${esc(actKey(x))}"><span class="meta"><b>${esc(x.from)}</b> · ${esc(at)} · #${esc(x.team)}${tags}</span><span class="text">${esc(x.body)}</span></button>`;
+    return `<button type="button" class="act-item ${isUnread(x) ? 'unread' : ''} ${x.question && x.answered ? 'done' : ''}" data-k="${esc(actKey(x))}"><span class="meta"><b>${esc(x.from)}</b> · ${esc(at)} · #${esc(x.team)}${tags}</span><span class="text">${esc(preview(x.body))}</span></button>`;
   }).join('');
   if (html === actHtml) return; // 같은 내용이면 다시 그리지 않아 초점을 지킨다
   actHtml = html;

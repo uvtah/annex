@@ -48,8 +48,12 @@
   </div>
   <div id="err"></div>
   <form id="f" class="compose"><div id="pick" role="listbox" aria-label="받는 사람" hidden></div>
+    <div id="atts" hidden></div>
+    <div id="att-note"></div>
     <div id="to" role="status"></div>
     <button type="button" id="at" aria-label="받는 사람 고르기" aria-haspopup="listbox" aria-expanded="false" aria-controls="pick">@</button>
+    <button type="button" id="photo" aria-label="사진 첨부">사진</button>
+    <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
     <textarea id="t" rows="1" aria-label="메시지" aria-controls="pick" placeholder="@이름 또는 @all 로 부르기"></textarea>
     <button class="send" aria-label="보내기">↑</button>
   </form>
@@ -77,6 +81,12 @@
       <p id="nn-err" role="alert"></p>
       <div class="actions"><button type="button" id="nn-cancel">취소</button><button id="nn-ok" disabled>만들기</button></div>
     </form>
+  </div>
+</div>
+<div id="img-back" hidden>
+  <div id="img-dlg" role="dialog" aria-modal="true" aria-label="사진 보기">
+    <button type="button" id="img-close">닫기</button>
+    <img id="img-full" alt="첨부한 사진">
   </div>
 </div>
 <div id="announce" class="sr" aria-live="polite"></div>
