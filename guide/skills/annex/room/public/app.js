@@ -2,6 +2,7 @@
 const $ = (id) => document.getElementById(id);
 let me = null, team = null, members = [], lastSig = '', query = '';
 const KIND = { 'claude-code': 'claude', codex: 'codex', gemini: 'gemini', antigravity: 'agy', copilot: 'copilot', opencode: 'opencode' };
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const colors = ['#e5484d','#f76b15','#d6a100','#30a46c','#12a594','#3e63dd','#8e4ec6','#d6409f'];
 const colorOf = (n) => colors[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % colors.length];
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -85,7 +86,8 @@ function msgHtml(g, { human, names, inList }) {
   // 원글을 못 찾은 답글은 인용 줄을 남겨 무엇에 대한 답인지 보인다
   const quote = inList && g.quote ? `<div class="quote">${esc(g.quote)}</div>` : '';
   const n = g.replies.length;
-  const bundle = inList && n ? `<button type="button" class="bundle" data-act="bundle" data-gid="${g.gid}" aria-haspopup="true">답글 ${n}개 · 마지막 ${hm(g.replies[n - 1].at)}${unread(g) ? '<span class="new">새 답글</span>' : ''}</button>` : '';
+  const who = [...new Set(g.replies.map((r) => r.from))].slice(0, 3);
+  const bundle = inList && n ? `<button type="button" class="bundle" data-act="bundle" data-gid="${g.gid}" aria-haspopup="true"><span class="avs">${who.map((w) => Avatar.html(w, { size: 22, human: human.has(w) })).join('')}</span><b>${n} ${n === 1 ? 'reply' : 'replies'}</b><span>· ${hm(g.replies[n - 1].at)}</span>${unread(g) ? '<span class="new">New</span>' : ''}</button>` : '';
   const on = marked(g.gid);
   const tools = `<div class="tools">${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}">답글</button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}">북마크</button></div>`;
   return `<div class="msg ${g.from === me.name ? 'me' : ''} ${on ? 'marked' : ''}" data-mid="${g.gid}" tabindex="-1"><div class="av">${Avatar.html(g.from, { size: 42, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</div>
@@ -153,11 +155,12 @@ function memberList(ms) {
   stateOf = Object.fromEntries(ms.map((x) => [x.name, x.online]));
   const st = (x) => (x.online === true ? 'on' : x.online === false ? 'off' : undefined);
   const row = (x) => `<div class="mem ${x.online === false ? 'off' : ''}">${Avatar.html(x.name, { size: 18, human: x.types.includes('agmsg-app'), status: st(x) })}<span>${esc(x.name)}</span>${x.online === false ? '<small class="stt">Offline</small>' : ''}</div>`;
-  const humans = ms.filter((x) => x.types.includes('agmsg-app'));
+  // 내 이름은 보이지 않는다(왼쪽 아래 내 메뉴에서 본다). 다른 사람이 있으면 People 아래에 둔다
+  const humans = ms.filter((x) => x.types.includes('agmsg-app') && x.name.toLowerCase() !== (me.name || '').toLowerCase());
   const by = {};
   for (const x of ms.filter((y) => !y.types.includes('agmsg-app'))) { const k = KIND[x.types[0]] || x.types[0] || 'Other'; (by[k] = by[k] || []).push(x); }
   let h = humans.length ? `<div class="grp">People<span class="c">${humans.length}</span></div>${humans.map(row).join('')}` : '';
-  for (const k of Object.keys(by)) h += `<div class="grp">${esc(k)}<span class="c">${by[k].length}</span></div>${by[k].map(row).join('')}`;
+  for (const k of Object.keys(by)) h += `<div class="grp">${esc(cap(k))}<span class="c">${by[k].length}</span></div>${by[k].map(row).join('')}`;
   return h || '<div class="empty">No members</div>';
 }
 async function refresh() {
@@ -201,6 +204,7 @@ async function boot() {
   me = await api('/api/me');
   api('/api/version').then((v) => { if (v.update) { const b = $('upd'); b.textContent = `새 버전(${v.latest})이 있어요. Claude Code에서 "방 업데이트해 줘"라고 말하세요. 서버를 다시 켜야 적용돼요. (지금 ${v.current})`; b.hidden = false; } }).catch(() => {});
   $('who').innerHTML = `${Avatar.html(me.name, { size: 22, human: true })}<span>${esc(me.name)}</span>`;
+  $('who').setAttribute('aria-label', `${me.name}, my account`);
   const teams = await loadTeams();
   await loadBookmarks();
   loadActivity();
@@ -941,6 +945,42 @@ $('act-yes').addEventListener('click', async () => {
   }
   await loadActivity();
 });
+
+// ---------- 내 메뉴(왼쪽 아래) ----------
+let appVersion = '';
+function closeMeMenu(focus) { $('me-menu').hidden = true; $('who').setAttribute('aria-expanded', 'false'); if (focus) $('who').focus(); }
+async function openMeMenu() {
+  if (!appVersion) { try { appVersion = (await api('/api/version')).current || ''; } catch { appVersion = ''; } }
+  const live = $('live').className !== 'off';
+  $('me-menu').innerHTML = `<div class="mm-head">@${esc(me.name)}<span class="mm-badge">${me.role === 'owner' ? '✓ admin' : 'member'}</span></div><hr>
+    <button type="button" role="menuitem" id="mm-phone">Open on phone</button><hr>
+    <div class="mm-info">${live ? 'Connected live' : 'Offline'}</div>${appVersion ? `<div class="mm-info">Version ${esc(appVersion)}</div>` : ''}`;
+  $('me-menu').hidden = false; $('who').setAttribute('aria-expanded', 'true');
+  $('mm-phone').focus();
+  $('mm-phone').addEventListener('click', () => { closeMeMenu(false); openPhone(); });
+}
+$('who').addEventListener('click', () => { if ($('me-menu').hidden) openMeMenu(); else closeMeMenu(true); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('me-menu').hidden) { e.preventDefault(); closeMeMenu(true); } });
+document.addEventListener('click', (e) => { if (!$('me-menu').hidden && !e.target.closest('#me-menu, #who')) closeMeMenu(false); });
+
+// ---------- 아이콘 버튼 툴팁 ----------
+const tip = document.createElement('div'); tip.id = 'tip'; tip.hidden = true; tip.setAttribute('aria-hidden', 'true'); document.body.appendChild(tip);
+function tipFor(el) { return el.dataset.tip || (el.matches('button[aria-label]') && !el.textContent.trim() ? el.getAttribute('aria-label') : ''); }
+function showTip(el) {
+  const text = tipFor(el); if (!text) return;
+  tip.textContent = text; tip.hidden = false;
+  const r = el.getBoundingClientRect();
+  const half = tip.offsetWidth / 2 + 6;
+  tip.style.left = Math.min(innerWidth - half, Math.max(half, r.left + r.width / 2)) + 'px';
+  tip.style.top = (r.top < 40 ? r.bottom + 40 : r.top - 8) + 'px';
+}
+const hideTip = () => { tip.hidden = true; };
+document.addEventListener('mouseover', (e) => { const el = e.target.closest?.('button'); if (el) showTip(el); });
+document.addEventListener('mouseout', (e) => { if (e.target.closest?.('button')) hideTip(); });
+document.addEventListener('focusin', (e) => { if (e.target.matches?.('button:focus-visible')) showTip(e.target); });
+document.addEventListener('focusout', hideTip);
+document.addEventListener('click', hideTip);
+document.addEventListener('scroll', hideTip, true);
 
 // ---------- 휴대폰으로 열기 ----------
 let phoneUrl = '', phoneBusy = false;

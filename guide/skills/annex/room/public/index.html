@@ -23,10 +23,10 @@
   <button type="button" id="bmnav" class="ch">Bookmarks<span class="count" id="bmcount"></span></button>
   <div class="sec sec-row"><span>Channels</span><button type="button" id="add" aria-label="Create channel" aria-haspopup="dialog">+</button></div><div id="chs"></div>
   <div class="sec">Members</div><div id="mems"></div>
-  <div class="me-foot"><div id="who"></div><button type="button" id="phone" aria-label="Open on phone" aria-haspopup="dialog" title="Open on phone"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></button></div>
+  <div class="me-foot"><button type="button" id="who" aria-haspopup="menu" aria-expanded="false" aria-controls="me-menu"></button><div id="me-menu" role="menu" aria-label="My account" hidden></div><button type="button" id="phone" aria-label="Open on phone" aria-haspopup="dialog" data-tip="Open on phone"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></button></div>
 </aside>
 <main>
-  <header><button id="menu" aria-label="Menu">☰</button><b id="title">#</b><span id="live">Connecting</span></header>
+  <header><button id="menu" aria-label="Menu" data-tip="Menu">☰</button><b id="title">#</b><span id="live">Connecting</span></header>
   <div id="upd" hidden></div>
   <div id="list"></div>
   <div id="bm" hidden>
@@ -51,11 +51,11 @@
     <div id="atts" hidden></div>
     <div id="att-note"></div>
     <div id="to" role="status"></div>
-    <button type="button" id="at" aria-label="받는 사람 고르기" aria-haspopup="listbox" aria-expanded="false" aria-controls="pick">@</button>
-    <button type="button" id="photo" aria-label="사진 첨부">사진</button>
+    <button type="button" id="at" aria-label="받는 사람 고르기" aria-haspopup="listbox" aria-expanded="false" aria-controls="pick" data-tip="Choose recipient"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg></button>
+    <button type="button" id="photo" aria-label="사진 첨부" data-tip="Attach photo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/></svg></button>
     <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
     <textarea id="t" rows="1" aria-label="메시지" aria-controls="pick" placeholder="@이름 또는 @all 로 부르기"></textarea>
-    <button class="send" aria-label="보내기">↑</button>
+    <button class="send" aria-label="보내기" data-tip="Send">↑</button>
   </form>
 </main>
 <section id="thread" role="complementary" aria-labelledby="th-title" hidden>

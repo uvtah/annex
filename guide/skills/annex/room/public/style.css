@@ -15,6 +15,7 @@ aside{width:260px;overflow-y:auto;background:var(--side);border-right:1px solid 
 .sec{font-size:12px;color:var(--dim);padding:14px 16px 4px;letter-spacing:.04em}
 .ch,.mem{padding:8px 12px;display:flex;align-items:center;gap:8px;border-radius:10px;margin:2px 8px}
 .mem:hover{background:var(--hover)}
+.mem{margin-left:24px}
 .ch{cursor:pointer;border:0;background:none;text-align:left;width:calc(100% - 16px);flex:none}
 .sec-row{display:flex;align-items:center;justify-content:space-between;padding-bottom:2px}
 #add{border:0;background:none;width:32px;height:32px;margin:-6px -6px -6px 0;border-radius:8px;font-size:20px;color:var(--dim);cursor:pointer}
@@ -38,7 +39,8 @@ header b{font-size:17px}
 #live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:5px}
 #live.off::before{background:var(--err)}
 #list{flex:1;overflow-y:auto;padding:8px 0}
-.msg{display:flex;gap:12px;padding:8px 16px}
+.msg{display:flex;gap:12px;padding:8px;margin:0 8px;border-radius:10px}
+.msg:hover,.msg:focus-within{background:var(--hover)}
 .msg.me{background:var(--me)}
 .av{flex:none;line-height:0}
 .meta{font-size:13px;color:var(--dim)}
@@ -64,7 +66,8 @@ button.send:disabled{opacity:.5}
 #pick small{margin-left:auto;padding-left:12px;font-size:12px;color:var(--dim);white-space:nowrap}
 #to{flex-basis:100%;font-size:12px;color:var(--dim);padding:0 4px}
 #to:empty{margin-bottom:-8px}
-#at{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:17px;align-self:flex-end;cursor:pointer}
+#at{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);align-self:flex-end;cursor:pointer;display:grid;place-items:center}
+#at:hover,#photo:hover{background:var(--hover)}
 #at[aria-expanded="true"]{background:var(--chip);color:var(--acc);border-color:var(--acc)}
 .empty{padding:24px 16px;color:var(--dim);font-size:14px}
 /* 입장·안내 화면(서버가 그리는 페이지도 같은 부품을 쓴다) */
@@ -91,8 +94,11 @@ body.page{display:block;overflow:auto}
 .msg:hover .tools button,.msg:focus-within .tools button{opacity:1}
 .msg.marked .meta{padding-right:80px}
 @media(hover:none){.tools{position:static;flex-direction:column;flex:none;align-self:flex-start}.tools button{opacity:1}.msg.marked .meta{padding-right:0}}
-.bundle{margin-top:4px;border:1px solid var(--line);background:none;border-radius:8px;padding:3px 10px;font-size:13px;color:var(--acc);cursor:pointer}
-.bundle:hover{background:var(--hover)}
+.bundle{margin-top:6px;border:1px solid transparent;background:none;border-radius:8px;padding:3px 8px 3px 4px;font-size:13px;color:var(--dim);cursor:pointer;display:flex;align-items:center;gap:8px}
+.bundle:hover{background:var(--card);border-color:var(--line)}
+.bundle .avs{display:flex;gap:4px}
+.bundle .avs>*{line-height:0;border-radius:4px;overflow:hidden}
+.bundle b{color:var(--acc);font-weight:700}
 .bundle .new{margin-left:8px;background:var(--acc);color:var(--accink);border-radius:10px;padding:0 7px;font-size:11px;font-weight:600}
 .tools button:focus-visible,.bm-actions button:focus-visible,.msg:focus-visible,#bm-state button:focus-visible,.bundle:focus-visible,.tchip:focus-visible,.more:focus-visible,#th-close:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .quote{font-size:12px;color:var(--dim);border-left:2px solid var(--line);padding-left:8px;margin:2px 0;word-break:break-word}
@@ -168,7 +174,7 @@ body.page{display:block;overflow:auto}
 .photos{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .photo{border:1px solid var(--line);background:var(--hover);border-radius:10px;padding:0;width:160px;height:160px;overflow:hidden;cursor:zoom-in}
 .photo img{width:100%;height:100%;object-fit:cover;display:block}
-#photo{flex:none;height:40px;border-radius:20px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:13px;align-self:flex-end;cursor:pointer}
+#photo{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);align-self:flex-end;cursor:pointer;display:grid;place-items:center}
 #atts{flex-basis:100%;display:flex;flex-wrap:wrap;gap:10px}
 #atts[hidden]{display:none}
 .att{width:104px;font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:4px;word-break:keep-all}
@@ -185,7 +191,21 @@ form.compose.drag::after{content:"여기에 놓으면 사진 첨부";position:ab
 #img-close{border:1px solid #fff6;background:none;color:#fff;border-radius:8px;padding:6px 14px;cursor:pointer}
 .photo:focus-visible,#photo:focus-visible,.att button:focus-visible,#img-close:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 /* 휴대폰으로 열기 */
-#who{display:flex;align-items:center;gap:8px;min-width:0}
+#who{display:flex;align-items:center;gap:8px;min-width:0;flex:1;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;border-radius:8px;padding:4px 6px;margin:-4px -6px;cursor:pointer;text-align:left}
+#who:hover,#who[aria-expanded="true"]{background:var(--hover)}
+#who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.me-foot{position:relative}
+#me-menu{position:absolute;left:8px;right:8px;bottom:calc(100% + 6px);background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;z-index:30}
+#me-menu .mm-head{display:flex;align-items:center;gap:8px;padding:8px 10px;font-weight:600;color:var(--ink);font-size:15px}
+#me-menu .mm-badge{font-size:11px;background:var(--hover);border-radius:6px;padding:1px 7px;font-weight:600}
+#me-menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+#me-menu button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;padding:8px 10px;border-radius:8px;cursor:pointer}
+#me-menu button:hover{background:var(--hover)}
+#me-menu button:focus-visible,#who:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+#me-menu .mm-info{padding:6px 10px;font-size:12px;color:var(--dim)}
+#tip{position:fixed;z-index:60;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;font-weight:500;line-height:1;padding:7px 10px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-100%);box-shadow:0 2px 10px #0004}
+#tip::after{content:"";position:absolute;left:50%;top:100%;margin-left:-5px;border:5px solid transparent;border-top-color:var(--ink)}
+#tip[hidden]{display:none}
 #phone{flex:none;width:32px;height:32px;border:0;background:none;border-radius:8px;color:var(--dim);cursor:pointer;display:grid;place-items:center}
 #phone:hover{background:var(--hover)}
 #phone:focus-visible,#ph button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
