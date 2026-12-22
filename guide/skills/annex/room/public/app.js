@@ -119,7 +119,7 @@ function render() {
   const stick = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
   const top = list.scrollTop;
   const had = list.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
-  list.innerHTML = shown.map((g) => msgHtml(g, { names, human, inList: true })).join('') || `<div class="empty">${query ? '찾은 메시지가 없어요' : '아직 메시지가 없어요'}</div>`;
+  list.innerHTML = shown.map((g) => msgHtml(g, { names, human, inList: true })).join('') || `<div class="empty">${query ? 'No results' : 'No messages yet'}</div>`;
   list.scrollTop = stick ? list.scrollHeight : top;
   if (had?.act) focusInList(had.gid, had.act);
   else if (had?.mid) list.querySelector(`[data-mid="${had.mid}"]`)?.focus({ preventScroll: true });
@@ -152,13 +152,13 @@ let stateOf = {};
 function memberList(ms) {
   stateOf = Object.fromEntries(ms.map((x) => [x.name, x.online]));
   const st = (x) => (x.online === true ? 'on' : x.online === false ? 'off' : undefined);
-  const row = (x) => `<div class="mem ${x.online === false ? 'off' : ''}">${Avatar.html(x.name, { size: 18, human: x.types.includes('agmsg-app'), status: st(x) })}<span>${esc(x.name)}</span>${x.online === false ? '<small class="stt">접속 안 함</small>' : ''}</div>`;
+  const row = (x) => `<div class="mem ${x.online === false ? 'off' : ''}">${Avatar.html(x.name, { size: 18, human: x.types.includes('agmsg-app'), status: st(x) })}<span>${esc(x.name)}</span>${x.online === false ? '<small class="stt">Offline</small>' : ''}</div>`;
   const humans = ms.filter((x) => x.types.includes('agmsg-app'));
   const by = {};
-  for (const x of ms.filter((y) => !y.types.includes('agmsg-app'))) { const k = KIND[x.types[0]] || x.types[0] || '기타'; (by[k] = by[k] || []).push(x); }
-  let h = humans.length ? `<div class="grp">사람<span class="c">${humans.length}</span></div>${humans.map(row).join('')}` : '';
+  for (const x of ms.filter((y) => !y.types.includes('agmsg-app'))) { const k = KIND[x.types[0]] || x.types[0] || 'Other'; (by[k] = by[k] || []).push(x); }
+  let h = humans.length ? `<div class="grp">People<span class="c">${humans.length}</span></div>${humans.map(row).join('')}` : '';
   for (const k of Object.keys(by)) h += `<div class="grp">${esc(k)}<span class="c">${by[k].length}</span></div>${by[k].map(row).join('')}`;
-  return h || '<div class="empty">멤버가 없어요</div>';
+  return h || '<div class="empty">No members</div>';
 }
 async function refresh() {
   if (!team) return;
@@ -175,8 +175,8 @@ async function refresh() {
     drawThread();
     render();
     showTo(); drawPick();
-    $('live').textContent = '연결됨'; $('live').className = '';
-  } catch (e) { $('live').textContent = '끊김'; $('live').className = 'off'; }
+    $('live').textContent = 'Connected'; $('live').className = '';
+  } catch (e) { $('live').textContent = 'Offline'; $('live').className = 'off'; }
 }
 
 async function pickTeam(t) {
@@ -192,7 +192,7 @@ async function pickTeam(t) {
 async function loadTeams(extra) {
   const teams = await api('/api/teams');
   if (extra && !teams.includes(extra)) teams.push(extra);
-  $('chs').innerHTML = teams.map((t) => `<button type="button" class="ch ${t === team ? 'on' : ''}" data-t="${esc(t)}"># ${esc(t)}</button>`).join('') || '<div class="meta" style="padding:6px 16px">방이 없어요. + 버튼으로 만들어 주세요</div>';
+  $('chs').innerHTML = teams.map((t, i) => `<div class="ch-row"><button type="button" class="ch ${t === team ? 'on' : ''}" id="ch-${i}" data-t="${esc(t)}"># ${esc(t)}</button>${me.role === 'owner' ? `<button type="button" class="ch-more" data-room="${esc(t)}" aria-label="방 메뉴" aria-describedby="ch-${i}" aria-haspopup="menu" aria-expanded="false">⋯</button>` : ''}</div>`).join('') || '<div class="meta" style="padding:6px 16px">No channels yet. Create one with +</div>';
   $('chs').querySelectorAll('.ch').forEach((c) => c.onclick = () => pickTeam(c.dataset.t));
   return teams;
 }
@@ -200,7 +200,7 @@ async function loadTeams(extra) {
 async function boot() {
   me = await api('/api/me');
   api('/api/version').then((v) => { if (v.update) { const b = $('upd'); b.textContent = `새 버전(${v.latest})이 있어요. Claude Code에서 "방 업데이트해 줘"라고 말하세요. 서버를 다시 켜야 적용돼요. (지금 ${v.current})`; b.hidden = false; } }).catch(() => {});
-  $('who').innerHTML = `${Avatar.html(me.name, { size: 22, human: true })}<span>${esc(me.name)}${me.role === 'owner' ? ' (방 주인)' : ''}</span>`;
+  $('who').innerHTML = `${Avatar.html(me.name, { size: 22, human: true })}<span>${esc(me.name)}</span>`;
   const teams = await loadTeams();
   await loadBookmarks();
   loadActivity();
@@ -221,7 +221,7 @@ const NAME_AT = /@([A-Za-z0-9][A-Za-z0-9_-]*)/g; // 서버(server.mjs)가 받는
 const mentioned = () => new Set([...ta.value.matchAll(NAME_AT)].map((m) => m[1]));
 const others = () => members.filter((x) => !me || x.name !== me.name);
 const typedPart = () => /(?:^|\s)@([A-Za-z0-9_-]*)$/.exec(ta.value.slice(0, ta.selectionStart));
-const statusText = (x) => (x.online === true ? '접속 중' : x.online === false ? '접속 안 함' : '상태 알 수 없음');
+const statusText = (x) => (x.online === true ? 'Online' : x.online === false ? 'Offline' : 'Unknown');
 
 // 서버와 같은 방식으로 본문에서 받는 사람을 읽는다
 function recipientsOf(text) {
@@ -266,7 +266,7 @@ function drawPick() {
   const q = pickMode === 'typed' ? (typedPart() || ['', ''])[1].toLowerCase() : '';
   const has = mentioned();
   const list = others();
-  const opts = [{ name: 'all', note: `모두 ${list.length}명` }, ...list.map((x) => ({ name: x.name, note: statusText(x) }))]
+  const opts = [{ name: 'all', note: `${list.length} members` }, ...list.map((x) => ({ name: x.name, note: statusText(x) }))]
     .filter((o) => o.name.toLowerCase().startsWith(q))
     // 치는 중인 글자 자체는 '넣음'으로 보지 않는다
     .map((o) => ({ ...o, done: pickMode === 'button' && (has.has(o.name) || has.has('all')) }));
@@ -325,6 +325,14 @@ document.addEventListener('keydown', (e) => {
   if (e.isComposing) return;
   if (!$('img-back').hidden) { // 가장 위에 뜬 창부터 닫는다
     if (e.key === 'Escape') { e.preventDefault(); closePhoto(); }
+    return;
+  }
+  if (!$('del-back').hidden) {
+    if (e.key === 'Escape') { e.preventDefault(); closeDelete(); }
+    return;
+  }
+  if ($('ch-menu')) {
+    if (e.key === 'Escape') { e.preventDefault(); closeRoomMenu(true); }
     return;
   }
   if (!$('dlg-back').hidden) {
@@ -390,7 +398,7 @@ function drawAtts() {
   const list = attsOf(team), box = $('atts');
   const had = box.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
   box.hidden = !list.length;
-  box.innerHTML = list.map((x) => `<div class="att">${x.preview ? `<img src="${esc(x.preview)}" alt="보낼 사진">` : ''}${x.status === 'up' ? '<span>올리는 중…</span>' : ''}${x.status === 'error' ? `<span class="bad">${esc(x.error)}</span><button type="button" data-do="retry" data-id="${x.id}">다시 시도</button>` : ''}<button type="button" data-do="drop" data-id="${x.id}" aria-label="사진 빼기">× 빼기</button></div>`).join('');
+  box.innerHTML = list.map((x) => `<div class="att">${x.preview ? `<img src="${esc(x.preview)}" alt="보낼 사진">` : ''}${x.status === 'up' ? '<span>Uploading…</span>' : ''}${x.status === 'error' ? `<span class="bad">${esc(x.error)}</span><button type="button" data-do="retry" data-id="${x.id}">다시 시도</button>` : ''}<button type="button" data-do="drop" data-id="${x.id}" aria-label="사진 빼기">× 빼기</button></div>`).join('');
   if (had) (box.querySelector(`[data-id="${had.id}"][data-do="${had.do}"]`) || box.querySelector(`[data-id="${had.id}"]`) || $('photo')).focus();
   showAttNote();
 }
@@ -505,7 +513,7 @@ const participants = (root) => {
   return others().map((x) => x.name).filter((n) => all.has(n));
 };
 const coverMain = () => {
-  const dialog = !$('dlg-back').hidden || !$('img-back').hidden;
+  const dialog = !$('dlg-back').hidden || !$('img-back').hidden || !$('del-back').hidden;
   const on = dialog || (!!openGid && narrow.matches);
   document.querySelector('main').inert = on; $('side').inert = on; thread.inert = dialog;
 };
@@ -583,7 +591,7 @@ function drawThread() {
     const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     const first = !repSig;
     repSig = sig;
-    keepFocus($('th-replies'), () => { $('th-replies').innerHTML = root.replies.map((g) => msgHtml(g, { names, human, inList: false })).join('') || '<div class="empty">첫 답글을 남겨 보세요</div>'; });
+    keepFocus($('th-replies'), () => { $('th-replies').innerHTML = root.replies.map((g) => msgHtml(g, { names, human, inList: false })).join('') || '<div class="empty">No replies yet</div>'; });
     if (stick && !first) box.scrollTop = box.scrollHeight;
   }
 }
@@ -730,12 +738,12 @@ function drawBookmarks() {
   $('bmcount').textContent = bookmarks.length || '';
   if ($('bm').hidden) return;
   const items = bookmarks.filter((b) => !b.pending).sort((x, y) => new Date(y.saved) - new Date(x.saved));
-  $('bm-n').textContent = bmLoaded ? `${items.length}개` : '';
+  $('bm-n').textContent = bmLoaded ? `${items.length}` : '';
   const state = $('bm-state');
   if (bmFailed) {
     state.innerHTML = '북마크를 불러오지 못했어요. <button type="button">다시 시도</button>';
     state.querySelector('button').onclick = loadBookmarks;
-  } else state.textContent = !bmLoaded ? '북마크를 불러오는 중…' : items.length ? '' : '북마크한 글이 없어요. 글에 마우스를 올려 북마크를 눌러 보세요. 폰에서는 글 옆의 북마크를 누르면 돼요.';
+  } else state.textContent = !bmLoaded ? 'Loading…' : items.length ? '' : 'No bookmarks yet. Use the 북마크 button on a message.';
   const html = items.map((b) => {
     const key = bmKey(b.team, b.gid);
     const { text: body, images } = splitImages(String(b.body).replace(REPLY_LINE, ''));
@@ -765,7 +773,7 @@ function enterView(v, title) {
   $('title').textContent = title; $('err').textContent = ''; $('side').classList.remove('open');
 }
 async function openBookmarks() {
-  enterView('bm', '북마크');
+  enterView('bm', 'Bookmarks');
   drawBookmarks();
   $('bm-title').focus();
   await loadBookmarks();
@@ -828,7 +836,7 @@ async function loadActivity() {
   finally { actBusy = false; drawActivity(); }
 }
 
-const EMPTY = { all: '아직 내게 온 글이 없어요', reply: '아직 내게 온 답글이 없어요', unread: '안 읽은 글이 없어요', question: '답을 기다리는 질문이 없어요' };
+const EMPTY = { all: 'Nothing for you yet', reply: 'No replies yet', unread: 'No unread messages', question: 'No questions waiting' };
 const PICK = { all: () => true, reply: (x) => x.reply, unread: isUnread, question: (x) => x.question };
 
 // 미리보기에서는 사진 줄을 "사진 N장"으로 줄인다. 서버가 400자에서 자르면 수를 알 수 없다
@@ -843,17 +851,17 @@ function preview(body) {
 function drawActivity() {
   const unreadN = unreadCount();
   $('actcount').textContent = unreadN || '';
-  $('actnav').setAttribute('aria-label', unreadN ? `활동, 안 읽음 ${unreadN}개` : '활동');
+  $('actnav').setAttribute('aria-label', unreadN ? `Activity, ${unreadN} unread` : 'Activity');
   if (view !== 'act') return;
-  $('tab-unread').textContent = activity ? `안 읽음 ${unreadN}` : '안 읽음';
-  $('tab-question').textContent = activity ? `질문 ${activity.questions}` : '질문';
+  $('tab-unread').textContent = activity ? `Unread ${unreadN}` : 'Unread';
+  $('tab-question').textContent = activity ? `Questions ${activity.questions}` : 'Questions';
   $('act-all').disabled = !unreadN;
   const items = activity ? activity.items.filter(PICK[actTab]) : [];
-  const state = actFailed ? '활동을 불러오지 못했어요. 잠시 뒤에 다시 읽어요.' : !activity ? '활동을 불러오는 중…' : items.length ? '' : EMPTY[actTab];
+  const state = actFailed ? 'Could not load activity. Retrying shortly.' : !activity ? 'Loading…' : items.length ? '' : EMPTY[actTab];
   if ($('act-state').textContent !== state) $('act-state').textContent = state;
   const html = items.map((x) => {
     const at = new Date(x.at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    const tags = [x.reply ? '<span class="tag">답글</span>' : '', x.question ? `<span class="tag">${x.answered ? '답함' : '질문'}</span>` : '', isUnread(x) ? '<span class="tag new">안 읽음</span>' : ''].join('');
+    const tags = [x.reply ? '<span class="tag">Reply</span>' : '', x.question ? `<span class="tag">${x.answered ? 'Answered' : 'Question'}</span>` : '', isUnread(x) ? '<span class="tag new">Unread</span>' : ''].join('');
     return `<button type="button" class="act-item ${isUnread(x) ? 'unread' : ''} ${x.question && x.answered ? 'done' : ''}" data-k="${esc(actKey(x))}"><span class="meta"><b>${esc(x.from)}</b> · ${esc(at)} · #${esc(x.team)}${tags}</span><span class="text">${esc(preview(x.body))}</span></button>`;
   }).join('');
   if (html === actHtml) return; // 같은 내용이면 다시 그리지 않아 초점을 지킨다
@@ -889,7 +897,7 @@ $('act-tabs').addEventListener('keydown', (e) => {
 });
 
 $('actnav').addEventListener('click', () => {
-  enterView('act', '활동');
+  enterView('act', 'Activity');
   drawActivity();
   $('act-title').focus();
   loadActivity();
@@ -928,6 +936,87 @@ $('act-yes').addEventListener('click', async () => {
     $('err').textContent = `읽음 처리를 못 한 방이 있어요: ${failed.map((t) => '#' + t).join(' ')}`;
   }
   await loadActivity();
+});
+
+// ---------- 방 메뉴와 방 삭제 ----------
+let delRoom = '', deleting = false;
+const moreButton = (t) => [...$('chs').querySelectorAll('.ch-more')].find((b) => b.dataset.room === t);
+function closeRoomMenu(back) {
+  const menu = $('ch-menu');
+  if (!menu) return;
+  const btn = menu.parentElement.querySelector('.ch-more');
+  menu.remove(); btn.setAttribute('aria-expanded', 'false');
+  if (back) btn.focus();
+}
+function openRoomMenu(btn) {
+  const was = btn.getAttribute('aria-expanded') === 'true';
+  closeRoomMenu(false);
+  if (was) return;
+  btn.insertAdjacentHTML('afterend', '<div id="ch-menu" role="menu"><button type="button" role="menuitem">방 삭제</button></div>');
+  btn.setAttribute('aria-expanded', 'true');
+  const item = $('ch-menu').firstChild;
+  item.addEventListener('click', () => openDelete(btn.dataset.room));
+  item.focus();
+}
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.ch-more');
+  if (btn) openRoomMenu(btn);
+  else if (!e.target.closest('#ch-menu')) closeRoomMenu(false);
+});
+$('chs').addEventListener('focusout', (e) => {
+  const menu = $('ch-menu');
+  if (menu && e.relatedTarget && !menu.parentElement.contains(e.relatedTarget)) closeRoomMenu(false);
+});
+
+const syncDelete = () => { $('del-ok').disabled = deleting || $('dn').value !== delRoom; };
+function openDelete(t) {
+  closeRoomMenu(false); closePick();
+  delRoom = t;
+  $('del-name').textContent = t; $('dn').value = ''; $('del-err').textContent = ''; syncDelete();
+  $('del-back').hidden = false; coverMain();
+  $('dn').focus();
+}
+function closeDelete() {
+  $('del-back').hidden = true; coverMain();
+  (moreButton(delRoom) || $('add')).focus();
+}
+function showNoRooms() {
+  closeThread(false); showView(null);
+  team = null; members = []; roots = []; lastSig = '';
+  localStorage.removeItem('team');
+  $('title').textContent = 'Channels'; $('mems').innerHTML = ''; $('f').hidden = true;
+  $('list').innerHTML = '<div class="empty">No channels yet. Create one with +</div>';
+}
+async function afterDelete(t) {
+  closeThread(false);
+  if (team === t) team = null; // 지운 방은 더 읽지 않는다
+  attachments.delete(t);
+  localStorage.removeItem('seen:' + t);
+  bookmarks = bookmarks.filter((b) => b.team !== t);
+  if (activity) activity = { ...activity, items: activity.items.filter((x) => x.team !== t) };
+  const teams = (await loadTeams()).filter((x) => x !== t);
+  moreButton(t)?.parentElement.remove();
+  if (teams.length) await pickTeam(teams[0]); else showNoRooms();
+  loadBookmarks(); loadActivity();
+}
+$('del-cancel').addEventListener('click', closeDelete);
+$('dn').addEventListener('input', () => { $('del-err').textContent = ''; syncDelete(); });
+$('dn').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.isComposing) e.preventDefault(); });
+$('df').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const t = delRoom;
+  if (deleting || $('dn').value !== t) return;
+  deleting = true; $('del-err').textContent = ''; syncDelete();
+  try {
+    await api(`/api/teams/${encodeURIComponent(t)}`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirm: t }) });
+  } catch (er) {
+    if (delRoom === t && !$('del-back').hidden) $('del-err').textContent = er.message;
+    else $('err').textContent = er.message;
+    return;
+  } finally { deleting = false; syncDelete(); }
+  if (delRoom === t) { $('del-back').hidden = true; coverMain(); }
+  await afterDelete(t).catch((er) => { $('err').textContent = er.message; });
+  $('add').focus();
 });
 
 boot().catch(() => {});
