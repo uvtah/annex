@@ -368,3 +368,7 @@ html.lg #at,html.lg #photo,html.lg #rphoto,html.lg #emo,html.lg #remo,html.lg #m
 .tools button:hover{background:var(--hover)}
 .tools button:active{transform:none}
 .tools button[aria-pressed="true"]{background:var(--chip);border-color:var(--acc);color:var(--acc)}
+
+/* 로고: 앱 아이콘(내 아바타 모양 그대로)을 Annex 글자 앞에 둔다 */
+.brand .logo{display:flex;align-items:center;gap:var(--s2)}
+.brand .logo img{width:28px;height:28px;border-radius:8px;display:block}
