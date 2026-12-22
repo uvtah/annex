@@ -26,6 +26,8 @@
   const STATUS = { on: ['#2bac76', '접속 중'], off: ['#9aa0aa', '접속 안 함'], warn: ['#e8912d', '못 받은 글 있음'] };
   function html(name, o = {}) {
     const size = o.size || 36, label = esc(name);
+    // 사람과 AI 모두 칸 전체보다 12% 작게 그려서 가운데에 둔다
+    const w = Math.round(size * 0.88), m = Math.round((size - w) / 2);
     let inner;
     if (o.human) {
       // 사람은 꽃 같은 뚱뚱한 X 모양 픽셀(7x7, 가운데가 두툼하고 네 모서리가 꽃잎). 색은 이름마다 다르다.
@@ -33,13 +35,12 @@
       const rows = ['0110110', '1111111', '1111111', '0111110', '1111111', '1111111', '0110110'];
       let rects = '';
       rows.forEach((row, y) => { [...row].forEach((c, x) => { if (c === '1') rects += `<rect x="${x}" y="${y}" width="1" height="1"/>`; }); });
-      const w = Math.round(size * 0.88), m = Math.round((size - w) / 2);
       inner = `<svg class="avatar-c" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 7 7" shape-rendering="crispEdges" role="img" aria-label="${label}"><g fill="${color(name)}">${rects}</g><g fill="#24242a"><rect x="2" y="2" width="1" height="2"/><rect x="4" y="2" width="1" height="2"/></g></svg>`;
     } else {
       const g = cells(name), c = color(name);
       let rects = '';
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (g[y][x]) rects += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
-      inner = `<svg class="avatar-c" width="${size}" height="${size}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="${label}"><g fill="${c}">${rects}</g><g fill="#24242a"><rect x="2" y="2" width="1" height="2"/><rect x="5" y="2" width="1" height="2"/></g></svg>`;
+      inner = `<svg class="avatar-c" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="${label}"><g fill="${c}">${rects}</g><g fill="#24242a"><rect x="2" y="2" width="1" height="2"/><rect x="5" y="2" width="1" height="2"/></g></svg>`;
     }
     const st = o.status && STATUS[o.status];
     const dot = st ? `<i class="avatar-s" title="${st[1]}" style="background:${st[0]};width:${Math.max(7, Math.round(size * 0.3))}px;height:${Math.max(7, Math.round(size * 0.3))}px"></i>` : '';
