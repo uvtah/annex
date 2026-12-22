@@ -359,3 +359,6 @@ button.send{background:linear-gradient(155deg,color-mix(in srgb,var(--acc) 70%,#
 #t:focus,#rt:focus,.search input:focus{box-shadow:var(--g-rim),0 0 0 2px color-mix(in srgb,var(--acc) 55%,transparent)}
 button.send{border:1px solid transparent;box-shadow:inset 1px 1px 0 rgba(255,255,255,.7),inset 0 0 0 1px rgba(255,255,255,.3),inset 0 10px 14px -10px rgba(255,255,255,.8),inset 0 -10px 14px -10px rgba(0,0,60,.35),0 8px 20px -6px color-mix(in srgb,var(--acc) 55%,transparent)}
 .tools button[aria-pressed="true"]{background:linear-gradient(160deg,color-mix(in srgb,var(--acc) 40%,transparent),color-mix(in srgb,var(--acc) 16%,transparent))}
+
+/* 굴절 시험(크롬 계열만, refract.js가 html.lg를 붙인다): 40px 원형 버튼의 가장자리에서 뒤쪽이 휘어 보인다 */
+html.lg #at,html.lg #photo,html.lg #rphoto,html.lg #emo,html.lg #remo,html.lg #menu,html.lg #expand,html.lg #collapse,html.lg #a2hs,html.lg #phone,html.lg #th-close{-webkit-backdrop-filter:blur(2px) url(#lg-40) saturate(190%);backdrop-filter:blur(2px) url(#lg-40) saturate(190%)}
