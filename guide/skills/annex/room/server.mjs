@@ -106,7 +106,7 @@ function tooMany(ip) {
 }
 
 // ---------- HTTP ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.css': 'text/css' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.css': 'text/css', '.png': 'image/png' };
 function send(res, code, body, headers = {}) {
   const isObj = typeof body === 'object' && !Buffer.isBuffer(body);
   res.writeHead(code, {
@@ -127,12 +127,14 @@ function readBody(req, max = 16384) {
     req.on('error', reject);
   });
 }
-const loginPage = (token, err) => `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Annex 입장</title>
-<body style="font-family:system-ui;max-width:420px;margin:12vh auto;padding:0 20px">
-<h2>방에 들어가기</h2>${err ? `<p style="color:#b00">${err}</p>` : ''}
+const pageHead = '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="light dark"><link rel=icon href=/icon.svg><link rel=stylesheet href=/style.css>';
+const brand = '<div class=brand><img src=/icon.svg alt=""><b>Annex</b></div>';
+const loginPage = (token, err) => `${pageHead}<title>Annex 입장</title>
+<body class=page><div class=card>${brand}
+<h2>방에 들어가기</h2>${err ? `<p class=error>${err}</p>` : ''}
 <p>이 링크는 한 번만 쓸 수 있어요. 버튼을 누르면 이 기기가 방에 등록됩니다.</p>
 <form method=post action=/login><input type=hidden name=t value="${token.replace(/[^A-Za-z0-9_-]/g, '')}">
-<button style="font-size:18px;padding:12px 24px">입장</button></form></body>`;
+<button class=btn>입장</button></form></div></body>`;
 
 export function createServer({ allowHosts = [], secure = false } = {}) {
   const hosts = new Set(['localhost', '127.0.0.1', '[::1]', ...allowHosts]);
@@ -217,7 +219,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
       let f = u.pathname === '/' ? '/index.html' : u.pathname;
       const full = path.normalize(path.join(PUB, f));
       if (!full.startsWith(PUB + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return send(res, 404, 'not found');
-      if (f === '/index.html' && !sessionOf(req)) return send(res, 401, '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body style="font-family:system-ui;max-width:420px;margin:12vh auto;padding:0 20px"><h2>로그인 링크가 필요해요</h2><p>방을 연 기기의 터미널에서 <code>node server.mjs link 내이름</code> 으로 일회용 링크를 만들어 주세요.</p>');
+      if (f === '/index.html' && !sessionOf(req)) return send(res, 401, pageHead + '<title>Annex</title><body class=page><div class=card>' + brand + '<h2>로그인 링크가 필요해요</h2><p>방을 연 기기의 터미널에서 <code>node server.mjs link 내이름</code> 으로 일회용 링크를 만들어 주세요.</p></div></body>');
       res.writeHead(200, { 'content-type': MIME[path.extname(full)] || 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" });
       fs.createReadStream(full).pipe(res);
     } catch (e) {
