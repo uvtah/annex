@@ -133,6 +133,29 @@ const plainBody = (b) => String(b).replace(/^↩ #[0-9a-f]{12} [^\n]*\n/, '');
 const GID_RE = /^[0-9a-f]{12}$/;
 const TEAM_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 
+// 내게 온 글 모아 보기. 안 읽음은 사람마다 따로: 방마다 "여기까지 다 읽음" 시각(upto)과 따로 연 글 번호(gids)를 저장한다.
+const looksLikeQuestion = (b) => /[?？]/.test(plainBody(b).replace(/```[\s\S]*?```/g, ''));
+async function activityFor(me, st) {
+  const reads = (st.reads && st.reads[me.name]) || {};
+  const items = [];
+  for (const team of await listTeams()) {
+    const groups = groupMessages(await listMessages(team, 300));
+    const r = reads[team] || { upto: '', gids: [] };
+    const readGids = new Set(r.gids || []);
+    groups.forEach((g, i) => {
+      if (g.from === me.name || !g.to.includes(me.name)) return;
+      const reply = REPLY_RE.test(g.body);
+      const question = looksLikeQuestion(g.body);
+      // 질문은 내가 그 사람에게 나중에 한 번이라도 보내면 답한 것으로 본다
+      const answered = question && groups.slice(i + 1).some((x) => x.from === me.name && x.to.includes(g.from));
+      const unread = g.at > (r.upto || '') && !readGids.has(g.gid);
+      items.push({ team, gid: g.gid, from: g.from, at: g.at, body: plainBody(g.body).slice(0, 400), reply, question, answered, unread });
+    });
+  }
+  items.sort((a, b) => (a.at < b.at ? 1 : -1));
+  return { unread: items.filter((x) => x.unread).length, questions: items.filter((x) => x.question && !x.answered).length, items: items.slice(0, 200) };
+}
+
 // ---------- 인증 ----------
 function cookies(req) {
   const o = {};
@@ -238,6 +261,19 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           return send(res, 200, { ok: true, name });
         }
         if (u.pathname === '/api/teams') return send(res, 200, await listTeams());
+        if (u.pathname === '/api/activity' && req.method === 'GET') return send(res, 200, await activityFor(me, readState()));
+        if (u.pathname === '/api/read' && req.method === 'POST') {
+          if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+          const { team: rt, gid, all } = JSON.parse((await readBody(req)) || '{}');
+          if (!NAME_RE.test(String(rt)) || !(await listTeams()).includes(rt)) return send(res, 404, { error: '없는 방입니다' });
+          if (!all && !GID_RE.test(String(gid))) return send(res, 400, { error: '읽은 글을 알 수 없어요' });
+          const st = readState(); st.reads = st.reads || {}; st.reads[me.name] = st.reads[me.name] || {};
+          const r = st.reads[me.name][rt] = st.reads[me.name][rt] || { upto: '', gids: [] };
+          if (all) { r.upto = new Date().toISOString().replace(/\.\d+Z$/, 'Z'); r.gids = []; }
+          else if (!r.gids.includes(gid)) { r.gids.push(gid); if (r.gids.length > 500) r.gids.shift(); }
+          writeState(st);
+          return send(res, 200, { ok: true });
+        }
         if (u.pathname === '/api/bookmarks') {
           const st = readState(); st.bookmarks = st.bookmarks || {};
           const mine = st.bookmarks[me.name] || [];

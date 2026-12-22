@@ -101,6 +101,30 @@ try {
   assert.ok((await (await fetch(base + '/api/teams', J(a.cookie))).json()).includes(nc)); pass('만든 방이 목록에');
   r = await fetch(base + '/api/teams', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ name: nc }) }); assert.equal(r.status, 409); pass('이미 있는 방 이름 거부');
 
+  // 내게 온 글 모아 보기(Activity)와 읽음
+  sh('send.sh', team, 'alice', 'liam', '--body-file', (() => { const f = path.join(conf, 'q.txt'); fs.writeFileSync(f, '점심은 어떻게 할까요?'); return f; })());
+  sh('send.sh', team, 'bob', 'liam', '--body-file', (() => { const f = path.join(conf, 'n.txt'); fs.writeFileSync(f, '작업 끝났어요'); return f; })());
+  let act = await (await fetch(base + '/api/activity', J(a.cookie))).json();
+  const mine = act.items.filter((x) => x.team === team);
+  assert.equal(mine.length, 2); assert.ok(mine.every((x) => x.unread)); pass('내게 온 글이 모임(안 읽음)');
+  const qi = mine.find((x) => x.from === 'alice'); assert.equal(qi.question, true); assert.equal(qi.answered, false);
+  assert.equal(mine.find((x) => x.from === 'bob').question, false); pass('? 가 있는 글은 질문');
+  const before = act.unread;
+  r = await fetch(base + '/api/read', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, gid: qi.gid }) }); assert.equal(r.status, 200);
+  act = await (await fetch(base + '/api/activity', J(a.cookie))).json();
+  assert.equal(act.unread, before - 1); assert.equal(act.items.find((x) => x.gid === qi.gid).unread, false); pass('연 글은 읽음으로');
+  assert.equal(act.questions >= 1, true); pass('읽어도 질문은 답할 때까지 남음');
+  r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: '@alice 국밥이요' }) });
+  act = await (await fetch(base + '/api/activity', J(a.cookie))).json();
+  assert.equal(act.items.find((x) => x.gid === qi.gid).answered, true); pass('답하면 질문이 닫힘');
+  r = await fetch(base + '/api/read', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, all: true }) });
+  act = await (await fetch(base + '/api/activity', J(a.cookie))).json();
+  assert.equal(act.items.filter((x) => x.team === team && x.unread).length, 0); pass('모두 읽음');
+  const bAct = await (await fetch(base + '/api/activity', J(b.cookie))).json();
+  assert.ok(!bAct.items.some((x) => x.gid === qi.gid)); pass('활동은 사람마다 따로(남에게 간 글은 안 보임)');
+  r = await fetch(base + '/api/read', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team: 'nope-room', gid: qi.gid }) }); assert.equal(r.status, 404); pass('없는 방 읽음 거부');
+  assert.equal((await fetch(base + '/api/activity')).status, 401); pass('활동도 로그인 필요');
+
   r = await fetch(`${base}/api/teams/..%2F..%2Fetc/members`, J(a.cookie)); assert.ok([400, 404].includes(r.status)); pass('경로 탈출 이름 거부');
   r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', headers: { cookie: a.cookie, 'content-type': 'application/json', origin: 'http://evil.example' }, body: JSON.stringify({ body: '@bob x' }) }); assert.equal(r.status, 403); pass('다른 Origin POST 거부');
   r = await fetch(`${base}/..%2fserver.mjs`, J(a.cookie)); assert.notEqual(r.status, 200); pass('정적 파일 경로 탈출 거부');
