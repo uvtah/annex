@@ -163,7 +163,7 @@ function readBody(req, max = 16384) {
   });
 }
 const pageHead = '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="light dark"><link rel=icon href=/icon.svg><link rel=stylesheet href=/style.css>';
-const brand = '<div class=brand><img src=/icon.svg alt=""><b>Annex</b></div>';
+const brand = '<div class=brand><b>Annex</b></div>';
 const loginPage = (token, err) => `${pageHead}<title>Annex 입장</title>
 <body class=page><div class=card>${brand}
 <h2>방에 들어가기</h2>${err ? `<p class=error>${err}</p>` : ''}
