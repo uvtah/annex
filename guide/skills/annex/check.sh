@@ -40,9 +40,9 @@ for t in tailscale /Applications/Tailscale.app/Contents/MacOS/Tailscale; do
 done
 if [ -n "$TS" ]; then
   IP=$("$TS" ip -4 2>/dev/null | head -1)
-  [ -n "$IP" ]; item "Tailscale 연결" $? "확인됨 ($IP)" "꺼짐이나 로그인 안 됨" "Tailscale 앱을 열고 로그인합니다"
+  [ -n "$IP" ]; item "Tailscale 연결" $? "확인됨 ($IP)" "꺼짐이나 로그인 안 됨" "Tailscale 앱을 열고 같은 계정으로 로그인합니다"
 else
-  item "Tailscale 연결" 1 "" "없음" "(아이폰에서도 쓸 때만) Tailscale을 설치합니다"
+  item "Tailscale 연결" 1 "" "없음" "(아이폰 등에서도 쓸 때만) SKILL의 Tailscale 준비를 한 단계씩 합니다"
 fi
 
 pgrep -f "room/server.mjs" >/dev/null 2>&1; item "방 서버" $? "돌고 있음" "꺼져 있음" "방 서버를 켭니다"
