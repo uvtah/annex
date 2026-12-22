@@ -79,8 +79,28 @@ document.addEventListener('click', (e) => {
   b.setAttribute('aria-expanded', String(open));
 });
 
+// ---------- 고정한 글 ----------
+let pins = [];
+const isPinned = (gid) => pins.some((p) => p.gid === gid);
+function drawPins() {
+  const box = $('pins'); const sig = JSON.stringify(pins);
+  if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+  box.hidden = !pins.length;
+  box.innerHTML = pins.map((p) => `<div class="pin-row"><button type="button" class="pin-go" data-gid="${esc(p.gid)}"><span class="pin-ic">${Icon.svg('pin', 20)}</span><b>${esc(p.from)}</b><span class="pin-t">${esc(p.body.replace(REPLY_LINE, '').replace(/\s+/g, ' ').slice(0, 120))}</span></button><button type="button" class="pin-x" data-gid="${esc(p.gid)}" aria-label="Unpin" data-tip="Unpin">${Icon.svg('close', 20)}</button></div>`).join('');
+}
+async function togglePin(gid) {
+  try { pins = await api('/api/pins', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team, gid }) }); } catch (e) { $('err').textContent = e.message; return; }
+  $('err').textContent = ''; drawPins(); lastSig = ''; render();
+}
+$('pins').addEventListener('click', (e) => {
+  const x = e.target.closest('.pin-x'), go = e.target.closest('.pin-go');
+  if (x) togglePin(x.dataset.gid);
+  else if (go) { const el = document.querySelector(`.msg[data-mid="${CSS.escape(go.dataset.gid)}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1400); } }
+});
+
 // 글 꾸미기: 링크([글자](주소), 주소만 써도), **굵게**, `한 줄 코드`, ``` 코드 블록 ```(복사 버튼). 저장되는 글은 그대로 일반 글자다
-const RICH = /\[([^\]\n]+)\]\((https?:\/\/(?:(?!&(?:lt|gt|quot);)[^\s<)])+)\)|(https?:\/\/(?:(?!&(?:lt|gt|quot);)[^\s<])+)|\*\*([^*\n]+)\*\*|`([^`\n]+)`|@([A-Za-z0-9][A-Za-z0-9_-]*)/g;
+const RICH = /\[([^\]\n]+)\]\((https?:\/\/(?:(?!&(?:lt|gt|quot);)[^\s<)])+)\)|(https?:\/\/(?:(?!&(?:lt|gt|quot);)[^\s<])+)|\*\*([^*\n]+)\*\*|`([^`\n]+)`|\[(진행 중|완료|막힘|질문|확인 필요)\]|@([A-Za-z0-9][A-Za-z0-9_-]*)/g;
+const TAGS = { '진행 중': 'doing', 완료: 'done', 막힘: 'block', 질문: 'ask', '확인 필요': 'check' };
 const aTag = (href, label) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`;
 function inlineRich(raw, names) {
   const t = esc(raw); let out = '', last = 0, m;
@@ -91,7 +111,8 @@ function inlineRich(raw, names) {
     else if (m[3]) { const u = m[3].replace(/[.,:;!?)\]]+$/, ''); out += aTag(u, u) + m[3].slice(u.length); }
     else if (m[4]) out += `<b>${Icon.emojify(m[4])}</b>`;
     else if (m[5]) out += `<code>${m[5]}</code>`;
-    else out += (names.has(m[6]) || m[6] === 'all') ? `<span class="chip">@${m[6]}</span>` : m[0];
+    else if (m[6]) out += `<span class="tag t-${TAGS[m[6]]}">${m[6]}</span>`;
+    else out += (names.has(m[7]) || m[7] === 'all') ? `<span class="chip">@${m[7]}</span>` : m[0];
   }
   return out + Icon.emojify(t.slice(last));
 }
@@ -120,7 +141,7 @@ function msgHtml(g, { human, names, inList }) {
   const who = [...new Set(g.replies.map((r) => r.from))].slice(0, 3);
   const bundle = inList && n ? `<button type="button" class="bundle" data-act="bundle" data-gid="${g.gid}" aria-haspopup="true"><span class="avs">${who.map((w) => Avatar.html(w, { size: 22, human: human.has(w) })).join('')}</span><b>${n} ${n === 1 ? 'reply' : 'replies'}</b><span>· ${hm(g.replies[n - 1].at)}</span>${unread(g) ? '<span class="new">New</span>' : ''}</button>` : '';
   const on = marked(g.gid);
-  const tools = `<div class="tools">${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}" aria-label="Reply" data-tip="Reply">${Icon.svg('reply', 20)}<span class="lbl">Reply</span></button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}" aria-label="Bookmark" data-tip="Bookmark">${Icon.svg(on ? 'bookmarked' : 'bookmark', 20)}<span class="lbl">Bookmark</span></button></div>`;
+  const tools = `<div class="tools">${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}" aria-label="Reply" data-tip="Reply">${Icon.svg('reply', 20)}<span class="lbl">Reply</span></button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}" aria-label="Bookmark" data-tip="Bookmark">${Icon.svg(on ? 'bookmarked' : 'bookmark', 20)}<span class="lbl">Bookmark</span></button>${inList ? `<button type="button" data-act="pin" data-gid="${g.gid}" aria-pressed="${isPinned(g.gid)}" aria-label="Pin" data-tip="Pin">${Icon.svg('pin', 20)}<span class="lbl">Pin</span></button>` : ''}</div>`;
   return `<div class="msg ${g.from === me.name ? 'me' : ''} ${on ? 'marked' : ''}" data-mid="${g.gid}" tabindex="-1"><div class="av">${Avatar.html(g.from, { size: 42, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</div>
       <div class="main"><div class="meta"><b>${esc(g.from)}</b>${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? '<span class="human">✓</span>' : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${bundle}</div>${tools}</div>`;
 }
@@ -145,7 +166,7 @@ let roots = [];
 function render() {
   const { names, human } = people();
   const shown = query ? roots.filter((r) => [r, ...r.replies].some((g) => (g.from + ' ' + g.body).toLowerCase().includes(query))) : roots;
-  const sig = JSON.stringify(shown) + shown.map((r) => unread(r)) + [...human] + query + JSON.stringify(stateOf) + shown.map((r) => marked(r.gid));
+  const sig = JSON.stringify(shown) + shown.map((r) => unread(r)) + [...human] + query + JSON.stringify(stateOf) + shown.map((r) => marked(r.gid)) + shown.map((r) => isPinned(r.gid));
   if (sig === lastSig) return;
   lastSig = sig;
   const list = $('list');
@@ -199,9 +220,9 @@ async function refresh() {
   const t = team;
   try {
     // 서버가 답글의 원글을 찾는 범위(300개)와 맞춘다
-    const [ms, msgs] = await Promise.all([api(`/api/teams/${t}/members`), api(`/api/teams/${t}/messages?limit=300`)]);
+    const [ms, msgs, pn] = await Promise.all([api(`/api/teams/${t}/members`), api(`/api/teams/${t}/messages?limit=300`), api(`/api/pins?team=${t}`).catch(() => pins)]);
     if (t !== team) return;
-    members = ms;
+    members = ms; pins = pn; drawPins();
     $('mems').innerHTML = memberList(ms);
     if (!seen) loadSeen(Math.max(0, ...msgs.map((m) => +new Date(m.at))));
     announce(msgs);
@@ -216,7 +237,7 @@ async function refresh() {
 async function pickTeam(t) {
   closeThread(false);
   showView(null);
-  team = t; lastSig = ''; members = []; roots = []; seen = null; known = null; $('announce').textContent = ''; closePick(); MAIN.over = false; drawAtts(); $('err').textContent = ''; showTo();
+  team = t; pins = []; lastSig = ''; members = []; roots = []; seen = null; known = null; $('announce').textContent = ''; closePick(); MAIN.over = false; drawAtts(); $('err').textContent = ''; showTo();
   $('title').textContent = '#' + t; $('side').classList.remove('open');
   document.querySelectorAll('.ch').forEach((c) => c.classList.toggle('on', c.dataset.t === t));
   localStorage.setItem('team', t);
@@ -678,6 +699,7 @@ $('list').addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
   if (b.dataset.act === 'mark') toggleMark(team, b.dataset.gid);
+  else if (b.dataset.act === 'pin') togglePin(b.dataset.gid);
   else if (b.dataset.act === 'reply' || b.dataset.act === 'bundle') openThread(b.dataset.gid, b.dataset.act);
 });
 $('th-body').addEventListener('click', (e) => {

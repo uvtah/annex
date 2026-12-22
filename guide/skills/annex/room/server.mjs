@@ -323,6 +323,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           try { fs.rmSync(path.join(UPLOADS, t), { recursive: true, force: true }); } catch {}
           const st = readState();
           for (const n of Object.keys(st.bookmarks || {})) st.bookmarks[n] = st.bookmarks[n].filter((b) => b.team !== t);
+          if (st.pins) delete st.pins[t];
           for (const n of Object.keys(st.reads || {})) delete st.reads[n][t];
           if (st.reactions) delete st.reactions[t];
           writeState(st);
@@ -370,6 +371,32 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           writeState(st); cache.delete('act:' + me.name);
           return send(res, 200, { ok: true });
         }
+        // 고정한 글: 방마다 공용(최대 5개). 고정할 때의 글을 같이 저장해서 오래돼도 보인다
+        if (u.pathname === '/api/pins') {
+          const st = readState(); st.pins = st.pins || {};
+          const pt = u.searchParams.get('team');
+          if (req.method === 'GET') {
+            if (!TEAM_RE.test(String(pt))) return send(res, 400, { error: '방을 알 수 없어요' });
+            return send(res, 200, st.pins[pt] || []);
+          }
+          if (req.method === 'POST') {
+            if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+            const { team: bt, gid } = JSON.parse((await readBody(req)) || '{}');
+            if (!TEAM_RE.test(String(bt)) || !GID_RE.test(String(gid))) return send(res, 400, { error: '고정할 글을 알 수 없어요' });
+            if (!(await listTeams()).includes(bt)) return send(res, 404, { error: '없는 방입니다' });
+            const mine = (readState().pins?.[bt] || []).slice(), at = mine.findIndex((x) => x.gid === gid);
+            if (at >= 0) mine.splice(at, 1);
+            else {
+              const g = groupMessages(await listMessages(bt, 300)).find((x) => x.gid === gid);
+              if (!g) return send(res, 404, { error: '그 글을 찾지 못했어요(너무 오래됐을 수 있어요)' });
+              if (mine.length >= 5) return send(res, 400, { error: '고정은 5개까지 둘 수 있어요. 하나를 풀고 다시 눌러 주세요' });
+              mine.push({ gid, from: g.from, body: g.body, at: g.at, by: me.name });
+            }
+            const fresh = readState(); fresh.pins = fresh.pins || {}; fresh.pins[bt] = mine; writeState(fresh); // 기다리는 사이 다른 요청이 쓴 것을 덮지 않도록 쓰기 직전에 다시 읽는다
+            return send(res, 200, mine);
+          }
+          return send(res, 405, { error: 'method' });
+        }
         // 저장한 문구: 사람마다 자주 쓰는 글(제목+내용)을 서버에 두어 맥과 아이폰이 같은 목록을 쓴다
         if (u.pathname === '/api/snippets') {
           const st = readState(); st.snippets = st.snippets || {};
@@ -384,7 +411,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
               if (!title || title.length > 30 || !body.trim() || body.length > 1500) return send(res, 400, { error: '제목은 1~30자, 내용은 1~1500자여야 해요' });
               clean.push({ title, body });
             }
-            st.snippets[me.name] = clean; writeState(st);
+            const fresh = readState(); fresh.snippets = fresh.snippets || {}; fresh.snippets[me.name] = clean; writeState(fresh);
             return send(res, 200, clean);
           }
           return send(res, 405, { error: 'method' });

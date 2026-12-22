@@ -174,6 +174,11 @@ try {
   assert.equal((await (await fetch(base + '/api/snippets', J(a.cookie))).json())[0].title, '업데이트'); pass('저장한 문구 저장·읽기');
   assert.equal((await (await fetch(base + '/api/snippets', J(b.cookie))).json()).length, 0); pass('저장한 문구는 사람마다 따로');
   r = await fetch(base + '/api/snippets', { method: 'PUT', ...J(a.cookie), body: JSON.stringify([{ title: '', body: 'x' }]) }); assert.equal(r.status, 400); pass('제목 없는 문구 거부');
+  r = await fetch(base + '/api/pins', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, gid: gAll.gid }) }); assert.equal(r.status, 200);
+  assert.equal((await (await fetch(`${base}/api/pins?team=${team}`, J(b.cookie))).json())[0].gid, gAll.gid); pass('글 고정은 방 모두에게 보임');
+  r = await fetch(base + '/api/pins', { method: 'POST', ...J(b.cookie), body: JSON.stringify({ team, gid: gAll.gid }) });
+  assert.equal((await r.json()).length, 0); pass('고정을 다시 누르면 풀림');
+  r = await fetch(base + '/api/pins', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, gid: 'zzzzzzzzzzzz' }) }); assert.equal(r.status, 400); pass('엉뚱한 글 번호 고정 거부');
   r = await fetch(`${base}/..%2fserver.mjs`, J(a.cookie)); assert.notEqual(r.status, 200); pass('정적 파일 경로 탈출 거부');
   execFileSync('node', [SRV, 'revoke', 'liam'], { env, stdio: 'ignore' });
   assert.equal((await fetch(base + '/api/me', J(a.cookie))).status, 401); pass('revoke 후 즉시 로그아웃');

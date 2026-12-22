@@ -64,7 +64,7 @@
       inner = `<svg class="avatar-c" overflow="visible" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="${label}">${RIM(name, body)}<path fill="${c}" d="${body}"/>${GLASS(body)}<path fill="#1c1c26" d="M2 2h1v2H2zM5 2h1v2H5z"/></svg>`;
     }
     const st = o.status && STATUS[o.status];
-    const dot = st ? `<i class="avatar-s" title="${st[1]}" style="background:${st[0]};width:${Math.max(7, Math.round(size * 0.3))}px;height:${Math.max(7, Math.round(size * 0.3))}px"></i>` : '';
+    const dot = st ? `<i class="avatar-s" title="${st[1]}" style="background:${st[0]};width:${Math.max(6, Math.round(size * 0.22))}px;height:${Math.max(6, Math.round(size * 0.22))}px"></i>` : '';
     return `<span class="avatar" style="width:${size}px;height:${size}px">${inner}${dot}</span>`;
   }
   window.Avatar = { html, color };
