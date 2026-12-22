@@ -45,8 +45,7 @@
   defs();
   const GLASS = (body) => `<path fill="url(#av-ir)" d="${body}"/><path fill="url(#av-sh)" d="${body}"/><path fill="url(#av-bl)" d="${body}"/><path fill="url(#av-hl)" d="${body}"/>`;
   // 테두리: 몸 색을 밝게 푼 얇은 선을 몸 아래에 깔아 가장자리만 은은히 비치게 한다(색이 스며든 유리 테두리)
-  const RIM = (name, body) => `<path fill="none" stroke="hsl(${hue(name)} 90% 84% / .85)" stroke-width=".08" stroke-linejoin="miter" d="${body}"/>`;
-  const EYE_SHINE = (xs) => xs.map((x) => `<rect x="${x + 0.2}" y="2.15" width=".35" height=".35" fill="#fff" fill-opacity=".85"/>`).join('');
+  const RIM = (name, body) => `<path fill="none" stroke="hsl(${hue(name)} 95% 86% / .95)" stroke-width=".24" stroke-linejoin="miter" d="${body}"/>`;
   const STATUS = { on: ['#2bac76', '접속 중'], off: ['#9aa0aa', '접속 안 함'], warn: ['#e8912d', '못 받은 글 있음'] };
   function html(name, o = {}) {
     const size = o.size || 36, label = esc(name);
@@ -58,11 +57,11 @@
       // 눈(세로 2칸 x 가로 1칸) 둘레 8방향은 모두 몸이어야 한다. 배경과 닿는 눈은 만들지 않는다.
       const rows = ['0110110', '1111111', '1111111', '0111110', '1111111', '1111111', '0110110'];
       const body = runs(rows);
-      inner = `<svg class="avatar-c" overflow="visible" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 7 7" shape-rendering="crispEdges" role="img" aria-label="${label}">${RIM(name, body)}<path fill="${color(name)}" d="${body}"/>${GLASS(body)}<path fill="#1c1c26" d="M2 2h1v2H2zM4 2h1v2H4z"/>${EYE_SHINE([2, 4])}</svg>`;
+      inner = `<svg class="avatar-c" overflow="visible" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 7 7" shape-rendering="crispEdges" role="img" aria-label="${label}">${RIM(name, body)}<path fill="${color(name)}" d="${body}"/>${GLASS(body)}<path fill="#1c1c26" d="M2 2h1v2H2zM4 2h1v2H4z"/></svg>`;
     } else {
       const g = cells(name), c = color(name);
       const body = runs(g.map((r) => r.join('')));
-      inner = `<svg class="avatar-c" overflow="visible" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="${label}">${RIM(name, body)}<path fill="${c}" d="${body}"/>${GLASS(body)}<path fill="#1c1c26" d="M2 2h1v2H2zM5 2h1v2H5z"/>${EYE_SHINE([2, 5])}</svg>`;
+      inner = `<svg class="avatar-c" overflow="visible" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="${label}">${RIM(name, body)}<path fill="${c}" d="${body}"/>${GLASS(body)}<path fill="#1c1c26" d="M2 2h1v2H2zM5 2h1v2H5z"/></svg>`;
     }
     const st = o.status && STATUS[o.status];
     const dot = st ? `<i class="avatar-s" title="${st[1]}" style="background:${st[0]};width:${Math.max(7, Math.round(size * 0.3))}px;height:${Math.max(7, Math.round(size * 0.3))}px"></i>` : '';
