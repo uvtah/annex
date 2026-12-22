@@ -222,6 +222,11 @@ async function boot() {
 
 $('q').addEventListener('input', (e) => { query = e.target.value.trim().toLowerCase(); lastSig = ''; refresh(); });
 $('menu').onclick = () => $('side').classList.toggle('open');
+// 모바일에서 메뉴가 열렸을 때 어두운 바깥 영역을 누르면 닫는다(그 아래 글이 눌리지 않게 막는다)
+document.addEventListener('click', (e) => {
+  if (!$('side').classList.contains('open') || e.target.closest('#side, #menu')) return;
+  e.preventDefault(); e.stopPropagation(); $('side').classList.remove('open');
+}, true);
 const ta = $('t');
 ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + (ta.offsetHeight - ta.clientHeight) + 'px'; mention(); showTo(); });
 // 받는 사람 목록. 'typed'는 @ 뒤에 글자를 치는 중, 'button'은 @ 버튼으로 연 전체 목록
