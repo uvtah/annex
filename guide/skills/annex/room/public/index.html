@@ -35,6 +35,20 @@
     <button class="send" aria-label="보내기">↑</button>
   </form>
 </main>
+<section id="thread" role="complementary" aria-labelledby="th-title" hidden>
+  <header><b id="th-title">스레드</b><button type="button" id="th-close" aria-label="닫기">×</button></header>
+  <div id="th-body">
+    <div id="th-root"></div>
+    <div id="th-replies"></div>
+  </div>
+  <div id="th-err" role="alert"></div>
+  <form id="rf">
+    <div id="th-head"></div>
+    <div id="th-chips"></div>
+    <div class="row"><textarea id="rt" rows="1" aria-label="답글" placeholder="답글"></textarea><button class="send" id="rsend" aria-label="보내기">↑</button></div>
+  </form>
+</section>
+<div id="announce" class="sr" aria-live="polite"></div>
 <script src="/avatar.js"></script>
 <script src="/app.js"></script>
 </body>

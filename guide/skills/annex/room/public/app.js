@@ -13,31 +13,95 @@ const api = async (p, o) => {
   return j;
 };
 
-function render(msgs) {
-  // 같은 사람이 같은 글을 여러 명에게 보낸 줄은 하나로 합친다
-  const groups = [];
+// 답글은 본문 첫 줄이 "↩ #<원글 gid> <보낸 사람>: <앞부분>" 이다
+const REPLY_LINE = /^↩ #([0-9a-f]{12}) [^\n]*(\n|$)/;
+const MENTION = /@([A-Za-z0-9][A-Za-z0-9_-]*)/g;
+const hm = (at) => new Date(at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+
+// 서버가 붙인 gid로 사본을 합치고, 답글은 스레드 맨 위 글 아래에 모은다
+function threadsOf(msgs) {
+  const byId = new Map();
   for (const m of msgs) {
-    const g = groups[groups.length - 1];
-    if (g && g.from === m.from && g.body === m.body && Math.abs(new Date(m.at) - new Date(g.at)) < 3000) g.to.push(m.to);
-    else groups.push({ from: m.from, body: m.body, at: m.at, to: [m.to] });
+    let g = byId.get(m.gid);
+    if (g) { g.to.push(m.to); continue; }
+    const line = REPLY_LINE.exec(m.body);
+    g = { gid: m.gid, from: m.from, at: m.at, to: [m.to], body: line ? m.body.slice(line[0].length) : m.body, parent: line ? line[1] : null, quote: line ? line[0].trim() : '', replies: [] };
+    byId.set(m.gid, g);
   }
+  const rootOf = (g) => {
+    const seen = new Set([g.gid]);
+    while (g.parent && byId.has(g.parent) && !seen.has(g.parent)) { g = byId.get(g.parent); seen.add(g.gid); }
+    return g;
+  };
+  const roots = [];
+  for (const g of byId.values()) {
+    const root = rootOf(g);
+    if (root === g) roots.push(g); else root.replies.push(g);
+  }
+  for (const r of roots) r.replies.sort((x, y) => new Date(x.at) - new Date(y.at));
+  return roots;
+}
+
+function msgHtml(g, { human, names, inList }) {
   const kindOf = (n) => { const m = members.find((x) => x.name === n); if (!m) return ''; if (m.types.includes('agmsg-app')) return ''; const t = m.types[0] || ''; return KIND[t] || t; };
-  const names = new Set(members.map((x) => x.name));
-  const human = new Set(members.filter((x) => x.types.includes('agmsg-app')).map((x) => x.name));
-  const shown = query ? groups.filter((g) => (g.from + ' ' + g.body).toLowerCase().includes(query)) : groups;
-  const sig = JSON.stringify(shown) + [...human] + query + JSON.stringify(stateOf);
+  const to = /(^|\s)@all(\s|$)/.test(g.body) ? '@all' : g.to.map((x) => '@' + x).join(' ');
+  const body = esc(g.body).replace(MENTION, (m, n) => (names.has(n) || n === 'all') ? `<span class="chip">@${n}</span>` : m);
+  // 원글을 못 찾은 답글은 인용 줄을 남겨 무엇에 대한 답인지 보인다
+  const quote = inList && g.quote ? `<div class="quote">${esc(g.quote)}</div>` : '';
+  const n = g.replies.length;
+  const bundle = inList && n ? `<button type="button" class="bundle" data-act="bundle" data-gid="${g.gid}" aria-haspopup="true">답글 ${n}개 · 마지막 ${hm(g.replies[n - 1].at)}${unread(g) ? '<span class="new">새 답글</span>' : ''}</button>` : '';
+  const reply = inList ? `<button type="button" class="reply-btn" data-act="reply" data-gid="${g.gid}">답글</button>` : '';
+  return `<div class="msg ${g.from === me.name ? 'me' : ''}"><div class="av">${Avatar.html(g.from, { size: 42, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</div>
+      <div class="main"><div class="meta"><b>${esc(g.from)}</b>${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? '<span class="human">✓</span>' : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}<div class="body">${body}</div>${bundle}</div>${reply}</div>`;
+}
+const people = () => ({ names: new Set(members.map((x) => x.name)), human: new Set(members.filter((x) => x.types.includes('agmsg-app')).map((x) => x.name)) });
+
+// 읽음: 이 기기에 방마다 처음 연 시각(base)과 스레드별로 본 마지막 답글 시각을 둔다
+let seen = null;
+function loadSeen(latest) {
+  try { seen = JSON.parse(localStorage.getItem('seen:' + team)); } catch { seen = null; }
+  if (!seen || !seen.t) { seen = { base: latest, t: {} }; saveSeen(); }
+}
+function saveSeen() { try { localStorage.setItem('seen:' + team, JSON.stringify(seen)); } catch { /* 저장 공간이 없으면 넘어간다 */ } }
+const lastOther = (root) => Math.max(0, ...root.replies.filter((r) => r.from !== me.name).map((r) => +new Date(r.at)));
+const unread = (root) => !!seen && lastOther(root) > Math.max(seen.base, seen.t[root.gid] || 0);
+function markSeen(root) {
+  const at = lastOther(root);
+  if (!seen || at <= (seen.t[root.gid] || 0)) return;
+  seen.t[root.gid] = at; saveSeen();
+}
+
+let roots = [];
+function render() {
+  const { names, human } = people();
+  const shown = query ? roots.filter((r) => [r, ...r.replies].some((g) => (g.from + ' ' + g.body).toLowerCase().includes(query))) : roots;
+  const sig = JSON.stringify(shown) + shown.map((r) => unread(r)) + [...human] + query + JSON.stringify(stateOf);
   if (sig === lastSig) return;
   lastSig = sig;
   const list = $('list');
   const stick = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
-  list.innerHTML = shown.map((g) => {
-    const t = new Date(g.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-    const to = /(^|\s)@all(\s|$)/.test(g.body) ? '@all' : g.to.map((x) => '@' + x).join(' ');
-    const body = esc(g.body).replace(/@([A-Za-z0-9][A-Za-z0-9_-]*)/g, (m, n) => (names.has(n) || n === 'all') ? `<span class="chip">@${n}</span>` : m);
-    return `<div class="msg ${g.from === me.name ? 'me' : ''}"><div class="av">${Avatar.html(g.from, { size: 42, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</div>
-      <div><div class="meta"><b>${esc(g.from)}</b>${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? '<span class="human">✓</span>' : ''} → ${esc(to)} · ${t}</div><div class="body">${body}</div></div></div>`;
-  }).join('') || `<div class="empty">${query ? '찾은 메시지가 없어요' : '아직 메시지가 없어요'}</div>`;
-  if (stick) list.scrollTop = list.scrollHeight;
+  const top = list.scrollTop;
+  const had = list.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
+  list.innerHTML = shown.map((g) => msgHtml(g, { names, human, inList: true })).join('') || `<div class="empty">${query ? '찾은 메시지가 없어요' : '아직 메시지가 없어요'}</div>`;
+  list.scrollTop = stick ? list.scrollHeight : top;
+  if (had) focusInList(had.gid, had.act);
+}
+function focusInList(gid, act) {
+  const find = (a) => $('list').querySelector(`[data-gid="${gid}"][data-act="${a}"]`);
+  const el = find(act) || find('reply');
+  if (el) el.focus({ preventScroll: true }); else ta.focus();
+}
+
+// 화면 읽기 도구에 새 글을 알린다
+let known = null;
+function announce(msgs) {
+  const fresh = known ? [...new Map(msgs.filter((m) => !known.has(m.gid) && m.from !== me.name).map((m) => [m.gid, m])).values()] : [];
+  known = new Set(msgs.map((m) => m.gid));
+  if (!fresh.length) return;
+  const replies = fresh.filter((m) => REPLY_LINE.test(m.body)).length;
+  const text = [fresh.length - replies ? `새 글 ${fresh.length - replies}개` : '', replies ? `새 답글 ${replies}개` : ''].filter(Boolean).join(', ');
+  $('announce').textContent = '';
+  setTimeout(() => { $('announce').textContent = text; }, 100);
 }
 
 let stateOf = {};
@@ -54,18 +118,26 @@ function memberList(ms) {
 }
 async function refresh() {
   if (!team) return;
+  const t = team;
   try {
-    const [ms, msgs] = await Promise.all([api(`/api/teams/${team}/members`), api(`/api/teams/${team}/messages?limit=150`)]);
+    // 서버가 답글의 원글을 찾는 범위(300개)와 맞춘다
+    const [ms, msgs] = await Promise.all([api(`/api/teams/${t}/members`), api(`/api/teams/${t}/messages?limit=300`)]);
+    if (t !== team) return;
     members = ms;
     $('mems').innerHTML = memberList(ms);
-    render(msgs);
+    if (!seen) loadSeen(Math.max(0, ...msgs.map((m) => +new Date(m.at))));
+    announce(msgs);
+    roots = threadsOf(msgs);
+    drawThread();
+    render();
     showTo(); drawPick();
     $('live').textContent = '연결됨'; $('live').className = '';
   } catch (e) { $('live').textContent = '끊김'; $('live').className = 'off'; }
 }
 
 async function pickTeam(t) {
-  team = t; lastSig = ''; members = []; closePick(); showTo();
+  closeThread(false);
+  team = t; lastSig = ''; members = []; roots = []; seen = null; known = null; $('announce').textContent = ''; closePick(); showTo();
   $('title').textContent = '#' + t; $('side').classList.remove('open');
   document.querySelectorAll('.ch').forEach((c) => c.classList.toggle('on', c.dataset.t === t));
   localStorage.setItem('team', t);
@@ -97,13 +169,21 @@ const others = () => members.filter((x) => !me || x.name !== me.name);
 const typedPart = () => /(?:^|\s)@([A-Za-z0-9_-]*)$/.exec(ta.value.slice(0, ta.selectionStart));
 const statusText = (x) => (x.online === true ? '접속 중' : x.online === false ? '접속 안 함' : '상태 알 수 없음');
 
+// 서버와 같은 방식으로 본문에서 받는 사람을 읽는다
+function recipientsOf(text) {
+  const names = new Set([...text.matchAll(NAME_AT)].map((m) => m[1]));
+  const exists = new Set(members.map((x) => x.name));
+  return {
+    all: names.has('all'),
+    bad: names.has('all') ? [] : [...names].filter((n) => !exists.has(n)),
+    targets: others().filter((x) => names.has('all') || names.has(x.name)),
+  };
+}
+
 function showTo() {
   let text = '';
-  const names = mentioned();
   if (me && members.length && ta.value.trim()) {
-    const known = new Set(members.map((x) => x.name));
-    const bad = names.has('all') ? [] : [...names].filter((n) => !known.has(n));
-    const targets = others().filter((x) => names.has('all') || names.has(x.name));
+    const { bad, targets } = recipientsOf(ta.value);
     const off = targets.filter((x) => x.online === false).length;
     if (bad.length) text = `없는 멤버: ${bad.map((n) => '@' + n).join(' ')}`;
     else if (!targets.length) text = '받는 사람을 골라 주세요';
@@ -188,7 +268,11 @@ atBtn.addEventListener('click', () => {
 });
 document.addEventListener('click', (e) => { if (pickMode && e.target !== ta && !atBtn.contains(e.target) && !pick.contains(e.target)) closePick(); });
 document.addEventListener('keydown', (e) => {
-  if (!pickMode || e.isComposing) return;
+  if (e.isComposing) return;
+  if (!pickMode) {
+    if (e.key === 'Escape' && openGid) { e.preventDefault(); closeThread(true); }
+    return;
+  }
   const inPicker = e.target === ta || e.target === atBtn || pick.contains(e.target);
   if (e.key === 'Escape') { e.preventDefault(); closePick(); if (inPicker) ta.focus(); return; }
   if (!inPicker) return;
@@ -223,6 +307,154 @@ ta.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('f').requestSubmit(); }
 });
+// ---------- 스레드 패널 ----------
+const thread = $('thread'), rt = $('rt');
+const narrow = matchMedia('(max-width:760px)');
+const drafts = new Map();
+let openGid = null, opener = null, excluded = new Set(), expanded = false, rootSig = '', repSig = '', chipSig = '', replying = false;
+const openRoot = () => roots.find((r) => r.gid === openGid);
+const participants = (root) => {
+  const all = new Set([root, ...root.replies].flatMap((g) => [g.from, ...g.to]));
+  return others().map((x) => x.name).filter((n) => all.has(n));
+};
+const coverMain = () => { const on = !!openGid && narrow.matches; document.querySelector('main').inert = on; $('side').inert = on; };
+narrow.addEventListener('change', coverMain);
+
+// 실제로 보낼 본문: 포함한 칩의 @이름 + 입력한 글
+function replyPlan(root) {
+  const text = rt.value.trim();
+  const inText = new Set([...text.matchAll(NAME_AT)].map((m) => m[1]));
+  const prefix = inText.has('all') ? [] : participants(root).filter((n) => !excluded.has(n) && !inText.has(n));
+  const body = [...prefix.map((n) => '@' + n), text].filter(Boolean).join(' ');
+  return { text, body, ...recipientsOf(body) };
+}
+
+function showHead() {
+  const root = openRoot();
+  if (!root) return;
+  const inThread = participants(root);
+  const { text, bad, targets } = replyPlan(root);
+  const m = targets.filter((x) => inThread.includes(x.name)).length;
+  const extra = targets.length - m;
+  let head = `스레드의 ${inThread.length}명 중 ${m}명에게`;
+  if (extra) head += ` · 그 밖에 ${extra}명`;
+  if (bad.length) head = `없는 멤버: ${bad.map((n) => '@' + n).join(' ')}`;
+  else if (!targets.length) head += ' · 받는 사람을 골라 주세요';
+  if ($('th-head').textContent !== head) $('th-head').textContent = head;
+  // 받는 사람이 없으면 보내지 않는다. @ 없이 보내면 서버가 원글의 사람들에게 보내기 때문이다
+  $('rsend').disabled = replying || !text || !targets.length || bad.length > 0;
+}
+
+function drawChips(root) {
+  const list = participants(root);
+  const sig = JSON.stringify(list);
+  if (sig !== chipSig) {
+    chipSig = sig;
+    const box = $('th-chips');
+    const focused = box.contains(document.activeElement) ? document.activeElement.dataset.n : null;
+    box.innerHTML = list.map((n) => `<button type="button" class="tchip" data-n="${esc(n)}">@${esc(n)}</button>`).join('');
+    if (focused) [...box.children].find((b) => b.dataset.n === focused)?.focus();
+  }
+  for (const b of $('th-chips').children) {
+    const on = !excluded.has(b.dataset.n);
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', `${b.dataset.n} ${on ? '빼기' : '다시 넣기'}`);
+  }
+}
+
+function drawRoot(root) {
+  const { names, human } = people();
+  const sig = JSON.stringify([root.body, root.to, [...human], stateOf[root.from], expanded]);
+  if (sig === rootSig) return;
+  rootSig = sig;
+  const box = $('th-root');
+  const focused = box.contains(document.activeElement);
+  box.innerHTML = msgHtml(root, { names, human, inList: false });
+  if (root.body.length <= 200 && root.body.split('\n').length <= 4) return;
+  const body = box.querySelector('.body');
+  body.classList.toggle('fold', !expanded);
+  const more = document.createElement('button');
+  more.type = 'button'; more.className = 'more';
+  more.textContent = expanded ? '접기' : '더 보기';
+  more.setAttribute('aria-expanded', String(expanded));
+  more.addEventListener('click', () => { expanded = !expanded; drawRoot(root); });
+  body.after(more);
+  if (focused) more.focus();
+}
+
+function drawThread() {
+  if (!openGid) return;
+  const root = openRoot();
+  if (!root) return; // 최근 300개에서 밀려난 글은 마지막 화면을 그대로 둔다
+  markSeen(root); // 패널을 열어 둔 동안 온 답글은 읽은 것으로 친다
+  drawRoot(root);
+  drawChips(root); showHead();
+  const { names, human } = people();
+  const sig = JSON.stringify([root.replies, [...human], stateOf]);
+  if (sig !== repSig) {
+    const box = $('th-body');
+    const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    const first = !repSig;
+    repSig = sig;
+    $('th-replies').innerHTML = root.replies.map((g) => msgHtml(g, { names, human, inList: false })).join('') || '<div class="empty">첫 답글을 남겨 보세요</div>';
+    if (stick && !first) box.scrollTop = box.scrollHeight;
+  }
+}
+
+function openThread(gid, act) {
+  if (!roots.some((r) => r.gid === gid)) return;
+  if (openGid) drafts.set(openGid, rt.value);
+  closePick();
+  openGid = gid; opener = { gid, act };
+  excluded = new Set(); expanded = false; rootSig = repSig = chipSig = '';
+  rt.value = drafts.get(gid) || ''; rt.style.height = 'auto';
+  $('th-err').textContent = '';
+  thread.hidden = false;
+  drawThread(); coverMain();
+  $('th-body').scrollTop = 0;
+  rt.focus();
+  lastSig = ''; render();
+}
+
+function closeThread(back) {
+  if (!openGid) return;
+  drafts.set(openGid, rt.value);
+  openGid = null; thread.hidden = true; coverMain();
+  lastSig = ''; render();
+  if (back && opener) focusInList(opener.gid, opener.act);
+}
+
+$('list').addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) openThread(b.dataset.gid, b.dataset.act); });
+$('th-close').addEventListener('click', () => closeThread(true));
+$('th-chips').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || !openRoot()) return;
+  if (excluded.has(b.dataset.n)) excluded.delete(b.dataset.n); else excluded.add(b.dataset.n);
+  drawChips(openRoot()); showHead();
+});
+rt.addEventListener('input', () => { rt.style.height = 'auto'; rt.style.height = rt.scrollHeight + 'px'; showHead(); });
+rt.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('rf').requestSubmit(); } });
+$('rf').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const root = openRoot();
+  if (!root || replying) return;
+  const { text, body, bad, targets } = replyPlan(root);
+  if (!text || !targets.length || bad.length) return;
+  const gid = root.gid, t = team, sent = rt.value;
+  replying = true; $('th-err').textContent = ''; showHead();
+  try {
+    const r = await api(`/api/teams/${t}/messages`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ body, reply_to: gid }) });
+    if (r.dup) throw new Error('방금 같은 글을 보냈어요. 잠시 뒤에 다시 보내 주세요');
+    drafts.delete(gid);
+    // 기다리는 동안 새로 친 글은 지우지 않는다
+    if (openGid === gid && team === t && rt.value === sent) { rt.value = ''; rt.style.height = 'auto'; }
+    await refresh();
+    if (openGid === gid) $('th-body').scrollTop = $('th-body').scrollHeight;
+  } catch (er) {
+    if (openGid === gid) $('th-err').textContent = `답글을 보내지 못했어요. ${er.message}`;
+  } finally { replying = false; showHead(); }
+});
+
 boot().catch(() => {});
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
