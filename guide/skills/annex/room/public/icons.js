@@ -7,7 +7,7 @@
   // 선 아이콘(24칸 기준, 네모진 끝과 모서리). 가운데는 12,12
   const line = {
     at: '<path d="M16 8v5a2.5 2.5 0 0 0 5 0v-1a9 9 0 1 0-3.5 7.1"/><circle cx="12" cy="12" r="4"/>',
-    image: '<rect x="3" y="4" width="18" height="16"/><path d="M3 17l5-5 4 4 3-3 6 6"/><path d="M8 8.5h.01"/>',
+    image: '<rect x="3" y="4" width="18" height="16"/><path d="M3.5 16.5l4.5-4.5 4 4 3-3 5.5 5.5"/><path d="M8 8.5h.01"/>',
     up: '<path d="M12 20V5M5 12l7-7 7 7"/>',
     phone: '<rect x="7" y="2" width="10" height="20"/><path d="M11 18h2"/>',
     panel: '<rect x="3" y="4" width="18" height="16"/><path d="M9 4v16"/>',
