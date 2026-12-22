@@ -17,7 +17,7 @@
 </head>
 <body>
 <aside id="side">
-  <div class="brand"><span class="logo"><img src="/icon.svg?v=1.0.88" alt="" width="28" height="28"><b>Annex</b></span><button type="button" id="collapse" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="side" data-tip="Collapse sidebar"><i data-i="panel" data-s="24"></i></button></div>
+  <div class="brand"><b>Annex</b><button type="button" id="collapse" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="side" data-tip="Collapse sidebar"><i data-i="panel" data-s="24"></i></button></div>
   <div class="search"><input id="q" type="search" placeholder="Search" aria-label="Search" autocomplete="off"></div>
   <button type="button" id="actnav" class="ch">Activity<span class="count" id="actcount"></span></button>
   <button type="button" id="bmnav" class="ch">Bookmarks<span class="count" id="bmcount"></span></button>
@@ -53,6 +53,7 @@
     <div id="to" role="status"></div>
     <button type="button" id="at" aria-label="받는 사람 고르기" aria-haspopup="listbox" aria-expanded="false" aria-controls="pick" data-tip="Choose recipient"><i data-i="at" data-s="24"></i></button>
     <button type="button" id="photo" aria-label="사진 첨부" data-tip="Attach photo"><i data-i="image" data-s="24"></i></button>
+    <button type="button" id="snip" aria-label="저장한 문구" aria-haspopup="menu" aria-expanded="false" data-tip="Saved messages"><i data-i="bolt" data-s="24"></i></button>
     <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
     <textarea id="t" rows="1" aria-label="메시지" aria-controls="pick" placeholder="Message (@)" name="message" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"></textarea>
     <button class="send" aria-label="보내기" data-tip="Send"><i data-i="up" data-s="24"></i></button>

@@ -370,6 +370,25 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           writeState(st); cache.delete('act:' + me.name);
           return send(res, 200, { ok: true });
         }
+        // 저장한 문구: 사람마다 자주 쓰는 글(제목+내용)을 서버에 두어 맥과 아이폰이 같은 목록을 쓴다
+        if (u.pathname === '/api/snippets') {
+          const st = readState(); st.snippets = st.snippets || {};
+          if (req.method === 'GET') return send(res, 200, st.snippets[me.name] || []);
+          if (req.method === 'PUT') {
+            if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+            const list = JSON.parse((await readBody(req, 65536)) || '[]');
+            if (!Array.isArray(list) || list.length > 20) return send(res, 400, { error: '저장한 문구는 20개까지 둘 수 있어요' });
+            const clean = [];
+            for (const x of list) {
+              const title = String(x?.title ?? '').trim(), body = String(x?.body ?? '');
+              if (!title || title.length > 30 || !body.trim() || body.length > 1500) return send(res, 400, { error: '제목은 1~30자, 내용은 1~1500자여야 해요' });
+              clean.push({ title, body });
+            }
+            st.snippets[me.name] = clean; writeState(st);
+            return send(res, 200, clean);
+          }
+          return send(res, 405, { error: 'method' });
+        }
         if (u.pathname === '/api/bookmarks') {
           const st = readState(); st.bookmarks = st.bookmarks || {};
           const mine = st.bookmarks[me.name] || [];

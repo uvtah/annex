@@ -79,10 +79,41 @@ document.addEventListener('click', (e) => {
   b.setAttribute('aria-expanded', String(open));
 });
 
+// 글 꾸미기: 링크([글자](주소), 주소만 써도), **굵게**, `한 줄 코드`, ``` 코드 블록 ```(복사 버튼). 저장되는 글은 그대로 일반 글자다
+const RICH = /\[([^\]\n]+)\]\((https?:\/\/(?:(?!&(?:lt|gt|quot);)[^\s<)])+)\)|(https?:\/\/(?:(?!&(?:lt|gt|quot);)[^\s<])+)|\*\*([^*\n]+)\*\*|`([^`\n]+)`|@([A-Za-z0-9][A-Za-z0-9_-]*)/g;
+const aTag = (href, label) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+function inlineRich(raw, names) {
+  const t = esc(raw); let out = '', last = 0, m;
+  RICH.lastIndex = 0;
+  while ((m = RICH.exec(t))) {
+    out += Icon.emojify(t.slice(last, m.index)); last = RICH.lastIndex;
+    if (m[2]) out += aTag(m[2], Icon.emojify(m[1]));
+    else if (m[3]) { const u = m[3].replace(/[.,:;!?)\]]+$/, ''); out += aTag(u, u) + m[3].slice(u.length); }
+    else if (m[4]) out += `<b>${Icon.emojify(m[4])}</b>`;
+    else if (m[5]) out += `<code>${m[5]}</code>`;
+    else out += (names.has(m[6]) || m[6] === 'all') ? `<span class="chip">@${m[6]}</span>` : m[0];
+  }
+  return out + Icon.emojify(t.slice(last));
+}
+function rich(text, names) {
+  let out = '', last = 0, m; const F = /```[^\n]*\n([\s\S]*?)```/g;
+  while ((m = F.exec(text))) {
+    out += inlineRich(text.slice(last, m.index).replace(/\n$/, ''), names) + `<div class="codebox"><button type="button" class="copy" data-act="copy" aria-label="Copy" data-tip="Copy">${Icon.svg('copy', 20)}</button><pre><code>${esc(m[1].replace(/\n$/, ''))}</code></pre></div>`;
+    last = F.lastIndex; if (text[last] === '\n') last++;
+  }
+  return out + inlineRich(text.slice(last), names);
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-act="copy"]'); if (!b) return;
+  const text = b.parentElement.querySelector('code').textContent;
+  try { await navigator.clipboard.writeText(text); } catch { const x = document.createElement('textarea'); x.value = text; document.body.appendChild(x); x.select(); document.execCommand('copy'); x.remove(); }
+  b.classList.add('done'); setTimeout(() => b.classList.remove('done'), 1200);
+});
+
 function msgHtml(g, { human, names, inList }) {
   const kindOf = (n) => { const m = members.find((x) => x.name === n); if (!m) return ''; if (m.types.includes('agmsg-app')) return ''; const t = m.types[0] || ''; return KIND[t] || t; };
   const to = /(^|\s)@all(\s|$)/.test(g.body) ? '@all' : g.to.map((x) => '@' + x).join(' ');
-  const body = Icon.emojify(esc(g.body).replace(MENTION, (m, n) => (names.has(n) || n === 'all') ? `<span class="chip">@${n}</span>` : m));
+  const body = rich(g.body, names);
   // 원글을 못 찾은 답글은 인용 줄을 남겨 무엇에 대한 답인지 보인다
   const quote = inList && g.quote ? `<div class="quote">${esc(g.quote)}</div>` : '';
   const n = g.replies.length;
@@ -655,6 +686,101 @@ $('th-body').addEventListener('click', (e) => {
   toggleMark(team, b.dataset.gid);
 });
 
+// ---------- 저장한 문구 ----------
+// 자주 쓰는 글을 제목+내용으로 서버에 두고, 버튼으로 고르거나 Ctrl+1~9로 입력창에 넣는다(보내지는 않는다)
+let snips = [], snipsLoaded = false;
+const snMenu = document.createElement('div'); snMenu.id = 'sn-menu'; snMenu.setAttribute('role', 'menu'); snMenu.setAttribute('aria-label', 'Saved messages'); snMenu.hidden = true; document.body.appendChild(snMenu);
+async function loadSnips() { if (snipsLoaded) return; try { snips = await api('/api/snippets'); snipsLoaded = true; } catch {} }
+const saveSnips = (list) => api('/api/snippets', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(list) });
+function useSnip(i) {
+  const s = snips[i]; if (!s) return;
+  const t = document.activeElement === $('rt') ? $('rt') : $('t');
+  const a = t.selectionStart ?? t.value.length, b = t.selectionEnd ?? a;
+  t.value = t.value.slice(0, a) + s.body + t.value.slice(b); t.focus();
+  t.setSelectionRange(a + s.body.length, a + s.body.length); t.dispatchEvent(new Event('input'));
+}
+function closeSn(focus) { snMenu.hidden = true; $('snip').setAttribute('aria-expanded', 'false'); if (focus) $('snip').focus(); }
+function placeSn() {
+  const r = $('snip').getBoundingClientRect();
+  snMenu.style.left = Math.max(8, Math.min(innerWidth - snMenu.offsetWidth - 8, r.left)) + 'px';
+  snMenu.style.top = Math.max(8, r.top - snMenu.offsetHeight - 8) + 'px';
+}
+function snList(msg) {
+  snMenu.innerHTML = (snips.length ? snips.map((s, i) => `<div class="sn-row"><button type="button" role="menuitem" class="sn-use" data-i="${i}"><span class="sn-t">${esc(s.title)}</span><span class="sn-p">${esc(s.body.replace(/\s+/g, ' ').slice(0, 60))}</span></button>${i < 9 ? `<kbd>⌃${i + 1}</kbd>` : ''}<button type="button" class="sn-edit" data-i="${i}" aria-label="Edit" data-tip="Edit">${Icon.svg('pen', 20)}</button></div>`).join('') : '<p class="sn-empty">저장한 문구가 없어요</p>')
+    + `<button type="button" class="sn-add" role="menuitem">${Icon.svg('plus', 20)}<span>문구 추가</span></button>` + (msg ? `<p class="sn-msg" role="alert">${esc(msg)}</p>` : '');
+  placeSn();
+}
+function snForm(i, msg) {
+  const s = snips[i] || { title: '', body: '' };
+  snMenu.innerHTML = `<form class="sn-form"><input id="sn-title" maxlength="30" placeholder="Title" value="${esc(s.title)}" autocomplete="off"><textarea id="sn-body" maxlength="1500" rows="5" placeholder="Message" autocomplete="off">${esc(s.body)}</textarea><div class="sn-btns"><button type="submit" class="sn-save">저장</button><button type="button" class="sn-cancel">취소</button>${snips[i] ? '<button type="button" class="sn-del">삭제</button>' : ''}</div>${msg ? `<p class="sn-msg" role="alert">${esc(msg)}</p>` : ''}</form>`;
+  const f = snMenu.firstElementChild; placeSn(); f.querySelector('#sn-title').focus();
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const item = { title: f.querySelector('#sn-title').value.trim(), body: f.querySelector('#sn-body').value };
+    const list = snips.slice(); if (snips[i]) list[i] = item; else list.push(item);
+    try { snips = await saveSnips(list); snList(); } catch (err) { snForm(i, err.message); f.querySelector('#sn-title').value = item.title; }
+  });
+  f.querySelector('.sn-cancel').addEventListener('click', () => snList());
+  f.querySelector('.sn-del')?.addEventListener('click', async () => { try { snips = await saveSnips(snips.filter((_, k) => k !== i)); snList(); } catch (err) { snForm(i, err.message); } });
+}
+$('snip').addEventListener('click', async () => {
+  if (!snMenu.hidden) { closeSn(true); return; }
+  await loadSnips(); snMenu.hidden = false; $('snip').setAttribute('aria-expanded', 'true'); snList(); (snMenu.querySelector('.sn-use') || snMenu.querySelector('.sn-add')).focus();
+});
+snMenu.addEventListener('click', (e) => {
+  const u = e.target.closest('.sn-use'), ed = e.target.closest('.sn-edit');
+  if (u) { closeSn(false); useSnip(+u.dataset.i); } else if (ed) snForm(+ed.dataset.i); else if (e.target.closest('.sn-add')) { if (snips.length >= 20) snList('20개까지 둘 수 있어요'); else snForm(snips.length); }
+});
+snMenu.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeSn(true); }
+  else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.target.closest('form')) {
+    const items = [...snMenu.querySelectorAll('.sn-use,.sn-edit,.sn-add')], k = items.indexOf(document.activeElement);
+    e.preventDefault(); items[(k + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+  }
+});
+document.addEventListener('click', (e) => { if (!snMenu.hidden && !e.composedPath().includes(snMenu) && !e.target.closest('#snip')) closeSn(false); });
+document.addEventListener('keydown', async (e) => {
+  if (!e.ctrlKey || e.metaKey || e.altKey || !/^[1-9]$/.test(e.key) || !me) return;
+  e.preventDefault(); await loadSnips(); useSnip(+e.key - 1);
+});
+
+// ---------- 글자를 고른 채 링크 넣기 ----------
+// 글자를 고르고 Ctrl/⌘+K를 누르거나, 고른 글자 위에 주소를 붙여 넣으면 [글자](주소)가 된다
+const lkPop = document.createElement('form'); lkPop.id = 'lk-pop'; lkPop.hidden = true;
+lkPop.innerHTML = '<input type="url" id="lk-url" placeholder="https://" aria-label="Link" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="submit" class="sn-save">Link</button>';
+document.body.appendChild(lkPop);
+let lkTa = null, lkRange = null;
+const putLink = (ta, a, b, url) => {
+  const label = ta.value.slice(a, b).replace(/[\[\]]/g, '');
+  const md = `[${label}](${url})`; ta.value = ta.value.slice(0, a) + md + ta.value.slice(b);
+  ta.focus(); ta.setSelectionRange(a + md.length, a + md.length); ta.dispatchEvent(new Event('input'));
+};
+const closeLk = (focus) => { lkPop.hidden = true; if (focus && lkTa) { lkTa.focus(); if (lkRange) lkTa.setSelectionRange(...lkRange); } };
+function watchLink(ta) {
+  ta.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && ta.selectionStart !== ta.selectionEnd) {
+      e.preventDefault(); lkTa = ta; lkRange = [ta.selectionStart, ta.selectionEnd];
+      const r = ta.getBoundingClientRect(); lkPop.hidden = false;
+      lkPop.style.left = Math.max(8, Math.min(innerWidth - lkPop.offsetWidth - 8, r.left)) + 'px';
+      lkPop.style.top = Math.max(8, r.top - lkPop.offsetHeight - 8) + 'px';
+      $('lk-url').value = ''; $('lk-url').focus();
+    }
+  });
+  ta.addEventListener('paste', (e) => {
+    const url = (e.clipboardData?.getData('text') || '').trim();
+    if (ta.selectionStart === ta.selectionEnd || !/^https?:\/\/\S+$/.test(url)) return;
+    e.preventDefault(); putLink(ta, ta.selectionStart, ta.selectionEnd, url);
+  });
+}
+watchLink($('t')); watchLink($('rt'));
+lkPop.addEventListener('submit', (e) => {
+  e.preventDefault(); const url = $('lk-url').value.trim();
+  if (!/^https?:\/\/\S+$/.test(url)) { $('lk-url').setCustomValidity('http:// 또는 https:// 주소를 넣어 주세요'); $('lk-url').reportValidity(); return; }
+  $('lk-url').setCustomValidity(''); lkPop.hidden = true; putLink(lkTa, lkRange[0], lkRange[1], url);
+});
+lkPop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeLk(true); } });
+document.addEventListener('click', (e) => { if (!lkPop.hidden && !e.composedPath().includes(lkPop)) closeLk(false); });
+
 $('th-close').addEventListener('click', () => closeThread(true));
 $('th-chips').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -788,7 +914,7 @@ function drawBookmarks() {
     const key = bmKey(b.team, b.gid);
     const { text: body, images } = splitImages(String(b.body).replace(REPLY_LINE, ''));
     const at = new Date(b.at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    return `<article class="bm-item" data-k="${esc(key)}"><div class="meta"><b>${esc(b.from)}</b> · ${esc(at)} · #${esc(b.team)}</div>${foldHtml(b.gid, body, esc(body))}${photosHtml(b.team, images, b.gid)}<div class="bm-actions"><button type="button" data-do="remove">북마크 해제</button><button type="button" data-do="go">그 방으로 가기</button></div></article>`;
+    return `<article class="bm-item" data-k="${esc(key)}"><div class="meta"><b>${esc(b.from)}</b> · ${esc(at)} · #${esc(b.team)}</div>${foldHtml(b.gid, body, rich(body, new Set()))}${photosHtml(b.team, images, b.gid)}<div class="bm-actions"><button type="button" data-do="remove">북마크 해제</button><button type="button" data-do="go">그 방으로 가기</button></div></article>`;
   }).join('');
   if (html === bmHtml) return; // 같은 내용이면 다시 그리지 않아 초점을 지킨다
   bmHtml = html;

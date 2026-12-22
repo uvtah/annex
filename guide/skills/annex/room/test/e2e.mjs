@@ -170,6 +170,10 @@ try {
 
   r = await fetch(`${base}/api/teams/..%2F..%2Fetc/members`, J(a.cookie)); assert.ok([400, 404].includes(r.status)); pass('경로 탈출 이름 거부');
   r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', headers: { cookie: a.cookie, 'content-type': 'application/json', origin: 'http://evil.example' }, body: JSON.stringify({ body: '@bob x' }) }); assert.equal(r.status, 403); pass('다른 Origin POST 거부');
+  r = await fetch(base + '/api/snippets', { method: 'PUT', ...J(a.cookie), body: JSON.stringify([{ title: '업데이트', body: '@claudeX 업데이트해 줘' }]) }); assert.equal(r.status, 200);
+  assert.equal((await (await fetch(base + '/api/snippets', J(a.cookie))).json())[0].title, '업데이트'); pass('저장한 문구 저장·읽기');
+  assert.equal((await (await fetch(base + '/api/snippets', J(b.cookie))).json()).length, 0); pass('저장한 문구는 사람마다 따로');
+  r = await fetch(base + '/api/snippets', { method: 'PUT', ...J(a.cookie), body: JSON.stringify([{ title: '', body: 'x' }]) }); assert.equal(r.status, 400); pass('제목 없는 문구 거부');
   r = await fetch(`${base}/..%2fserver.mjs`, J(a.cookie)); assert.notEqual(r.status, 200); pass('정적 파일 경로 탈출 거부');
   execFileSync('node', [SRV, 'revoke', 'liam'], { env, stdio: 'ignore' });
   assert.equal((await fetch(base + '/api/me', J(a.cookie))).status, 401); pass('revoke 후 즉시 로그아웃');
