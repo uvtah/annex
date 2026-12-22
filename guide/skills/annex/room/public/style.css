@@ -35,7 +35,7 @@ header b{font-size:17px}
 #list{flex:1;overflow-y:auto;padding:8px 0}
 .msg{display:flex;gap:12px;padding:8px 16px}
 .msg.me{background:var(--me)}
-.av{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:600}
+.av{flex:none;line-height:0}
 .meta{font-size:13px;color:var(--dim)}
 .meta b{color:var(--ink);font-size:14px}
 .body{white-space:pre-wrap;word-break:break-word}
@@ -69,3 +69,10 @@ body.page{display:block;overflow:auto}
  #menu{display:block}
  .card{margin:8vh 16px 0;max-width:none}
 }
+/* 아바타(임시) */
+.avatar{position:relative;display:inline-block;flex:none;line-height:0}
+.avatar-h{display:grid;place-items:center;border-radius:50%;background:#6a6a74;color:#fff;font-weight:600;line-height:1}
+.avatar-s{position:absolute;left:-1px;bottom:-1px;border-radius:50%;border:2px solid var(--bg,#fff);box-sizing:content-box}
+.side .avatar-s,aside .avatar-s{border-color:var(--side)}
+.mem{gap:8px}
+.mem.off{opacity:.55}
