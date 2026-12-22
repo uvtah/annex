@@ -185,7 +185,7 @@ async function refresh() {
 async function pickTeam(t) {
   closeThread(false);
   showView(null);
-  team = t; lastSig = ''; members = []; roots = []; seen = null; known = null; $('announce').textContent = ''; closePick(); overLimit = false; drawAtts(); $('err').textContent = ''; showTo();
+  team = t; lastSig = ''; members = []; roots = []; seen = null; known = null; $('announce').textContent = ''; closePick(); MAIN.over = false; drawAtts(); $('err').textContent = ''; showTo();
   $('title').textContent = '#' + t; $('side').classList.remove('open');
   document.querySelectorAll('.ch').forEach((c) => c.classList.toggle('on', c.dataset.t === t));
   localStorage.setItem('team', t);
@@ -377,7 +377,7 @@ $('f').onsubmit = async (e) => {
     const sent = list.slice();
     const r = await api(`/api/teams/${t}/messages`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ body, ...(sent.length ? { images: sent.map((x) => x.name) } : {}) }) });
     attachments.set(t, attsOf(t).filter((x) => !sent.includes(x)));
-    overLimit = false;
+    MAIN.over = false;
     ta.value = ''; ta.style.height = 'auto'; drawAtts(); showTo(); await refresh();
     $('list').scrollTop = $('list').scrollHeight;
     const skipped = r.images?.skipped || [];
@@ -389,30 +389,33 @@ $('f').onsubmit = async (e) => {
 // ---------- 사진 첨부 ----------
 const attachments = new Map(); // 방마다 따로 둔다. 올린 이름은 그 방에서만 쓸 수 있다
 const PHOTO_MAX = 4, PHOTO_BYTES = 5 * 1024 * 1024;
-let attId = 0, overLimit = false;
-const attsOf = (t) => attachments.get(t) || [];
+let attId = 0;
+// 사진을 붙이는 자리는 둘이다: 아래 글 입력창(방마다), 스레드 답글 창(스레드마다). 올린 이름은 그 방에서만 쓴다
+const MAIN = { key: () => team, box: 'atts', note: 'att-note', photo: 'photo', over: false };
+const TH = { key: () => (openGid ? team + '#' + openGid : null), box: 'th-atts', note: 'th-att-note', photo: 'rphoto', over: false };
+const attsOf = (k) => (k && attachments.get(k)) || [];
 const syncSend = () => { document.querySelector('button.send').disabled = sending || attsOf(team).some((x) => x.status !== 'done'); };
 
-function showAttNote() {
-  const list = attsOf(team);
+function showAttNote(sc = MAIN) {
+  const list = attsOf(sc.key());
   const note = list.some((x) => x.status === 'up') ? '사진을 올리는 중이라 아직 보낼 수 없어요'
     : list.some((x) => x.status === 'error') ? '올리지 못한 사진이 있어요. 다시 시도하거나 빼 주세요'
-    : overLimit ? '사진은 4장까지예요' : '';
-  if ($('att-note').textContent !== note) $('att-note').textContent = note;
-  syncSend();
+    : sc.over ? '사진은 4장까지예요' : '';
+  if ($(sc.note).textContent !== note) $(sc.note).textContent = note;
+  if (sc === TH) showHead(); else syncSend();
 }
 
-function drawAtts() {
-  const list = attsOf(team), box = $('atts');
+function drawAtts(sc = MAIN) {
+  const list = attsOf(sc.key()), box = $(sc.box);
   const had = box.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
   box.hidden = !list.length;
   box.innerHTML = list.map((x) => `<div class="att">${x.preview ? `<img src="${esc(x.preview)}" alt="보낼 사진">` : ''}${x.status === 'up' ? '<span>Uploading…</span>' : ''}${x.status === 'error' ? `<span class="bad">${esc(x.error)}</span><button type="button" data-do="retry" data-id="${x.id}">다시 시도</button>` : ''}<button type="button" data-do="drop" data-id="${x.id}" aria-label="사진 빼기">× 빼기</button></div>`).join('');
-  if (had) (box.querySelector(`[data-id="${had.id}"][data-do="${had.do}"]`) || box.querySelector(`[data-id="${had.id}"]`) || $('photo')).focus();
-  showAttNote();
+  if (had) (box.querySelector(`[data-id="${had.id}"][data-do="${had.do}"]`) || box.querySelector(`[data-id="${had.id}"]`) || $(sc.photo)).focus();
+  showAttNote(sc);
 }
 
 async function upload(t, x) {
-  x.status = 'up'; x.error = ''; drawAtts();
+  x.status = 'up'; x.error = ''; drawAtts(x.sc);
   try {
     if (x.file.size > PHOTO_BYTES) throw new Error('사진은 5MB까지 보낼 수 있어요');
     const r = await api(`/api/upload?team=${encodeURIComponent(t)}`, { method: 'POST', headers: { 'content-type': x.file.type }, body: x.file });
@@ -421,28 +424,29 @@ async function upload(t, x) {
     x.status = 'error';
     x.error = er instanceof TypeError ? '연결이 끊겨 올리지 못했어요' : er.message;
   }
-  if (!attsOf(t).includes(x)) return; // 올리는 동안 뺀 사진
+  if (!attsOf(x.k).includes(x)) return; // 올리는 동안 뺀 사진
   say(x.status === 'done' ? '사진 올림' : '사진 올리기 실패');
-  drawAtts();
+  if (x.k === x.sc.key()) drawAtts(x.sc); else if (x.sc === TH) showHead();
 }
 
-function addPhotos(files) {
-  const t = team;
+function addPhotos(files, sc = MAIN) {
+  const t = team, k = sc.key();
+  const errBox = sc === TH ? $('th-err') : $('err');
   const photos = [...files].filter((f) => f.type.startsWith('image/'));
-  if (!t) return;
-  if (!photos.length) { if (files.length) $('err').textContent = 'PNG, JPG, WEBP, GIF 사진만 보낼 수 있어요'; return; }
-  const list = attsOf(t).slice();
+  if (!t || !k) return;
+  if (!photos.length) { if (files.length) errBox.textContent = 'PNG, JPG, WEBP, GIF 사진만 보낼 수 있어요'; return; }
+  const list = attsOf(k).slice();
   const room = PHOTO_MAX - list.length;
-  overLimit = photos.length > room;
-  if (overLimit) say('사진은 4장까지예요');
-  const added = photos.slice(0, Math.max(0, room)).map((file) => ({ id: ++attId, file, status: 'up', preview: '' }));
-  attachments.set(t, [...list, ...added]);
-  $('err').textContent = '';
-  drawAtts(); showTo();
+  sc.over = photos.length > room;
+  if (sc.over) say('사진은 4장까지예요');
+  const added = photos.slice(0, Math.max(0, room)).map((file) => ({ id: ++attId, file, status: 'up', preview: '', k, sc }));
+  attachments.set(k, [...list, ...added]);
+  errBox.textContent = '';
+  drawAtts(sc); if (sc === MAIN) showTo();
   for (const x of added) {
     // 서버의 CSP가 blob: 주소를 막아서 미리보기는 data: 주소로 만든다
     const reader = new FileReader();
-    reader.onload = () => { x.preview = reader.result; if (attsOf(t).includes(x)) drawAtts(); };
+    reader.onload = () => { x.preview = reader.result; if (attsOf(k).includes(x) && k === sc.key()) drawAtts(sc); };
     reader.readAsDataURL(x.file);
     upload(t, x);
   }
@@ -450,17 +454,19 @@ function addPhotos(files) {
 
 $('photo').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', () => { addPhotos($('file').files); $('file').value = ''; });
-$('atts').addEventListener('click', (e) => {
+for (const sc of [MAIN, TH]) $(sc.box).addEventListener('click', (e) => {
   const b = e.target.closest('button[data-do]');
   if (!b) return;
-  const t = team, list = attsOf(t), i = list.findIndex((x) => String(x.id) === b.dataset.id);
+  const t = team, k = sc.key(), list = attsOf(k), i = list.findIndex((x) => String(x.id) === b.dataset.id);
   if (i < 0) return;
   if (b.dataset.do === 'retry') { upload(t, list[i]); return; }
-  attachments.set(t, list.filter((_, n) => n !== i));
-  overLimit = false; drawAtts(); showTo();
-  const rest = $('atts').querySelectorAll('[data-do="drop"]');
-  (rest[Math.min(i, rest.length - 1)] || $('photo')).focus();
+  attachments.set(k, list.filter((_, n) => n !== i));
+  sc.over = false; drawAtts(sc); if (sc === MAIN) showTo();
+  const rest = $(sc.box).querySelectorAll('[data-do="drop"]');
+  (rest[Math.min(i, rest.length - 1)] || $(sc.photo)).focus();
 });
+$('rphoto').addEventListener('click', () => $('rfile').click());
+$('rfile').addEventListener('change', () => { addPhotos($('rfile').files, TH); $('rfile').value = ''; });
 ta.addEventListener('paste', (e) => {
   const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
   if (!files.length) return;
@@ -549,7 +555,8 @@ function showHead() {
   else if (!targets.length) head += ' · 받는 사람을 골라 주세요';
   if ($('th-head').textContent !== head) $('th-head').textContent = head;
   // 받는 사람이 없으면 보내지 않는다. @ 없이 보내면 서버가 원글의 사람들에게 보내기 때문이다
-  $('rsend').disabled = replying || !text || !targets.length || bad.length > 0;
+  const pend = attsOf(TH.key()).some((x) => x.status !== 'done');
+  $('rsend').disabled = replying || pend || !text || !targets.length || bad.length > 0;
 }
 
 function drawChips(root) {
@@ -611,7 +618,7 @@ function openThread(gid, act) {
   openGid = gid; opener = { gid, act };
   excluded = new Set(); rootSig = repSig = chipSig = '';
   rt.value = drafts.get(gid) || ''; rt.style.height = 'auto';
-  $('th-err').textContent = '';
+  $('th-err').textContent = ''; TH.over = false; drawAtts(TH);
   thread.hidden = false;
   drawThread(); coverMain();
   $('th-body').scrollTop = 0;
@@ -641,6 +648,12 @@ $('th-chips').addEventListener('click', (e) => {
   if (excluded.has(b.dataset.n)) excluded.delete(b.dataset.n); else excluded.add(b.dataset.n);
   drawChips(openRoot()); showHead();
 });
+rt.addEventListener('paste', (e) => {
+  const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+  if (!files.length) return;
+  if (!e.clipboardData.getData('text/plain')) e.preventDefault();
+  addPhotos(files, TH);
+});
 rt.addEventListener('input', () => { rt.style.height = 'auto'; rt.style.height = rt.scrollHeight + 'px'; showHead(); });
 rt.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('rf').requestSubmit(); } });
 $('rf').addEventListener('submit', async (e) => {
@@ -649,11 +662,16 @@ $('rf').addEventListener('submit', async (e) => {
   if (!root || replying) return;
   const { text, body, bad, targets } = replyPlan(root);
   if (!text || !targets.length || bad.length) return;
-  const gid = root.gid, t = team, sent = rt.value;
+  const gid = root.gid, t = team, sent = rt.value, k = TH.key(), pics = attsOf(k).slice();
+  if (pics.some((x) => x.status !== 'done')) { showAttNote(TH); return; }
   replying = true; $('th-err').textContent = ''; showHead();
   try {
-    const r = await api(`/api/teams/${t}/messages`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ body, reply_to: gid }) });
+    const r = await api(`/api/teams/${t}/messages`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ body, reply_to: gid, ...(pics.length ? { images: pics.map((x) => x.name) } : {}) }) });
     if (r.dup) throw new Error('방금 같은 글을 보냈어요. 잠시 뒤에 다시 보내 주세요');
+    attachments.set(k, attsOf(k).filter((x) => !pics.includes(x))); TH.over = false;
+    if (openGid === gid) drawAtts(TH);
+    const skipped = r.images?.skipped || [];
+    if (skipped.length && openGid === gid) $('th-err').textContent = `${skipped.join(', ')}에게는 사진 파일이 안 갔어요(글만 갔어요)`;
     drafts.delete(gid);
     // 기다리는 동안 새로 친 글은 지우지 않는다
     if (openGid === gid && team === t && rt.value === sent) { rt.value = ''; rt.style.height = 'auto'; }
