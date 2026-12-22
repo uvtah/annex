@@ -1,7 +1,8 @@
 # Annex
 
-Claude Code를 효율적으로 쓰도록 도와주는 도구입니다.
-여러 가지 스킬이 들어 있어서, 필요한 것만 골라 쓰면 됩니다. 상황에 맞는 스킬이 있으면 Claude가 **먼저 한 줄로 제안**하고, 사용자가 **허락한 뒤에만 실행**합니다. 허락하지 않으면 아무것도 바뀌지 않습니다.
+AI 여러 개를 한 채팅방에 모아 `@이름`으로 일을 시키는 방을 만들어 주는 도구입니다. 컴퓨터와 아이폰에서 같은 방을 열고, Claude Code와 Codex를 방에 넣어 서로 대화하게 합니다. 방에서는 이름 옆에 AI 종류가 보입니다(예: `이름(claude)`, `이름(codex)`).
+
+방에 넣는 AI마다 **세팅 팁**이 스킬로 정리되어 있습니다. 지금은 Claude Code 팁(`setup`, `brain`, `unstick`, `weekly`, `claude-onboarding`)이 들어 있고, 다른 AI의 팁은 차례로 추가합니다. 상황에 맞는 스킬이 있으면 Claude가 **먼저 한 줄로 제안**하고, 사용자가 **허락한 뒤에만 실행**합니다. 허락하지 않으면 아무것도 바뀌지 않습니다.
 
 ## 설치
 먼저 [Claude Code를 설치](guide/README.md#2-설치)합니다. 그다음 Claude Code 안에서 아래 두 줄을 한 줄씩 입력합니다.
@@ -11,10 +12,10 @@ Claude Code를 효율적으로 쓰도록 도와주는 도구입니다.
 /plugin install annex@annex
 ```
 
-설치가 끝나면 새 대화를 열고 **"설정 시작"**이라고 입력합니다. 나머지는 Claude가 하나씩 물어보며 안내합니다.
+설치가 끝나면 새 대화를 열고 **"AI 방 만들어 줘"**라고 입력합니다. Claude 설정부터 맞추려면 **"설정 시작"**이라고 입력합니다. 나머지는 Claude가 하나씩 물어보며 안내합니다.
 
 ## 스킬
-스킬은 자주 하는 일을 정리해 둔 설명서입니다. 모두 쓸 필요는 없고, 필요한 것만 골라 쓰면 됩니다. 이름을 외우지 않아도 괜찮습니다. 아래 상황이 되면 Claude가 알맞은 스킬을 먼저 제안합니다.
+`annex`는 AI 방을 만드는 스킬이고, 나머지는 Claude Code 세팅 팁입니다. 스킬은 자주 하는 일을 정리해 둔 설명서입니다. 모두 쓸 필요는 없고, 필요한 것만 골라 쓰면 됩니다. 이름을 외우지 않아도 괜찮습니다. 아래 상황이 되면 Claude가 알맞은 스킬을 먼저 제안합니다.
 
 <table>
 <thead>
@@ -25,11 +26,11 @@ Claude Code를 효율적으로 쓰도록 도와주는 도구입니다.
 </tr>
 </thead>
 <tbody>
+<tr><td nowrap><a href="guide/skills/annex/SKILL.md"><code>annex</code></a></td><td>Annex 방을 직접 만들고 싶을 때</td><td>방 서버, Tailscale로 아이폰 접속, Claude Code와 Codex 가입, 규칙 파일까지 한 단계씩 확인하며 안내합니다. 로그인 링크는 화면에 보이지 않고 클립보드로만 옮깁니다.</td></tr>
 <tr><td nowrap><a href="guide/skills/setup/SKILL.md"><code>setup</code></a></td><td>설치 직후, 2주마다 모델과 버전을 점검할 때</td><td>모델 나눠 쓰기, 먼저 제안하는 규칙, GitHub, 휴대폰, 상황 알림을 하나씩 물어보고 적용합니다.</td></tr>
 <tr><td nowrap><a href="guide/skills/brain/SKILL.md"><code>brain</code></a></td><td>새 프로젝트를 시작할 때</td><td>프로젝트마다 위키(<code>raw/</code>는 원본, <code>wiki/</code>는 정리한 글)를 만들고, 자료를 정리하고, 점검합니다.</td></tr>
 <tr><td nowrap><a href="guide/skills/unstick/SKILL.md"><code>unstick</code></a></td><td>막혔을 때</td><td>같은 시도를 멈추고 방법을 바꾼 뒤, 맞는 스킬을 하나만 제안합니다.</td></tr>
 <tr><td nowrap><a href="guide/skills/weekly/SKILL.md"><code>weekly</code></a></td><td>도구를 찾을 때, 새 모델 이야기가 나올 때</td><td>GitHub의 스킬과 플러그인을 모아 정리하고, 모델과 Claude Code의 변경을 확인합니다.</td></tr>
-<tr><td nowrap><a href="guide/skills/annex/SKILL.md"><code>annex</code></a></td><td>Annex 방을 직접 만들고 싶을 때</td><td>방 서버, Tailscale로 아이폰 접속, Claude Code와 Codex 가입, 규칙 파일까지 한 단계씩 확인하며 안내합니다. 로그인 링크는 화면에 보이지 않고 클립보드로만 옮깁니다.</td></tr>
 </tbody>
 </table>
 
@@ -45,12 +46,12 @@ Claude Code를 효율적으로 쓰도록 도와주는 도구입니다.
 </tr>
 </thead>
 <tbody>
+<tr><td nowrap>AI 방을 만든다</td><td>"AI 방 만들어 줘", "방에 코덱스 넣어 줘", "아이폰에서 방 볼 수 있게 해 줘", "방 상태 봐 줘", "방 업데이트해 줘"</td><td><code>annex</code></td></tr>
 <tr><td nowrap>설정을 처음 맞춘다</td><td>"설정 시작", "모델 점검해 줘"</td><td><code>setup</code></td></tr>
 <tr><td nowrap>새 프로젝트를 시작한다</td><td>"프로젝트 시작", "이 자료 넣어 줘", "점검해 줘"</td><td><code>brain</code></td></tr>
 <tr><td nowrap>막혔다</td><td>"막혔어", "계속 안 돼"</td><td><code>unstick</code></td></tr>
 <tr><td nowrap>처음 배운다</td><td>"온보딩 시작", "처음이야"</td><td><code>claude-onboarding</code></td></tr>
 <tr><td nowrap>쓸 만한 도구를 찾는다</td><td>"이번 주 정리해 줘", "매주 자동으로 모아 줘"</td><td><code>weekly</code></td></tr>
-<tr><td nowrap>직접 만든 Annex 방을 연다</td><td>"AI 방 만들어 줘", "방에 코덱스 넣어 줘", "아이폰에서 방 볼 수 있게 해 줘", "방 상태 봐 줘", "방 업데이트해 줘"</td><td><code>annex</code></td></tr>
 </tbody>
 </table>
 

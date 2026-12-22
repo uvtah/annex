@@ -1,12 +1,16 @@
 {
   "name": "annex",
-  "owner": { "name": "uvtah" },
-  "metadata": { "description": "Claude Code를 효율적으로 쓰도록 돕는 스킬 모음" },
+  "owner": {
+    "name": "uvtah"
+  },
+  "metadata": {
+    "description": "AI 채팅방 Annex와 AI별 세팅 팁 스킬 모음"
+  },
   "plugins": [
     {
       "name": "annex",
       "source": "./guide",
-      "description": "Claude Code를 효율적으로 쓰도록 돕는 스킬 모음 플러그인"
+      "description": "AI 여러 개를 한 채팅방에 모으는 Annex 방 만들기와 Claude Code 세팅 팁 스킬 모음"
     }
   ]
 }
