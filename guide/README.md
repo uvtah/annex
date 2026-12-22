@@ -73,7 +73,7 @@ claude             # 처음 한 번 로그인
 ### 2-3. 스킬 설치
 Claude Code 안에서 아래 두 줄을 한 줄씩 입력합니다.
 ```
-/plugin marketplace add mummoops/annex-kit
+/plugin marketplace add uvtah/annex-kit
 /plugin install annex@annex
 ```
 설치가 끝나면 새 대화를 열고 **"설정 시작"**이라고 입력합니다. 모델 나눠 쓰기, 먼저 제안하는 규칙, GitHub 준비를 Claude가 한 가지씩 물어보고 대신 적용해 줍니다. 설정 파일을 고칠 때 허락을 묻는 창이 뜨면 **허용**을 누릅니다.

@@ -1,6 +1,6 @@
 {
   "name": "annex",
-  "owner": { "name": "mummoops" },
+  "owner": { "name": "uvtah" },
   "metadata": { "description": "Claude Code를 효율적으로 쓰도록 돕는 스킬 모음" },
   "plugins": [
     {
