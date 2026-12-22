@@ -77,7 +77,42 @@ async function cached(key, ttl, fn) {
   return v;
 }
 const listTeams = () => cached('teams', 1000, async () => jsonl(await run('api.sh', ['get', 'teams'])).map((x) => x.name));
-const listMembers = (t) => cached('m:' + t, 1000, async () => jsonl(await run('api.sh', ['get', 'teams', t, 'members'])));
+// ---------- 접속 상태: 멤버 작업 폴더에서 AI 프로그램이 실제로 돌고 있는지 본다 ----------
+// agmsg 내부 파일(토큰이 들어 있음)은 읽지 않는다. 프로세스 이름과 작업 폴더만 본다.
+const PROC = { 'claude-code': ['claude'], codex: ['codex'], copilot: ['copilot'], opencode: ['opencode'] };
+const exec = (cmd, args) => new Promise((resolve) => execFile(cmd, args, { timeout: 4000, maxBuffer: 4e6 }, (e, so) => resolve(e && !so ? null : so)));
+const procScan = () => cached('procs', 4000, async () => {
+  const ps = await exec('ps', ['-axo', 'pid=,comm=']);
+  if (ps === null) return null; // 읽지 못함 → 상태 모름
+  const byName = {};
+  for (const l of ps.split('\n')) {
+    const m = l.trim().match(/^(\d+)\s+(.+)$/); if (!m) continue;
+    const base = path.basename(m[2]);
+    (byName[base] = byName[base] || []).push(m[1]);
+  }
+  const want = [...new Set(Object.values(PROC).flat())].flatMap((n) => byName[n] || []);
+  const cwds = {};
+  if (want.length) {
+    const out = await exec('lsof', ['-a', '-d', 'cwd', '-Fpn', '-p', want.join(',')]);
+    if (out === null) return null;
+    let pid = '';
+    for (const l of out.split('\n')) { if (l[0] === 'p') pid = l.slice(1); else if (l[0] === 'n') cwds[pid] = l.slice(1); }
+  }
+  const nameOf = {}; for (const [n, pids] of Object.entries(byName)) for (const pid of pids) nameOf[pid] = n;
+  return { cwds, nameOf };
+});
+async function withPresence(members) {
+  const sc = await procScan();
+  return members.map((m) => {
+    const names = PROC[m.types?.[0]];
+    let online = null; // null = 알 수 없음(점을 붙이지 않는다)
+    if (sc && names && m.project) {
+      online = Object.entries(sc.cwds).some(([pid, cwd]) => names.includes(sc.nameOf[pid]) && (cwd === m.project || cwd.startsWith(m.project + '/')));
+    }
+    return { ...m, online };
+  });
+}
+const listMembers = (t) => cached('m:' + t, 1000, async () => withPresence(jsonl(await run('api.sh', ['get', 'teams', t, 'members']))));
 const listMessages = (t, limit) => cached(`msg:${t}:${limit}`, 700, async () =>
   jsonl(await run('api.sh', ['get', 'teams', t, 'messages', '--limit', String(limit)])));
 

@@ -76,3 +76,5 @@ body.page{display:block;overflow:auto}
 .side .avatar-s,aside .avatar-s{border-color:var(--side)}
 .mem{gap:8px}
 .mem.off{opacity:.55}
+.stt{margin-left:auto;font-size:11px;color:var(--dim)}
+.mem span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

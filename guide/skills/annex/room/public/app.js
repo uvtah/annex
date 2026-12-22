@@ -25,7 +25,7 @@ function render(msgs) {
   const names = new Set(members.map((x) => x.name));
   const human = new Set(members.filter((x) => x.types.includes('agmsg-app')).map((x) => x.name));
   const shown = query ? groups.filter((g) => (g.from + ' ' + g.body).toLowerCase().includes(query)) : groups;
-  const sig = JSON.stringify(shown) + [...human] + query;
+  const sig = JSON.stringify(shown) + [...human] + query + JSON.stringify(stateOf);
   if (sig === lastSig) return;
   lastSig = sig;
   const list = $('list');
@@ -34,14 +34,17 @@ function render(msgs) {
     const t = new Date(g.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
     const to = /(^|\s)@all(\s|$)/.test(g.body) ? '@all' : g.to.map((x) => '@' + x).join(' ');
     const body = esc(g.body).replace(/@([A-Za-z0-9][A-Za-z0-9_-]*)/g, (m, n) => (names.has(n) || n === 'all') ? `<span class="chip">@${n}</span>` : m);
-    return `<div class="msg ${g.from === me.name ? 'me' : ''}"><div class="av">${Avatar.html(g.from, { size: 42, human: human.has(g.from) })}</div>
+    return `<div class="msg ${g.from === me.name ? 'me' : ''}"><div class="av">${Avatar.html(g.from, { size: 42, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</div>
       <div><div class="meta"><b>${esc(g.from)}</b>${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? '<span class="human">✓</span>' : ''} → ${esc(to)} · ${t}</div><div class="body">${body}</div></div></div>`;
   }).join('') || `<div class="empty">${query ? '찾은 메시지가 없어요' : '아직 메시지가 없어요'}</div>`;
   if (stick) list.scrollTop = list.scrollHeight;
 }
 
+let stateOf = {};
 function memberList(ms) {
-  const row = (x) => `<div class="mem">${Avatar.html(x.name, { size: 18, human: x.types.includes('agmsg-app') })}${esc(x.name)}</div>`;
+  stateOf = Object.fromEntries(ms.map((x) => [x.name, x.online]));
+  const st = (x) => (x.online === true ? 'on' : x.online === false ? 'off' : undefined);
+  const row = (x) => `<div class="mem ${x.online === false ? 'off' : ''}">${Avatar.html(x.name, { size: 18, human: x.types.includes('agmsg-app'), status: st(x) })}<span>${esc(x.name)}</span>${x.online === false ? '<small class="stt">접속 안 함</small>' : ''}</div>`;
   const humans = ms.filter((x) => x.types.includes('agmsg-app'));
   const by = {};
   for (const x of ms.filter((y) => !y.types.includes('agmsg-app'))) { const k = KIND[x.types[0]] || x.types[0] || '기타'; (by[k] = by[k] || []).push(x); }
