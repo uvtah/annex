@@ -337,6 +337,10 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); closePhoto(); }
     return;
   }
+  if (!$('ah-back').hidden) {
+    if (e.key === 'Escape') { e.preventDefault(); closeA2hs(); }
+    return;
+  }
   if (!$('ph-back').hidden) {
     if (e.key === 'Escape') { e.preventDefault(); closePhone(); }
     return;
@@ -533,7 +537,7 @@ const participants = (root) => {
   return others().map((x) => x.name).filter((n) => all.has(n));
 };
 const coverMain = () => {
-  const dialog = !$('dlg-back').hidden || !$('img-back').hidden || !$('del-back').hidden || !$('ph-back').hidden;
+  const dialog = !$('dlg-back').hidden || !$('img-back').hidden || !$('del-back').hidden || !$('ph-back').hidden || !$('ah-back').hidden;
   const on = dialog || (!!openGid && narrow.matches);
   document.querySelector('main').inert = on; $('side').inert = on; thread.inert = dialog;
 };
@@ -1006,6 +1010,26 @@ $('act-yes').addEventListener('click', async () => {
   }
   await loadActivity();
 });
+
+// ---------- 홈 화면에 추가 ----------
+// 아이폰 Safari는 웹페이지가 설치창을 띄울 수 없어서 순서를 알려 준다. 안드로이드 Chrome은 설치창을 바로 띄운다
+let installEv = null;
+const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const showA2hs = () => { $('a2hs').hidden = standalone() || !(matchMedia('(max-width: 760px)').matches || installEv); };
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEv = e; showA2hs(); });
+window.addEventListener('appinstalled', () => { installEv = null; showA2hs(); });
+matchMedia('(max-width: 760px)').addEventListener?.('change', showA2hs);
+showA2hs();
+function closeA2hs() { $('ah-back').hidden = true; coverMain(); $('a2hs').focus(); }
+$('a2hs').addEventListener('click', async () => {
+  if (installEv) { const ev = installEv; installEv = null; ev.prompt(); try { await ev.userChoice; } catch {} showA2hs(); return; }
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  $('ah-steps').innerHTML = ios
+    ? '<li>Safari 아래쪽의 <b>공유</b> 버튼(네모에서 화살표가 위로 나가는 모양)을 누르세요.</li><li>목록을 올려서 <b>홈 화면에 추가</b>를 누르세요.</li><li>이름이 Annex인지 보고 오른쪽 위 <b>추가</b>를 누르세요.</li>'
+    : '<li>브라우저 오른쪽 위 <b>⋮</b> 메뉴를 누르세요.</li><li><b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 누르세요.</li><li>이름이 Annex인지 보고 <b>설치</b>를 누르세요.</li>';
+  $('ah-back').hidden = false; coverMain(); $('ah-close').focus();
+});
+$('ah-close').addEventListener('click', closeA2hs);
 
 // ---------- 내 메뉴(왼쪽 아래) ----------
 let appVersion = '';

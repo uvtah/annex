@@ -26,7 +26,7 @@
   <div class="me-foot"><button type="button" id="who" aria-haspopup="menu" aria-expanded="false" aria-controls="me-menu"></button><div id="me-menu" role="menu" aria-label="My account" hidden></div><button type="button" id="phone" aria-label="Open on phone" aria-haspopup="dialog" data-tip="Open on phone"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></button></div>
 </aside>
 <main>
-  <header><button id="menu" aria-label="Menu" data-tip="Menu">☰</button><b id="title">#</b><span id="live">Connecting</span></header>
+  <header><button id="menu" aria-label="Menu" data-tip="Menu">☰</button><b id="title">#</b><span id="live">Connecting</span><button type="button" id="a2hs" aria-label="Add to Home Screen" aria-haspopup="dialog" data-tip="Add to Home Screen" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M12 8v7M8.5 11.5 12 15l3.5-3.5"/></svg></button></header>
   <div id="upd" hidden></div>
   <div id="list"></div>
   <div id="bm" hidden>
@@ -54,7 +54,7 @@
     <button type="button" id="at" aria-label="받는 사람 고르기" aria-haspopup="listbox" aria-expanded="false" aria-controls="pick" data-tip="Choose recipient"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg></button>
     <button type="button" id="photo" aria-label="사진 첨부" data-tip="Attach photo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/></svg></button>
     <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
-    <textarea id="t" rows="1" aria-label="메시지" aria-controls="pick" placeholder="@이름 또는 @all"></textarea>
+    <textarea id="t" rows="1" aria-label="메시지" aria-controls="pick" placeholder="@이름 또는 @all" name="message" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"></textarea>
     <button class="send" aria-label="보내기" data-tip="Send">↑</button>
   </form>
 </main>
@@ -84,6 +84,14 @@
       <p id="nn-err" role="alert"></p>
       <div class="actions"><button type="button" id="nn-cancel">취소</button><button id="nn-ok" disabled>만들기</button></div>
     </form>
+  </div>
+</div>
+<div id="ah-back" class="back" hidden>
+  <div id="ah" role="dialog" aria-modal="true" aria-labelledby="ah-title">
+    <h2 id="ah-title">Add to Home Screen</h2>
+    <ol id="ah-steps"></ol>
+    <p>홈 화면에서 열면 주소창 없이 앱처럼 열려요.</p>
+    <div class="actions"><button type="button" id="ah-close">Close</button></div>
   </div>
 </div>
 <div id="ph-back" class="back" hidden>

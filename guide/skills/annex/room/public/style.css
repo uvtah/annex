@@ -198,6 +198,18 @@ form.compose.drag::after{content:"여기에 놓으면 사진 첨부";position:ab
 #img-full{max-width:calc(100vw - 32px);max-height:calc(100vh - 96px);object-fit:contain;border-radius:8px}
 #img-close{border:1px solid #fff6;background:none;color:#fff;border-radius:8px;padding:6px 14px;cursor:pointer}
 .photo:focus-visible,#photo:focus-visible,#rphoto:focus-visible,.att button:focus-visible,#img-close:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+/* 홈 화면에 추가 */
+#a2hs{flex:none;width:36px;height:36px;border:0;background:none;color:var(--ink);border-radius:8px;cursor:pointer;display:grid;place-items:center;margin-right:-6px}
+#a2hs[hidden]{display:none}
+#a2hs:hover{background:var(--hover)}
+#a2hs:focus-visible,#ah button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+#ah{width:100%;max-width:340px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:20px}
+#ah h2{margin:0 0 12px;font-size:18px}
+#ah ol{margin:0 0 12px;padding-left:20px;font-size:14px}
+#ah li{margin:4px 0}
+#ah p{margin:0 0 12px;font-size:13px;color:var(--dim)}
+#ah .actions{display:flex;justify-content:flex-end}
+#ah .actions button{border:1px solid var(--line);background:none;color:var(--ink);border-radius:8px;padding:6px 14px;cursor:pointer}
 /* 이모지 반응 */
 .rxs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .rx{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:1px 9px;font-size:13px;cursor:pointer}
