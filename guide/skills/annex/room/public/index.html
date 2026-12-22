@@ -19,7 +19,8 @@
 <aside id="side">
   <div class="brand"><b>Annex</b></div>
   <div class="search"><input id="q" type="search" placeholder="메시지 검색" autocomplete="off"></div>
-  <div class="sec">방</div><div id="chs"></div>
+  <button type="button" id="bmnav" class="ch">북마크<span class="count" id="bmcount"></span></button>
+  <div class="sec sec-row"><span>방</span><button type="button" id="add" aria-label="방 만들기" aria-haspopup="dialog">+</button></div><div id="chs"></div>
   <div class="sec">멤버</div><div id="mems"></div>
   <div class="me-foot" id="who"></div>
 </aside>
@@ -27,6 +28,11 @@
   <header><button id="menu" aria-label="메뉴">☰</button><b id="title">#</b><span id="live">연결 중</span></header>
   <div id="upd" hidden></div>
   <div id="list"></div>
+  <div id="bm" hidden>
+    <div class="bm-head"><h2 id="bm-title" tabindex="-1">북마크</h2><span id="bm-n"></span></div>
+    <div id="bm-state" role="status"></div>
+    <div id="bm-list"></div>
+  </div>
   <div id="err"></div>
   <form id="f" class="compose"><div id="pick" role="listbox" aria-label="받는 사람" hidden></div>
     <div id="to" role="status"></div>
@@ -48,6 +54,18 @@
     <div class="row"><textarea id="rt" rows="1" aria-label="답글" placeholder="답글"></textarea><button class="send" id="rsend" aria-label="보내기">↑</button></div>
   </form>
 </section>
+<div id="dlg-back" hidden>
+  <div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+    <h2 id="dlg-title">방 만들기</h2>
+    <form id="nf" novalidate>
+      <label for="nn">방 이름</label>
+      <div class="hash"><span aria-hidden="true">#</span><input id="nn" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="nn-rule nn-err"></div>
+      <p id="nn-rule">소문자, 숫자, -, _ 만, 1~32자. 첫 글자는 소문자나 숫자예요.</p>
+      <p id="nn-err" role="alert"></p>
+      <div class="actions"><button type="button" id="nn-cancel">취소</button><button id="nn-ok" disabled>만들기</button></div>
+    </form>
+  </div>
+</div>
 <div id="announce" class="sr" aria-live="polite"></div>
 <script src="/avatar.js"></script>
 <script src="/app.js"></script>

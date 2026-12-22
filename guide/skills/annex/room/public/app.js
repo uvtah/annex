@@ -50,9 +50,10 @@ function msgHtml(g, { human, names, inList }) {
   const quote = inList && g.quote ? `<div class="quote">${esc(g.quote)}</div>` : '';
   const n = g.replies.length;
   const bundle = inList && n ? `<button type="button" class="bundle" data-act="bundle" data-gid="${g.gid}" aria-haspopup="true">답글 ${n}개 · 마지막 ${hm(g.replies[n - 1].at)}${unread(g) ? '<span class="new">새 답글</span>' : ''}</button>` : '';
-  const reply = inList ? `<button type="button" class="reply-btn" data-act="reply" data-gid="${g.gid}">답글</button>` : '';
-  return `<div class="msg ${g.from === me.name ? 'me' : ''}"><div class="av">${Avatar.html(g.from, { size: 42, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</div>
-      <div class="main"><div class="meta"><b>${esc(g.from)}</b>${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? '<span class="human">✓</span>' : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}<div class="body">${body}</div>${bundle}</div>${reply}</div>`;
+  const on = marked(g.gid);
+  const tools = `<div class="tools">${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}">답글</button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}">북마크</button></div>`;
+  return `<div class="msg ${g.from === me.name ? 'me' : ''} ${on ? 'marked' : ''}" data-mid="${g.gid}" tabindex="-1"><div class="av">${Avatar.html(g.from, { size: 42, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</div>
+      <div class="main"><div class="meta"><b>${esc(g.from)}</b>${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? '<span class="human">✓</span>' : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}<div class="body">${body}</div>${bundle}</div>${tools}</div>`;
 }
 const people = () => ({ names: new Set(members.map((x) => x.name)), human: new Set(members.filter((x) => x.types.includes('agmsg-app')).map((x) => x.name)) });
 
@@ -75,13 +76,13 @@ let roots = [];
 function render() {
   const { names, human } = people();
   const shown = query ? roots.filter((r) => [r, ...r.replies].some((g) => (g.from + ' ' + g.body).toLowerCase().includes(query))) : roots;
-  const sig = JSON.stringify(shown) + shown.map((r) => unread(r)) + [...human] + query + JSON.stringify(stateOf);
+  const sig = JSON.stringify(shown) + shown.map((r) => unread(r)) + [...human] + query + JSON.stringify(stateOf) + shown.map((r) => marked(r.gid));
   if (sig === lastSig) return;
   lastSig = sig;
   const list = $('list');
   const stick = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
   const top = list.scrollTop;
-  const had = list.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
+  const had = list.contains(document.activeElement) && document.activeElement.dataset.act ? { ...document.activeElement.dataset } : null;
   list.innerHTML = shown.map((g) => msgHtml(g, { names, human, inList: true })).join('') || `<div class="empty">${query ? '찾은 메시지가 없어요' : '아직 메시지가 없어요'}</div>`;
   list.scrollTop = stick ? list.scrollHeight : top;
   if (had) focusInList(had.gid, had.act);
@@ -137,6 +138,7 @@ async function refresh() {
 
 async function pickTeam(t) {
   closeThread(false);
+  showBookmarkView(false);
   team = t; lastSig = ''; members = []; roots = []; seen = null; known = null; $('announce').textContent = ''; closePick(); showTo();
   $('title').textContent = '#' + t; $('side').classList.remove('open');
   document.querySelectorAll('.ch').forEach((c) => c.classList.toggle('on', c.dataset.t === t));
@@ -144,13 +146,20 @@ async function pickTeam(t) {
   await refresh();
 }
 
+async function loadTeams(extra) {
+  const teams = await api('/api/teams');
+  if (extra && !teams.includes(extra)) teams.push(extra);
+  $('chs').innerHTML = teams.map((t) => `<button type="button" class="ch ${t === team ? 'on' : ''}" data-t="${esc(t)}"># ${esc(t)}</button>`).join('') || '<div class="meta" style="padding:6px 16px">방이 없어요. + 버튼으로 만들어 주세요</div>';
+  $('chs').querySelectorAll('.ch').forEach((c) => c.onclick = () => pickTeam(c.dataset.t));
+  return teams;
+}
+
 async function boot() {
   me = await api('/api/me');
   api('/api/version').then((v) => { if (v.update) { const b = $('upd'); b.textContent = `새 버전(${v.latest})이 있어요. Claude Code에서 "방 업데이트해 줘"라고 말하세요. 서버를 다시 켜야 적용돼요. (지금 ${v.current})`; b.hidden = false; } }).catch(() => {});
   $('who').innerHTML = `${Avatar.html(me.name, { size: 22, human: true })}<span>${esc(me.name)}${me.role === 'owner' ? ' (방 주인)' : ''}</span>`;
-  const teams = await api('/api/teams');
-  $('chs').innerHTML = teams.map((t) => `<div class="ch" data-t="${esc(t)}"># ${esc(t)}</div>`).join('') || '<div class="meta" style="padding:6px 16px">방이 없어요. 터미널에서 agmsg로 팀을 만들어 주세요</div>';
-  document.querySelectorAll('.ch').forEach((c) => c.onclick = () => pickTeam(c.dataset.t));
+  const teams = await loadTeams();
+  await loadBookmarks();
   const saved = localStorage.getItem('team');
   if (teams.length) await pickTeam(teams.includes(saved) ? saved : teams[0]);
   setInterval(refresh, 2500);
@@ -269,6 +278,10 @@ atBtn.addEventListener('click', () => {
 document.addEventListener('click', (e) => { if (pickMode && e.target !== ta && !atBtn.contains(e.target) && !pick.contains(e.target)) closePick(); });
 document.addEventListener('keydown', (e) => {
   if (e.isComposing) return;
+  if (!$('dlg-back').hidden) { // 가장 위에 뜬 창부터 닫는다
+    if (e.key === 'Escape') { e.preventDefault(); closeDialog(); }
+    return;
+  }
   if (!pickMode) {
     if (e.key === 'Escape' && openGid) { e.preventDefault(); closeThread(true); }
     return;
@@ -317,7 +330,11 @@ const participants = (root) => {
   const all = new Set([root, ...root.replies].flatMap((g) => [g.from, ...g.to]));
   return others().map((x) => x.name).filter((n) => all.has(n));
 };
-const coverMain = () => { const on = !!openGid && narrow.matches; document.querySelector('main').inert = on; $('side').inert = on; };
+const coverMain = () => {
+  const dialog = !$('dlg-back').hidden;
+  const on = dialog || (!!openGid && narrow.matches);
+  document.querySelector('main').inert = on; $('side').inert = on; thread.inert = dialog;
+};
 narrow.addEventListener('change', coverMain);
 
 // 실제로 보낼 본문: 포함한 칩의 @이름 + 입력한 글
@@ -364,12 +381,13 @@ function drawChips(root) {
 
 function drawRoot(root) {
   const { names, human } = people();
-  const sig = JSON.stringify([root.body, root.to, [...human], stateOf[root.from], expanded]);
+  const sig = JSON.stringify([root.body, root.to, [...human], stateOf[root.from], expanded, marked(root.gid)]);
   if (sig === rootSig) return;
   rootSig = sig;
   const box = $('th-root');
-  const focused = box.contains(document.activeElement);
+  const had = box.contains(document.activeElement) ? document.activeElement.className || document.activeElement.dataset.act : null;
   box.innerHTML = msgHtml(root, { names, human, inList: false });
+  if (had === 'mark') box.querySelector('[data-act="mark"]').focus();
   if (root.body.length <= 200 && root.body.split('\n').length <= 4) return;
   const body = box.querySelector('.body');
   body.classList.toggle('fold', !expanded);
@@ -379,7 +397,7 @@ function drawRoot(root) {
   more.setAttribute('aria-expanded', String(expanded));
   more.addEventListener('click', () => { expanded = !expanded; drawRoot(root); });
   body.after(more);
-  if (focused) more.focus();
+  if (had === 'more') more.focus();
 }
 
 function drawThread() {
@@ -390,13 +408,15 @@ function drawThread() {
   drawRoot(root);
   drawChips(root); showHead();
   const { names, human } = people();
-  const sig = JSON.stringify([root.replies, [...human], stateOf]);
+  const sig = JSON.stringify([root.replies, [...human], stateOf, root.replies.map((g) => marked(g.gid))]);
   if (sig !== repSig) {
     const box = $('th-body');
     const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     const first = !repSig;
     repSig = sig;
+    const had = $('th-replies').contains(document.activeElement) ? document.activeElement.dataset.gid : null;
     $('th-replies').innerHTML = root.replies.map((g) => msgHtml(g, { names, human, inList: false })).join('') || '<div class="empty">첫 답글을 남겨 보세요</div>';
+    if (had) $('th-replies').querySelector(`[data-gid="${had}"]`)?.focus({ preventScroll: true });
     if (stick && !first) box.scrollTop = box.scrollHeight;
   }
 }
@@ -424,7 +444,12 @@ function closeThread(back) {
   if (back && opener) focusInList(opener.gid, opener.act);
 }
 
-$('list').addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) openThread(b.dataset.gid, b.dataset.act); });
+$('list').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  if (b.dataset.act === 'mark') toggleMark(team, b.dataset.gid); else openThread(b.dataset.gid, b.dataset.act);
+});
+$('th-body').addEventListener('click', (e) => { const b = e.target.closest('[data-act="mark"]'); if (b) toggleMark(team, b.dataset.gid); });
 $('th-close').addEventListener('click', () => closeThread(true));
 $('th-chips').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -453,6 +478,161 @@ $('rf').addEventListener('submit', async (e) => {
   } catch (er) {
     if (openGid === gid) $('th-err').textContent = `답글을 보내지 못했어요. ${er.message}`;
   } finally { replying = false; showHead(); }
+});
+
+// ---------- 방 만들기 ----------
+const nn = $('nn');
+let creating = false, dialogRun = 0;
+const syncOk = () => {
+  $('nn-ok').disabled = creating || !nn.value.trim();
+  $('nn-ok').textContent = creating ? '만드는 중…' : '만들기';
+};
+function openDialog() {
+  closePick();
+  dialogRun++;
+  nn.value = ''; $('nn-err').textContent = ''; syncOk();
+  $('dlg-back').hidden = false; coverMain();
+  nn.focus();
+}
+function closeDialog() {
+  dialogRun++;
+  $('dlg-back').hidden = true; coverMain();
+  $('add').focus();
+}
+$('add').addEventListener('click', openDialog);
+$('nn-cancel').addEventListener('click', closeDialog);
+nn.addEventListener('input', () => { $('nn-err').textContent = ''; syncOk(); });
+nn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.isComposing) e.preventDefault(); });
+$('nf').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = nn.value.trim();
+  if (!name || creating) return;
+  const run = dialogRun;
+  creating = true; $('nn-err').textContent = ''; syncOk();
+  try {
+    await api('/api/teams', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) });
+    await loadTeams(name);
+    // 기다리는 동안 창을 닫았으면 목록만 고치고 화면은 옮기지 않는다
+    if (run === dialogRun) {
+      closeDialog();
+      await pickTeam(name);
+      ta.focus();
+    }
+  } catch (er) {
+    if (run === dialogRun) $('nn-err').textContent = er.message;
+  } finally { creating = false; syncOk(); }
+});
+
+// ---------- 북마크 ----------
+let bookmarks = [], bmLoaded = false, bmFailed = false, bmHtml = '';
+const bmOpenBody = new Set(), bmBusy = new Set();
+const bmKey = (t, gid) => `${t}|${gid}`;
+function marked(gid) { return bookmarks.some((b) => b.team === team && b.gid === gid); }
+const bmRequest = (method, t, gid) => api('/api/bookmarks', { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team: t, gid }) });
+
+function redrawMarks() {
+  lastSig = ''; render(); drawThread(); drawBookmarks();
+}
+async function loadBookmarks() {
+  bmFailed = false; drawBookmarks();
+  try { bookmarks = await api('/api/bookmarks'); bmLoaded = true; } catch { bmFailed = true; }
+  redrawMarks();
+}
+
+async function toggleMark(t, gid) {
+  const key = bmKey(t, gid);
+  if (bmBusy.has(key)) return;
+  bmBusy.add(key);
+  const old = bookmarks.find((b) => b.team === t && b.gid === gid);
+  // 먼저 화면을 바꾸고, 실패하면 되돌린다
+  bookmarks = old ? bookmarks.filter((b) => b !== old) : [...bookmarks, { team: t, gid, pending: true, saved: new Date().toISOString() }];
+  $('err').textContent = '';
+  redrawMarks();
+  try {
+    await bmRequest(old ? 'DELETE' : 'POST', t, gid);
+    if (!old) bookmarks = await api('/api/bookmarks').catch(() => bookmarks);
+  } catch (er) {
+    bookmarks = bookmarks.filter((b) => !(b.team === t && b.gid === gid));
+    if (old) bookmarks.push(old);
+    $('err').textContent = `북마크를 바꾸지 못했어요. ${er.message}`;
+  } finally { bmBusy.delete(key); redrawMarks(); }
+}
+
+function drawBookmarks() {
+  $('bmcount').textContent = bookmarks.length || '';
+  if ($('bm').hidden) return;
+  const items = bookmarks.filter((b) => !b.pending).sort((x, y) => new Date(y.saved) - new Date(x.saved));
+  $('bm-n').textContent = bmLoaded ? `${items.length}개` : '';
+  const state = $('bm-state');
+  if (bmFailed) {
+    state.innerHTML = '북마크를 불러오지 못했어요. <button type="button">다시 시도</button>';
+    state.querySelector('button').onclick = loadBookmarks;
+  } else state.textContent = !bmLoaded ? '북마크를 불러오는 중…' : items.length ? '' : '북마크한 글이 없어요. 글에 마우스를 올려 북마크를 눌러 보세요. 폰에서는 글 옆의 북마크를 누르면 돼요.';
+  const html = items.map((b) => {
+    const key = bmKey(b.team, b.gid);
+    const body = String(b.body).replace(REPLY_LINE, '');
+    const long = body.length > 200 || body.split('\n').length > 4;
+    const open = bmOpenBody.has(key);
+    const at = new Date(b.at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return `<article class="bm-item" data-k="${esc(key)}"><div class="meta"><b>${esc(b.from)}</b> · ${esc(at)} · #${esc(b.team)}</div><div class="body ${long && !open ? 'fold' : ''}">${esc(body)}</div><div class="bm-actions">${long ? `<button type="button" data-do="more" aria-expanded="${open}">${open ? '접기' : '더 보기'}</button>` : ''}<button type="button" data-do="remove">북마크 해제</button><button type="button" data-do="go">그 방으로 가기</button></div></article>`;
+  }).join('');
+  if (html === bmHtml) return; // 같은 내용이면 다시 그리지 않아 초점을 지킨다
+  bmHtml = html;
+  $('bm-list').innerHTML = html;
+}
+
+function showBookmarkView(on) {
+  $('bm').hidden = !on; $('list').hidden = on; $('f').hidden = on;
+  if (on) $('bmnav').setAttribute('aria-current', 'page'); else $('bmnav').removeAttribute('aria-current');
+  $('bmnav').classList.toggle('on', on);
+}
+async function openBookmarks() {
+  closeThread(false); closePick();
+  showBookmarkView(true);
+  document.querySelectorAll('#chs .ch').forEach((c) => c.classList.remove('on'));
+  $('title').textContent = '북마크'; $('err').textContent = ''; $('side').classList.remove('open');
+  drawBookmarks();
+  $('bm-title').focus();
+  await loadBookmarks();
+}
+$('bmnav').addEventListener('click', openBookmarks);
+
+async function goTo(b) {
+  $('err').textContent = '';
+  try {
+    if (!(await loadTeams()).includes(b.team)) throw new Error('그 방을 찾지 못했어요');
+    query = ''; $('q').value = '';
+    await pickTeam(b.team);
+    if (team !== b.team || !$('bm').hidden) return; // 그사이 다른 곳으로 옮겼다
+    const root = roots.find((r) => r.gid === b.gid || r.replies.some((g) => g.gid === b.gid));
+    if (!root) throw new Error('원글이 오래되어 대화에서 찾지 못했어요');
+    if (root.gid !== b.gid) openThread(root.gid, 'reply');
+    const el = $(root.gid === b.gid ? 'list' : 'th-replies').querySelector(`[data-mid="${b.gid}"]`);
+    el?.scrollIntoView({ block: 'center' });
+    el?.focus({ preventScroll: true });
+  } catch (er) { $('err').textContent = er.message; }
+}
+
+$('bm-list').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-do]');
+  if (!btn) return;
+  const item = btn.closest('.bm-item'), key = item.dataset.k;
+  const b = bookmarks.find((x) => bmKey(x.team, x.gid) === key);
+  if (!b) return;
+  const act = btn.dataset.do;
+  const index = [...$('bm-list').children].indexOf(item);
+  const focusAt = (i, what) => {
+    const next = $('bm-list').children[Math.min(i, $('bm-list').children.length - 1)];
+    (next?.querySelector(`[data-do="${what}"]`) || $('bm-title')).focus();
+  };
+  if (act === 'go') { await goTo(b); return; }
+  if (act === 'more') {
+    if (bmOpenBody.has(key)) bmOpenBody.delete(key); else bmOpenBody.add(key);
+    drawBookmarks(); focusAt(index, 'more'); return;
+  }
+  const done = toggleMark(b.team, b.gid);
+  focusAt(index, 'remove');
+  await done;
 });
 
 boot().catch(() => {});
