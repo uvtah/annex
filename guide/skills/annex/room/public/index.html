@@ -17,7 +17,7 @@
 </head>
 <body>
 <aside id="side">
-  <div class="brand"><b>Annex</b></div>
+  <div class="brand"><b>Annex</b><button type="button" id="collapse" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="side" data-tip="Collapse sidebar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button></div>
   <div class="search"><input id="q" type="search" placeholder="Search" aria-label="Search" autocomplete="off"></div>
   <button type="button" id="actnav" class="ch">Activity<span class="count" id="actcount"></span></button>
   <button type="button" id="bmnav" class="ch">Bookmarks<span class="count" id="bmcount"></span></button>
@@ -26,7 +26,7 @@
   <div class="me-foot"><button type="button" id="who" aria-haspopup="menu" aria-expanded="false" aria-controls="me-menu"></button><div id="me-menu" role="menu" aria-label="My account" hidden></div><button type="button" id="phone" aria-label="Open on phone" aria-haspopup="dialog" data-tip="Open on phone"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></button></div>
 </aside>
 <main>
-  <header><button id="menu" aria-label="Menu" data-tip="Menu">☰</button><b id="title">#</b><span id="live">Connecting</span><button type="button" id="a2hs" aria-label="Add to Home Screen" aria-haspopup="dialog" data-tip="Add to Home Screen" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M12 8v7M8.5 11.5 12 15l3.5-3.5"/></svg></button></header>
+  <header><button id="menu" aria-label="Menu" data-tip="Menu">☰</button><button type="button" id="expand" aria-label="Expand sidebar" aria-expanded="false" aria-controls="side" data-tip="Expand sidebar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button><b id="title">#</b><span id="live">Connecting</span><button type="button" id="a2hs" aria-label="Add to Home Screen" aria-haspopup="dialog" data-tip="Add to Home Screen" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M12 8v7M8.5 11.5 12 15l3.5-3.5"/></svg></button></header>
   <div id="upd" hidden></div>
   <div id="list"></div>
   <div id="bm" hidden>

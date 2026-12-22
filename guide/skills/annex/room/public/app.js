@@ -223,7 +223,7 @@ async function boot() {
 $('q').addEventListener('input', (e) => { query = e.target.value.trim().toLowerCase(); lastSig = ''; refresh(); });
 $('menu').onclick = () => $('side').classList.toggle('open');
 const ta = $('t');
-ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; mention(); showTo(); });
+ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + (ta.offsetHeight - ta.clientHeight) + 'px'; mention(); showTo(); });
 // 받는 사람 목록. 'typed'는 @ 뒤에 글자를 치는 중, 'button'은 @ 버튼으로 연 전체 목록
 const pick = $('pick'), atBtn = $('at');
 let pickMode = null, pickIdx = 0, pickSig = '';
@@ -701,7 +701,7 @@ rt.addEventListener('paste', (e) => {
   if (!e.clipboardData.getData('text/plain')) e.preventDefault();
   addPhotos(files, TH);
 });
-rt.addEventListener('input', () => { rt.style.height = 'auto'; rt.style.height = rt.scrollHeight + 'px'; showHead(); });
+rt.addEventListener('input', () => { rt.style.height = 'auto'; rt.style.height = rt.scrollHeight + (rt.offsetHeight - rt.clientHeight) + 'px'; showHead(); });
 rt.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('rf').requestSubmit(); } });
 $('rf').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -1010,6 +1010,20 @@ $('act-yes').addEventListener('click', async () => {
   }
   await loadActivity();
 });
+
+// ---------- 사이드바 접기·펴기 ----------
+const phoneWidth = () => matchMedia('(max-width: 760px)').matches;
+function setNav(off) {
+  document.body.classList.toggle('nav-off', off);
+  try { localStorage.setItem('nav-off', off ? '1' : ''); } catch {}
+  $('collapse').setAttribute('aria-expanded', String(!off)); $('expand').setAttribute('aria-expanded', String(!off));
+}
+$('collapse').addEventListener('click', () => {
+  if (phoneWidth()) { $('side').classList.remove('open'); $('menu').focus(); return; }
+  setNav(true); $('expand').focus();
+});
+$('expand').addEventListener('click', () => { setNav(false); $('collapse').focus(); });
+try { if (localStorage.getItem('nav-off')) setNav(true); } catch {}
 
 // ---------- 홈 화면에 추가 ----------
 // 아이폰 Safari는 웹페이지가 설치창을 띄울 수 없어서 순서를 알려 준다. 안드로이드 Chrome은 설치창을 바로 띄운다
