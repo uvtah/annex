@@ -3,7 +3,7 @@
 
 세 가지 일을 한다.
 1) 대화를 시작할 때(SessionStart, 기본 켜짐): 상황별 제안 안내를 Claude에게 준다. 이 폴더의 상태
-   (프로젝트인데 두뇌가 없는지)를 보고, 처음 한 번은 "설정 시작"을, 2주마다 "모델 점검"을 알린다.
+   (프로젝트인데 지식 폴더가 없는지)를 보고, 처음 한 번은 "설정 시작"을, 2주마다 "모델 점검"을 알린다.
 2) 사용자 말에서 상황 알아채기(기본 꺼짐): "스킬 추천", "새 모델" 같은 말을 보면 맞는 스킬을 알린다.
 3) 막힘 알림(기본 꺼짐): 같은 오류, 같은 파일 수정, 답답한 말, 같은 요청이 반복되면 알린다.
 - 2)와 3)은 사용자 말을 읽으므로 설정 폴더(ANNEX_CONFIG_DIR, CLAUDE_CONFIG_DIR 또는 ~/.claude)에
@@ -189,7 +189,7 @@ def folder_facts(cwd):
         except OSError:
             pass
         if not linked and not seen("brain:%s" % cwd):
-            out.append("이 폴더는 프로젝트로 보이지만 프로젝트 두뇌가 연결돼 있지 않아요. 답 끝에 한 줄로 '이 프로젝트에 두뇌(자료 정리 위키)를 만들까요? 프로젝트 시작이라고 하면 만들어요'라고 물어보세요. 이번 대화에서 한 번만 말합니다.")
+            out.append("이 폴더는 프로젝트로 보이지만 프로젝트 지식 폴더가 연결돼 있지 않아요. 답 끝에 한 줄로 '이 프로젝트에 지식 폴더(자료 정리 위키)를 만들까요? 프로젝트 시작이라고 하면 만들어요'라고 물어보세요. 이번 대화에서 한 번만 말합니다.")
     return out
 
 
@@ -223,7 +223,7 @@ def session_start(ev):
 
 def message(reason):
     home = annex_home()
-    lookups = ["① 이 프로젝트 두뇌의 wiki/concepts/추천-스킬.md"]
+    lookups = ["① 이 프로젝트 지식 폴더의 wiki/concepts/추천-스킬.md"]
     index = os.path.join(home, "wiki", "concepts", "막힘-스킬-목록.md")
     if os.path.exists(index):
         lookups.append("② " + index)
