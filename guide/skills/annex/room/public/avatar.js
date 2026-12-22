@@ -1,7 +1,7 @@
 'use strict';
 // 임시 아바타 모듈: 이 파일 하나만 고치면 화면 전체의 아바타가 바뀐다.
 // Avatar.html(이름, { human, size, status }) → 문자열(SVG 또는 원)
-//   human  : true면 회색 원 + 첫 글자(사람은 무채색으로 AI와 구별)
+//   human  : true면 뚱뚱한 X 모양 픽셀(사람은 X, AI는 캐릭터로 구별)
 //   size   : px (기본 36). 18, 20, 22, 42에서 읽히는지 avatar-lab.html로 확인한다.
 //   status : 'on' | 'off' | 'warn' | undefined(표시 안 함). 색만 쓰지 않고 title로 글도 같이 넣는다.
 (function () {
@@ -27,7 +27,10 @@
     const size = o.size || 36, label = esc(name);
     let inner;
     if (o.human) {
-      inner = `<span class="avatar-h" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.45)}px" role="img" aria-label="${label}">${esc([...name][0] || '?').toUpperCase()}</span>`;
+      // 사람은 뚱뚱한 X 모양 픽셀(8x8). 색은 이름마다 다르다.
+      let rects = '';
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (Math.abs(x - y) <= 1 || Math.abs(x + y - (N - 1)) <= 1) rects += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
+      inner = `<svg class="avatar-c" width="${size}" height="${size}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="${label}"><g fill="${color(name)}">${rects}</g></svg>`;
     } else {
       const g = cells(name), c = color(name);
       let rects = '';
