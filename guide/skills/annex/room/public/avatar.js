@@ -45,7 +45,7 @@
   defs();
   const GLASS = (body) => `<path fill="url(#av-ir)" d="${body}"/><path fill="url(#av-sh)" d="${body}"/><path fill="url(#av-bl)" d="${body}"/><path fill="url(#av-hl)" d="${body}"/>`;
   // 테두리: 몸 색을 밝게 푼 얇은 선을 몸 아래에 깔아 가장자리만 은은히 비치게 한다(색이 스며든 유리 테두리)
-  const RIM = (name, body) => `<path fill="none" stroke="hsl(${hue(name)} 90% 84% / .85)" stroke-width=".12" stroke-linejoin="miter" d="${body}"/>`;
+  const RIM = (name, body) => `<path fill="none" stroke="hsl(${hue(name)} 90% 84% / .85)" stroke-width=".08" stroke-linejoin="miter" d="${body}"/>`;
   const EYE_SHINE = (xs) => xs.map((x) => `<rect x="${x + 0.2}" y="2.15" width=".35" height=".35" fill="#fff" fill-opacity=".85"/>`).join('');
   const STATUS = { on: ['#2bac76', '접속 중'], off: ['#9aa0aa', '접속 안 함'], warn: ['#e8912d', '못 받은 글 있음'] };
   function html(name, o = {}) {
