@@ -664,3 +664,34 @@ aside .dm{gap:var(--s2)}
 #bm-title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* 개인 채팅 줄 들여쓰기를 채널 줄(레벨 2)에 맞춘다 */
 aside .dm{padding-left:var(--s4)}
+
+/* 이모지 반응 */
+.rxs{display:flex;flex-wrap:wrap;gap:var(--s1);margin-top:var(--s1)}
+.rx{display:inline-flex;align-items:center;gap:var(--s1);height:28px;padding:0 var(--s2);border:1px solid var(--line);border-radius:var(--r-md);background:var(--card);color:var(--dim);font-size:var(--fs-1);cursor:pointer}
+.rx:hover{background:var(--hover)}
+.rx.on{background:var(--chip);border-color:var(--acc);color:var(--acc);font-weight:var(--fw-2)}
+.rx svg{display:block}
+.rx:focus-visible,#rx-pick button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+#rx-pick{position:fixed;z-index:70;display:flex;gap:var(--s1);padding:var(--s2);border-radius:var(--r-lg);background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
+#rx-pick[hidden]{display:none}
+#rx-pick button{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:var(--r-md);background:none;cursor:pointer;padding:0}
+#rx-pick button:hover{background:var(--hover)}
+/* AI 작업 상태 */
+.stt.work{color:var(--ok);max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dm-id .work{color:var(--ok);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 입력줄: 알약 테두리를 없애고 아래 바 전체가 입력 영역이 된다. 간격은 4의 배수(8/16), 높이는 8+48+8=64 */
+form.compose{padding:var(--s2) var(--s4) max(var(--s2),env(safe-area-inset-bottom));cursor:text;background:var(--bg)}
+form.compose:focus-within{border-top-color:var(--ink)}
+form.compose button,form.compose a,form.compose input{cursor:pointer}
+.pill{border:0;border-radius:0;background:none;padding:0;min-height:48px;gap:var(--s2)}
+.pill:focus-within{border-color:transparent}
+.pill textarea,.pill #t,.pill #rt{padding:var(--s2) var(--s1)}
+@media(max-width:520px){form.compose{padding:var(--s2) var(--s3) max(var(--s2),env(safe-area-inset-bottom))}.pill{gap:var(--s1)}}
+/* 입력줄 안 버튼과 글 입력칸은 모두 아래 기준으로 맞춘다(여러 줄이 되어도 버튼은 아래에 있다). 위아래 6px + 36px = 높이 48 */
+.pill{align-items:flex-end;padding:6px 0;box-sizing:border-box}
+.pill #at,.pill #photo,.pill #snip,.pill #rphoto,.pill button.send,.pill textarea,.pill #t,.pill #rt{align-self:flex-end}
+
+/* 사람 표시(체크)와 내 메뉴의 admin 표시도 카본 아이콘 */
+.human{display:inline-flex;align-items:center;vertical-align:middle;margin-left:var(--s1)}
+.mm-badge{display:inline-flex;align-items:center;gap:var(--s1)}

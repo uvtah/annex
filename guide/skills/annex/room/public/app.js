@@ -1,6 +1,7 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 let me = null, team = null, members = [], lastSig = '', query = '';
+let reacts = {}, statusOf = {}; // 이모지 반응(글 번호 → 이모지 → 이름들), AI 작업 상태(이름 → {text, at})
 let dm = null; // 개인 채팅 보기: { name, tab }. 지금 채널에서 그 사람과 주고받은 글만 모아 본다
 const KIND = { 'claude-code': 'claude', codex: 'codex', gemini: 'gemini', antigravity: 'agy', copilot: 'copilot', opencode: 'opencode' };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -132,6 +133,15 @@ document.addEventListener('click', async (e) => {
   b.classList.add('done'); setTimeout(() => b.classList.remove('done'), 1200);
 });
 
+// 이모지 반응: 글 아래에 이모지마다 누른 사람 수를 보인다. 내가 누른 건 진하게
+function rxHtml(gid) {
+  const g = reacts[gid]; if (!g) return '';
+  const chips = Object.entries(g).filter(([, who]) => who.length).map(([e, who]) => {
+    const mine = who.includes(me.name);
+    return `<button type="button" class="rx ${mine ? 'on' : ''}" data-act="rx" data-gid="${gid}" data-e="${e}" aria-pressed="${mine}" aria-label="${esc(Icon.emojiName(e))} ${who.length}" data-tip="${esc(who.join(', '))}">${Icon.emoji(e, 16)}<span>${who.length}</span></button>`;
+  }).join('');
+  return chips ? `<div class="rxs">${chips}</div>` : '';
+}
 function msgHtml(g, { human, names, inList }) {
   const kindOf = (n) => { const m = members.find((x) => x.name === n); if (!m) return ''; if (m.types.includes('agmsg-app')) return ''; const t = m.types[0] || ''; return KIND[t] || t; };
   const to = /(^|\s)@all(\s|$)/.test(g.body) ? '@all' : g.to.map((x) => '@' + x).join(' ');
@@ -142,9 +152,9 @@ function msgHtml(g, { human, names, inList }) {
   const who = [...new Set(g.replies.map((r) => r.from))].slice(0, 3);
   const bundle = inList && n ? `<button type="button" class="bundle" data-act="bundle" data-gid="${g.gid}" aria-haspopup="true"><span class="avs">${who.map((w) => Avatar.html(w, { size: 22, human: human.has(w) })).join('')}</span><b>${n} ${n === 1 ? 'reply' : 'replies'}</b><span>· ${hm(g.replies[n - 1].at)}</span>${unread(g) ? '<span class="new">New</span>' : ''}</button>` : '';
   const on = marked(g.gid);
-  const tools = `<div class="tools">${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}" aria-label="Reply" data-tip="Reply">${Icon.svg('reply', 20)}<span class="lbl">Reply</span></button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}" aria-label="Bookmark" data-tip="Bookmark">${Icon.svg(on ? 'bookmarked' : 'bookmark', 20)}<span class="lbl">Bookmark</span></button>${inList ? `<button type="button" data-act="pin" data-gid="${g.gid}" aria-pressed="${isPinned(g.gid)}" aria-label="Pin" data-tip="Pin">${Icon.svg('pin', 20)}<span class="lbl">Pin</span></button>` : ''}</div>`;
+  const tools = `<div class="tools"><button type="button" data-act="rxpick" data-gid="${g.gid}" aria-haspopup="true" aria-label="React" data-tip="React">${Icon.svg('smile', 20)}<span class="lbl">React</span></button>${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}" aria-label="Reply" data-tip="Reply">${Icon.svg('reply', 20)}<span class="lbl">Reply</span></button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}" aria-label="Bookmark" data-tip="Bookmark">${Icon.svg(on ? 'bookmarked' : 'bookmark', 20)}<span class="lbl">Bookmark</span></button>${inList ? `<button type="button" data-act="pin" data-gid="${g.gid}" aria-pressed="${isPinned(g.gid)}" aria-label="Pin" data-tip="Pin">${Icon.svg('pin', 20)}<span class="lbl">Pin</span></button>` : ''}</div>`;
   return `<div class="msg ${g.from === me.name ? 'me' : ''} ${on ? 'marked' : ''}" data-mid="${g.gid}" tabindex="-1"><div class="av">${Avatar.html(g.from, { size: 42, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</div>
-      <div class="main"><div class="meta"><b>${esc(g.from)}</b>${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? '<span class="human">✓</span>' : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${bundle}</div>${tools}</div>`;
+      <div class="main"><div class="meta"><b>${esc(g.from)}</b>${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? `<span class="human" role="img" aria-label="Person">${Icon.svg('check', 16)}</span>` : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${rxHtml(g.gid)}${bundle}</div>${tools}</div>`;
 }
 const people = () => ({ names: new Set(members.map((x) => x.name)), human: new Set(members.filter((x) => x.types.includes('agmsg-app')).map((x) => x.name)) });
 
@@ -175,7 +185,7 @@ function render() {
   const { names, human } = people();
   const base = dm ? roots.filter((r) => [r, ...r.replies].some((g) => dmTab(g))) : roots;
   const shown = query ? base.filter((r) => [r, ...r.replies].some((g) => (g.from + ' ' + g.body).toLowerCase().includes(query))) : base;
-  const sig = JSON.stringify(shown) + JSON.stringify(dm) + shown.map((r) => unread(r)) + [...human] + query + JSON.stringify(stateOf) + shown.map((r) => marked(r.gid)) + shown.map((r) => isPinned(r.gid));
+  const sig = JSON.stringify(shown) + JSON.stringify(dm) + JSON.stringify(reacts) + shown.map((r) => unread(r)) + [...human] + query + JSON.stringify(stateOf) + shown.map((r) => marked(r.gid)) + shown.map((r) => isPinned(r.gid));
   if (sig === lastSig) return;
   lastSig = sig;
   const list = $('list');
@@ -215,7 +225,7 @@ let stateOf = {};
 function memberList(ms) {
   stateOf = Object.fromEntries(ms.map((x) => [x.name, x.online]));
   const st = (x) => (x.online === true ? 'on' : x.online === false ? 'off' : undefined);
-  const row = (x) => `<div class="mem ${x.online === false ? 'off' : ''}" data-prof="${esc(x.name)}" role="button" tabindex="0" aria-haspopup="dialog">${Avatar.html(x.name, { size: 18, human: x.types.includes('agmsg-app'), status: st(x) })}<span>${esc(x.name)}</span>${x.online === false ? '<small class="stt">Offline</small>' : ''}</div>`;
+  const row = (x) => `<div class="mem ${x.online === false ? 'off' : ''}" data-prof="${esc(x.name)}" role="button" tabindex="0" aria-haspopup="dialog">${Avatar.html(x.name, { size: 18, human: x.types.includes('agmsg-app'), status: st(x) })}<span>${esc(x.name)}</span>${statusOf[x.name] ? `<small class="stt work" title="${esc(statusOf[x.name].text)}">${esc(statusOf[x.name].text)}</small>` : x.online === false ? '<small class="stt">Offline</small>' : ''}</div>`;
   // 내 이름은 보이지 않는다(왼쪽 아래 내 메뉴에서 본다). 다른 사람이 있으면 People 아래에 둔다
   const humans = ms.filter((x) => x.types.includes('agmsg-app') && x.name.toLowerCase() !== (me.name || '').toLowerCase());
   const by = {};
@@ -232,9 +242,9 @@ async function refresh() {
   const t = team;
   try {
     // 서버가 답글의 원글을 찾는 범위(300개)와 맞춘다
-    const [ms, msgs, pn, iv] = await Promise.all([api(`/api/teams/${t}/members`), api(`/api/teams/${t}/messages?limit=300`), api(`/api/pins?team=${t}`).catch(() => pins), api(`/api/invites?team=${t}`).catch(() => invites)]);
+    const [ms, msgs, pn, iv, rx, stt] = await Promise.all([api(`/api/teams/${t}/members`), api(`/api/teams/${t}/messages?limit=300`), api(`/api/pins?team=${t}`).catch(() => pins), api(`/api/invites?team=${t}`).catch(() => invites), api(`/api/reactions?team=${t}`).catch(() => reacts), api('/api/status').catch(() => statusOf)]);
     if (t !== team) return;
-    members = ms; $('t').placeholder = dm ? 'Message @' + dm.name : 'Message #' + t; pins = pn; invites = iv; drawPins();
+    members = ms; $('t').placeholder = dm ? 'Message @' + dm.name : 'Message #' + t; pins = pn; invites = iv; reacts = rx; statusOf = stt; drawPins();
     $('mems').innerHTML = memberList(ms);
     drawDms(); drawDmBar();
     if (!seen) loadSeen(Math.max(0, ...msgs.map((m) => +new Date(m.at))));
@@ -251,7 +261,7 @@ async function pickTeam(t) {
   dm = null; $('dm-bar').hidden = true;
   closeThread(false);
   showView(null);
-  team = t; pins = []; invites = []; lastSig = ''; members = []; roots = []; seen = null; known = null; $('announce').textContent = ''; closePick(); MAIN.over = false; drawAtts(); $('err').textContent = ''; showTo();
+  team = t; pins = []; invites = []; reacts = {}; lastSig = ''; members = []; roots = []; seen = null; known = null; $('announce').textContent = ''; closePick(); MAIN.over = false; drawAtts(); $('err').textContent = ''; showTo();
   $('title').textContent = '#' + t; $('side').classList.remove('open'); syncHead();
   document.querySelectorAll('.ch').forEach((c) => c.classList.toggle('on', c.dataset.t === t));
   localStorage.setItem('team', t);
@@ -754,11 +764,15 @@ function closeThread(back) {
 $('list').addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
-  if (b.dataset.act === 'mark') toggleMark(team, b.dataset.gid);
+  if (b.dataset.act === 'rx') toggleReact(b.dataset.gid, b.dataset.e);
+  else if (b.dataset.act === 'rxpick') openRxPick(b);
+  else if (b.dataset.act === 'mark') toggleMark(team, b.dataset.gid);
   else if (b.dataset.act === 'pin') togglePin(b.dataset.gid);
   else if (b.dataset.act === 'reply' || b.dataset.act === 'bundle') openThread(b.dataset.gid, b.dataset.act);
 });
 $('th-body').addEventListener('click', (e) => {
+  const r = e.target.closest('[data-act="rx"], [data-act="rxpick"]');
+  if (r) { if (r.dataset.act === 'rx') toggleReact(r.dataset.gid, r.dataset.e); else openRxPick(r); return; }
   const b = e.target.closest('[data-act="mark"]');
   if (!b) return;
   toggleMark(team, b.dataset.gid);
@@ -1319,7 +1333,7 @@ let appVersion = '';
 function closeMeMenu(focus) { $('me-menu').hidden = true; $('who').setAttribute('aria-expanded', 'false'); if (focus) $('who').focus(); }
 function openMeMenu() {
   const live = $('live').className !== 'off';
-  $('me-menu').innerHTML = `<div class="mm-head">@${esc(me.name)}<span class="mm-badge">${me.role === 'owner' ? '✓ admin' : 'member'}</span></div><hr>
+  $('me-menu').innerHTML = `<div class="mm-head">@${esc(me.name)}<span class="mm-badge">${me.role === 'owner' ? Icon.svg('check', 16) + 'admin' : 'member'}</span></div><hr>
     <button type="button" role="menuitem" id="mm-phone">Open on phone</button><hr>
     <div class="mm-row"><span>Theme</span><span class="seg" data-set="theme">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${I18n.theme === v}">${l}</button>`).join('')}</span></div>
     <div class="mm-row"><span>Language</span><span class="seg" data-set="lang">${[['ko', '한국어'], ['en', 'English']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${I18n.lang === v}">${l}</button>`).join('')}</span></div><hr>
@@ -1550,6 +1564,7 @@ function drawProfile() {
   if (!human) {
     if (profEdit) rows = `<div class="pf-r"><label for="pf-a">Account</label><input id="pf-a" maxlength="80" autocomplete="off" value="${esc(p.account || '')}" placeholder="name@example.com"></div><div class="pf-r"><label for="pf-m">Model</label><input id="pf-m" maxlength="80" autocomplete="off" value="${esc(p.model || '')}" placeholder="Opus, GPT-5"></div>`;
     else rows = `<div class="pf-r"><dt>Account</dt><dd>${val(p.account, 'Not registered')}${p.masked ? '<small>가려서 보여요(방 주인만 전체)</small>' : ''}</dd></div><div class="pf-r"><dt>Model</dt><dd>${val(p.model, 'Not registered')}</dd></div>`;
+    if (statusOf[profName]) rows += `<div class="pf-r"><dt>Working on</dt><dd><span>${esc(statusOf[profName].text)}</span></dd></div>`;
     if (owner && m.project) rows += `<div class="pf-r"><dt>Work folder</dt><dd class="mono"><span>${esc(m.project)}</span></dd></div>`;
   }
   prof.innerHTML = `<div class="pf-head">${Avatar.html(profName, { size: 56, human, status: m.online === true ? 'on' : m.online === false ? 'off' : undefined })}<div class="pf-id"><h2>${esc(profName)}</h2><div class="pf-sub"><span>${esc(kind)}</span><span class="pf-st ${state[0]}">${state[1]}</span></div></div><button type="button" class="pf-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div>
@@ -1600,7 +1615,7 @@ function drawDmBar() {
   const human = m.types.includes('agmsg-app');
   const kind = human ? 'Person' : (KIND_LABEL[m.types[0]] || cap(m.types[0] || 'AI'));
   const st = m.online === true ? 'Online' : m.online === false ? 'Offline' : '';
-  $('dm-who').innerHTML = `${Avatar.html(dm.name, { size: 36, human, status: m.online === true ? 'on' : m.online === false ? 'off' : undefined })}<div class="dm-id"><b>${esc(dm.name)}</b><small>${esc([kind, st].filter(Boolean).join(' · '))}</small></div><button type="button" id="dm-prof">Profile</button>`;
+  $('dm-who').innerHTML = `${Avatar.html(dm.name, { size: 36, human, status: m.online === true ? 'on' : m.online === false ? 'off' : undefined })}<div class="dm-id"><b>${esc(dm.name)}</b><small>${esc([kind, st].filter(Boolean).join(' · '))}</small>${statusOf[dm.name] ? `<small class="work">${esc(statusOf[dm.name].text)}</small>` : ''}</div><button type="button" id="dm-prof">Profile</button>`;
   const all = roots.flatMap((r) => [r, ...r.replies]);
   const n = { all: all.filter((g) => dmSent(g, dm.name) || dmGot(g, dm.name)).length, sent: all.filter((g) => dmSent(g, dm.name)).length, received: all.filter((g) => dmGot(g, dm.name)).length };
   $('dm-tabs').innerHTML = [['all', 'All'], ['sent', 'Sent'], ['received', 'Received']].map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${dm.tab === k}">${l} ${n[k]}</button>`).join('');
@@ -1611,3 +1626,42 @@ $('dm-bar').addEventListener('click', (e) => {
   if (t && dm) { dm.tab = t.dataset.tab; lastSig = ''; drawDmBar(); render(); }
   if (e.target.closest('#dm-prof') && dm) openProfile(dm.name, e.target.closest('#dm-prof'));
 });
+
+// ---------- 이모지 반응 고르기 ----------
+const RX_SET = ['👍', '✅', '👀', '❤️', '🎉', '🙏'];
+const rxp = document.createElement('div'); rxp.id = 'rx-pick'; rxp.hidden = true; rxp.setAttribute('role', 'menu'); rxp.setAttribute('aria-label', 'React'); document.body.appendChild(rxp);
+let rxFrom = null;
+function closeRxPick(back) { rxp.hidden = true; if (back && rxFrom) rxFrom.focus(); rxFrom = null; }
+function openRxPick(btn) {
+  if (!rxp.hidden && rxFrom === btn) return closeRxPick(false);
+  rxFrom = btn; const gid = btn.dataset.gid;
+  rxp.innerHTML = RX_SET.map((e) => `<button type="button" role="menuitem" data-gid="${gid}" data-e="${e}" aria-label="${esc(Icon.emojiName(e))}" data-tip="${esc(Icon.emojiName(e))}">${Icon.emoji(e, 24)}</button>`).join('');
+  rxp.hidden = false;
+  const r = btn.getBoundingClientRect(), w = rxp.offsetWidth, h = rxp.offsetHeight;
+  rxp.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px';
+  rxp.style.top = (r.bottom + h + 8 > innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
+  rxp.firstElementChild.focus();
+}
+rxp.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { closeRxPick(true); toggleReact(b.dataset.gid, b.dataset.e); } });
+rxp.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeRxPick(true); }
+  const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (k) { e.preventDefault(); const bs = [...rxp.children], i = bs.indexOf(document.activeElement); bs[(i + k + bs.length) % bs.length].focus(); }
+});
+document.addEventListener('click', (e) => { if (!rxp.hidden && !e.target.closest('#rx-pick, [data-act="rxpick"]')) closeRxPick(false); });
+async function toggleReact(gid, emoji) {
+  const t = team, was = JSON.parse(JSON.stringify(reacts));
+  // 먼저 화면에 반영하고, 서버가 답하면 서버 값으로 맞춘다
+  const g = reacts[gid] = reacts[gid] || {}; const list = g[emoji] = g[emoji] || [];
+  const at = list.indexOf(me.name); if (at >= 0) list.splice(at, 1); else list.push(me.name);
+  if (!list.length) delete g[emoji]; if (!Object.keys(g).length) delete reacts[gid];
+  lastSig = ''; render(); drawThread();
+  try {
+    const r = await api('/api/reactions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team: t, gid, emoji }) });
+    if (t !== team) return;
+    if (Object.keys(r).length) reacts[gid] = r; else delete reacts[gid];
+  } catch (er) { reacts = was; $('err').textContent = er.message; }
+  lastSig = ''; render(); drawThread();
+}
+
+// 입력줄 빈 곳을 눌러도 글을 쓸 수 있게 한다(바 전체가 입력 영역)
+$('f').addEventListener('click', (e) => { if (!e.target.closest('button, a, input, textarea, #pick')) ta.focus(); });

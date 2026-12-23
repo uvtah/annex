@@ -199,6 +199,18 @@ try {
   r = await fetch(base + '/api/profiles/helperx', { method: 'PUT', ...J(b.cookie), body: JSON.stringify({ account: 'z' }) }); assert.equal(r.status, 403); pass('멤버는 프로필을 못 고친다');
   r = await fetch(base + '/api/profiles/helperx', { method: 'PUT', ...J(a.cookie), body: JSON.stringify({ account: 'other@example.com\nx', model: 'GPT' }) }); assert.equal(r.status, 200); assert.equal((await r.json()).account, 'other@example.com x'); pass('주인이 프로필을 고친다(줄바꿈 제거)');
   r = await fetch(base + '/api/profiles/bad%20name', { method: 'PUT', ...J(a.cookie), body: JSON.stringify({ account: 'z' }) }); assert.equal(r.status, 400); pass('엉뚱한 이름 프로필 거부');
+  // 이모지 반응과 AI 작업 상태
+  const gidR = 'abcdef012345';
+  r = await fetch(base + '/api/reactions', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, gid: gidR, emoji: '👍' }) }); assert.deepEqual(await r.json(), { '👍': ['liam'] }); pass('반응을 단다');
+  r = await fetch(base + '/api/reactions', { method: 'POST', ...J(b.cookie), body: JSON.stringify({ team, gid: gidR, emoji: '👍' }) }); assert.deepEqual((await r.json())['👍'], ['liam', 'alice']); pass('다른 사람 반응이 더해진다');
+  r = await fetch(base + '/api/reactions', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, gid: gidR, emoji: '👍' }) }); assert.deepEqual(await r.json(), { '👍': ['alice'] }); pass('같은 반응을 다시 누르면 뺀다');
+  r = await fetch(base + '/api/reactions', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, gid: gidR, emoji: '💣' }) }); assert.equal(r.status, 400); pass('정해진 이모지만 받는다');
+  assert.equal(spawnSync('node', [SRV, 'react', team, gidR, '👀', '--as', 'helperx'], { env }).status, 0);
+  r = await fetch(`${base}/api/reactions?team=${team}`, J(a.cookie)); assert.deepEqual((await r.json())[gidR]['👀'], ['helperx']); pass('AI가 CLI로 반응을 단다');
+  assert.equal(spawnSync('node', [SRV, 'status', 'set', 'helperx', '리뷰 중'], { env }).status, 0);
+  r = await fetch(base + '/api/status', J(b.cookie)); assert.equal((await r.json()).helperx.text, '리뷰 중'); pass('AI 작업 상태가 보인다');
+  assert.equal(spawnSync('node', [SRV, 'status', 'clear', 'helperx'], { env }).status, 0);
+  r = await fetch(base + '/api/status', J(b.cookie)); assert.deepEqual(await r.json(), {}); pass('작업 상태를 지운다');
   r = await fetch(base + '/fonts/ui-latin-1.woff2', J(a.cookie)); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'font/woff2'); assert.match(r.headers.get('cache-control'), /immutable/); pass('글꼴 파일을 길게 보관하도록 내려 줌');
   r = await fetch(`${base}/..%2fserver.mjs`, J(a.cookie)); assert.notEqual(r.status, 200); pass('정적 파일 경로 탈출 거부');
   execFileSync('node', [SRV, 'revoke', 'liam'], { env, stdio: 'ignore' });

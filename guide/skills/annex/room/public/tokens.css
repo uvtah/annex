@@ -10,6 +10,12 @@
 @media(prefers-color-scheme:light){:root:not([data-theme=dark]) .t-doing{color:#2f4bc2}:root:not([data-theme=dark]) .t-block{color:#c02a30}:root:not([data-theme=dark]) .t-ask{color:#8a6a00}:root:not([data-theme=dark]) .t-check{color:#6b36a0}}
 :root[data-theme=light] .t-doing{color:#2f4bc2}:root[data-theme=light] .t-block{color:#c02a30}:root[data-theme=light] .t-ask{color:#8a6a00}:root[data-theme=light] .t-check{color:#6b36a0}
 /* 글자 크기 4단계, 굵기 2단계. 이 밖의 값은 쓰지 않는다 */
-:root{--fs-1:12px;--fs-2:14px;--fs-3:16px;--fs-4:20px;--fw-1:400;--fw-2:600}
+:root{--ls-small:0;--ls-body:-0.01em;--ls-title:-0.02em;--fs-1:12px;--fs-2:14px;--fs-3:16px;--fs-4:20px;--fw-1:400;--fw-2:600}
 /* 크기·간격: 막대(위 제목줄, 아래 입력줄, 사이드바 위아래 줄)는 모두 --bar 높이 */
 :root{--ctl:40px;--bar:64px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--r-sm:4px;--r-md:8px;--r-lg:16px}
+
+/* 자간: 프리텐다드는 한글과 영문 모두 기본보다 살짝 좁게 쓴다. 본문 -0.01em, 큰 제목 -0.02em, 12px 작은 글자는 그대로(좁히면 읽기 어렵다) */
+body{letter-spacing:var(--ls-body)}
+h1,h2,h3,#title,.brand,.pf-id h2,.dm-id b,.mm-name{letter-spacing:var(--ls-title)}
+small,.sec,.stt,.meta,.kind,.lbl,.pf-r dt,.pf-r label,.rx,.tag,.chip,.st,#to,.grp-t .n,.dm-id small,.pf-sub,.pf-st,.fold-row,.code-n{letter-spacing:var(--ls-small)}
+textarea,input,button{letter-spacing:inherit}

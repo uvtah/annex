@@ -7,6 +7,8 @@
 #   start-room.sh link <이름> --owner | pbcopy   로그인 링크 만들기 (화면에 안 보이게)
 #   start-room.sh revoke <이름>    그 이름의 로그인 끊기
 #   start-room.sh profile set <AI 이름> --account "<로그인 계정>" --model "<모델>"   AI 프로필(계정) 등록. show, clear도 있다
+#   start-room.sh status set <AI 이름> "<지금 하는 일>"   작업 상태를 한 줄로 알린다(30분 뒤 사라짐). status clear <이름>
+#   start-room.sh react <방> <글 번호> <👍|✅|👀|❤️|🎉|🙏> --as <AI 이름>   글에 반응을 단다
 #   start-room.sh check-name <방 이름>   방 이름 검사(소문자 영문, 숫자, -, _ 만). 방을 만들기 전에 부른다
 #   start-room.sh restart [--tailscale|--https]   켜져 있는 방 서버를 끄고 최신 코드로 다시 켜기
 #   start-room.sh update [--tailscale|--https]    플러그인을 최신으로 받고 이 파일도 새로 고친 뒤 서버를 다시 켜기
@@ -36,7 +38,7 @@ fi
 SRV=$(ls -d "$BASE"/*/skills/annex/room/server.mjs 2>/dev/null | sort -V | tail -1 || true)
 [ -n "$SRV" ] || { echo "Annex 방 코드를 찾지 못했습니다. Annex 플러그인이 설치되어 있는지 확인하세요." >&2; exit 1; }
 case "${1:-}" in
-  link|revoke|sessions|check-name|profile) exec node "$SRV" "$@" ;;
+  link|revoke|sessions|check-name|profile|react|status) exec node "$SRV" "$@" ;;
 esac
 PIDFILE="${ANNEX_PID_FILE:-$HOME/.config/annex/room.pid}"
 LOGFILE="${ANNEX_LOG_FILE:-$HOME/.config/annex/room.log}"
