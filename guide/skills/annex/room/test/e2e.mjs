@@ -191,6 +191,14 @@ try {
   assert.equal(r.status, 200); assert.deepEqual((await r.json()).order, ['aaa', 'bbb']); pass('채널 고정·순서 저장(중복 제거)');
   assert.deepEqual((await (await fetch(base + '/api/chprefs', J(b.cookie))).json()), { pinned: [], order: [] }); pass('채널 순서는 사람마다 따로');
   r = await fetch(base + '/api/chprefs', { method: 'PUT', ...J(a.cookie), body: JSON.stringify({ pinned: ['BAD NAME'], order: [] }) }); assert.equal(r.status, 400); pass('엉뚱한 채널 이름 거부');
+  // AI 프로필: AI가 CLI로 등록, 주인은 전체, 멤버는 가려서 본다
+  assert.equal(spawnSync('node', [SRV, 'profile', 'set', 'helperx', '--account', 'someone@example.com', '--model', 'Opus'], { env }).status, 0); pass('프로필 등록(CLI)');
+  assert.equal(spawnSync('node', [SRV, 'profile', 'set', 'bad name', '--account', 'x'], { env }).status, 2); pass('엉뚱한 이름은 CLI가 거부');
+  r = await fetch(base + '/api/profiles', J(a.cookie)); assert.equal((await r.json()).helperx.account, 'someone@example.com'); pass('주인은 계정 전체를 본다');
+  r = await fetch(base + '/api/profiles', J(b.cookie)); let pv = (await r.json()).helperx; assert.equal(pv.account, 'so***@example.com'); assert.equal(pv.model, 'Opus'); pass('멤버는 계정을 가려서 본다');
+  r = await fetch(base + '/api/profiles/helperx', { method: 'PUT', ...J(b.cookie), body: JSON.stringify({ account: 'z' }) }); assert.equal(r.status, 403); pass('멤버는 프로필을 못 고친다');
+  r = await fetch(base + '/api/profiles/helperx', { method: 'PUT', ...J(a.cookie), body: JSON.stringify({ account: 'other@example.com\nx', model: 'GPT' }) }); assert.equal(r.status, 200); assert.equal((await r.json()).account, 'other@example.com x'); pass('주인이 프로필을 고친다(줄바꿈 제거)');
+  r = await fetch(base + '/api/profiles/bad%20name', { method: 'PUT', ...J(a.cookie), body: JSON.stringify({ account: 'z' }) }); assert.equal(r.status, 400); pass('엉뚱한 이름 프로필 거부');
   r = await fetch(base + '/fonts/ui-latin-1.woff2', J(a.cookie)); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'font/woff2'); assert.match(r.headers.get('cache-control'), /immutable/); pass('글꼴 파일을 길게 보관하도록 내려 줌');
   r = await fetch(`${base}/..%2fserver.mjs`, J(a.cookie)); assert.notEqual(r.status, 200); pass('정적 파일 경로 탈출 거부');
   execFileSync('node', [SRV, 'revoke', 'liam'], { env, stdio: 'ignore' });

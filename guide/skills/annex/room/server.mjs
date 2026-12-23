@@ -112,6 +112,25 @@ async function withPresence(members) {
     return { ...m, online };
   });
 }
+
+// AI 프로필: 계정, 모델 같은 자기소개. 이름마다 하나(여러 방에서 같은 AI면 같은 프로필). AI가 start-room.sh profile set 으로 등록하고 방 주인이 화면에서 고칠 수 있다
+const PROF_MAX = 80;
+const cleanText = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, PROF_MAX) : '');
+function maskAccount(a) {
+  if (!a) return '';
+  const at = a.indexOf('@');
+  if (at > 0) return a.slice(0, Math.min(2, at)) + '***' + a.slice(at);
+  return a.length <= 3 ? '***' : a.slice(0, 2) + '***';
+}
+function setProfile(name, patch) {
+  const st = readState(); st.profiles = st.profiles || {};
+  const cur = st.profiles[name] || {};
+  const next = { account: cur.account || '', model: cur.model || '', ...patch, at: Date.now() };
+  if (!next.account && !next.model) delete st.profiles[name]; else st.profiles[name] = next;
+  writeState(st);
+  return st.profiles[name] || null;
+}
+const profileView = (p, owner) => p ? { account: owner ? p.account : maskAccount(p.account), model: p.model, at: p.at, masked: !owner && !!p.account } : null;
 const listMembers = (t) => cached('m:' + t, 1000, async () => withPresence(jsonl(await run('api.sh', ['get', 'teams', t, 'members']))));
 const listMessages = (t, limit) => cached(`msg:${t}:${limit}`, 700, async () =>
   jsonl(await run('api.sh', ['get', 'teams', t, 'messages', '--limit', String(limit)])));
@@ -428,6 +447,20 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           return send(res, 405, { error: 'method' });
         }
         // 채널 고정과 순서: 사람마다 따로(맥과 아이폰이 같은 모양을 본다)
+        if (u.pathname === '/api/profiles' && req.method === 'GET') {
+          const st = readState(); const out = {};
+          for (const [n, p] of Object.entries(st.profiles || {})) out[n] = profileView(p, me.role === 'owner');
+          return send(res, 200, out);
+        }
+        const pm = u.pathname.match(/^\/api\/profiles\/([^/]+)$/);
+        if (pm && req.method === 'PUT') {
+          if (me.role !== 'owner') return send(res, 403, { error: '프로필은 방 주인만 고칠 수 있어요' });
+          const n = decodeURIComponent(pm[1]);
+          if (!NAME_RE.test(n)) return send(res, 400, { error: '이름이 올바르지 않아요' });
+          if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+          const b = JSON.parse((await readBody(req, 4096)) || '{}');
+          return send(res, 200, profileView(setProfile(n, { account: cleanText(b.account), model: cleanText(b.model) }), true) || { account: '', model: '' });
+        }
         if (u.pathname === '/api/chprefs') {
           const st = readState(); st.chprefs = st.chprefs || {};
           if (req.method === 'GET') return send(res, 200, st.chprefs[me.name] || { pinned: [], order: [] });
@@ -612,6 +645,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const n = rest[0] || '';
     if (TEAM_RE.test(n)) console.log('방 이름으로 쓸 수 있어요');
     else { console.error('방 이름은 소문자 영문, 숫자, -, _ 만 쓰고 1~32자로 적어 주세요(대문자와 한글은 안 돼요)' + (n && /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(n) ? `. 소문자로 바꾸면 ${n.toLowerCase()} 예요` : '')); process.exit(2); }
+  } else if (cmd === 'profile') {
+    // AI가 자기 계정과 모델을 등록한다: profile set <이름> --account "<계정>" --model "<모델>" / profile show [이름] / profile clear <이름>
+    const sub = rest[0], n = rest[1];
+    if (sub === 'set' && n && NAME_RE.test(n)) {
+      const patch = {}; const a = arg(rest, '--account', null), m = arg(rest, '--model', null);
+      if (a !== null) patch.account = cleanText(a); if (m !== null) patch.model = cleanText(m);
+      if (!Object.keys(patch).length) { console.error('사용법: profile set <이름> --account "<로그인 계정>" --model "<모델>"'); process.exit(2); }
+      const r = setProfile(n, patch); console.log(r ? `${n} 프로필을 저장했어요 (계정: ${r.account || '없음'}, 모델: ${r.model || '없음'})` : `${n} 프로필이 비었어요`);
+    } else if (sub === 'show') {
+      const st = readState(); for (const [k, v] of Object.entries(st.profiles || {})) if (!n || k === n) console.log(k, v.account || '-', v.model || '-');
+    } else if (sub === 'clear' && n) { const st = readState(); if (st.profiles) { delete st.profiles[n]; writeState(st); } console.log(`${n} 프로필을 지웠어요`);
+    } else { console.error('사용법: node server.mjs profile set <이름> --account "<계정>" --model "<모델>" | show [이름] | clear <이름>'); process.exit(2); }
   } else if (cmd === 'sessions') {
     for (const x of prune(readState()).sessions) console.log(x.name, x.role, new Date(x.exp).toISOString());
   } else if (cmd === 'revoke') {

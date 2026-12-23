@@ -206,7 +206,7 @@ let stateOf = {};
 function memberList(ms) {
   stateOf = Object.fromEntries(ms.map((x) => [x.name, x.online]));
   const st = (x) => (x.online === true ? 'on' : x.online === false ? 'off' : undefined);
-  const row = (x) => `<div class="mem ${x.online === false ? 'off' : ''}">${Avatar.html(x.name, { size: 18, human: x.types.includes('agmsg-app'), status: st(x) })}<span>${esc(x.name)}</span>${x.online === false ? '<small class="stt">Offline</small>' : ''}</div>`;
+  const row = (x) => `<div class="mem ${x.online === false ? 'off' : ''}" data-prof="${esc(x.name)}" role="button" tabindex="0" aria-haspopup="dialog">${Avatar.html(x.name, { size: 18, human: x.types.includes('agmsg-app'), status: st(x) })}<span>${esc(x.name)}</span>${x.online === false ? '<small class="stt">Offline</small>' : ''}</div>`;
   // 내 이름은 보이지 않는다(왼쪽 아래 내 메뉴에서 본다). 다른 사람이 있으면 People 아래에 둔다
   const humans = ms.filter((x) => x.types.includes('agmsg-app') && x.name.toLowerCase() !== (me.name || '').toLowerCase());
   const by = {};
@@ -891,8 +891,8 @@ function invMessage() {
   const blocks = invSel.map((x) => {
     const cmd = x.type === 'codex' ? 'codex' : 'claude', join = x.type === 'codex' ? '$agmsg' : '/agmsg', kind = KIND_LABEL[x.type];
     return x.existing
-      ? `[${x.name} / ${kind} / 이미 있는 AI]\n1. ~/ai-room/${x.name} 폴더와 규칙 파일은 그대로 둬.\n2. 창은 열기 전에 나한테 물어봐. 허락하면 ~/.config/annex/open-window.sh ai ${cmd} ${x.name} 를 실행해 줘.\n3. 그 창에서 ${join}로 방 ${team}에도 가입하도록 나한테 알려 줘.`
-      : `[${x.name} / ${kind} / 새로 만들기]\n1. mkdir -p ~/ai-room/${x.name}\n2. bash <annex 플러그인 폴더>/skills/annex/room/rules/make-rules.sh 기본 ~/ai-room/${x.name} ${me.name}\n3. 창은 열기 전에 나한테 물어봐. 허락하면 ~/.config/annex/open-window.sh ai ${cmd} ${x.name} 를 실행해 줘.\n4. 그 창에서 ${join}로 방 ${team}에 가입하도록 나한테 알려 줘.`;
+      ? `[${x.name} / ${kind} / 이미 있는 AI]\n1. ~/ai-room/${x.name} 폴더와 규칙 파일은 그대로 둬.\n2. 창은 열기 전에 나한테 물어봐. 허락하면 ~/.config/annex/open-window.sh ai ${cmd} ${x.name} 를 실행해 줘.\n3. 그 창에서 ${join}로 방 ${team}에도 가입하도록 나한테 알려 줘.\n4. 가입한 AI는 계정을 등록해: ~/.config/annex/start-room.sh profile set ${x.name} --account "<로그인 계정(이메일, 없으면 로그인 방식)>" --model "<모델 이름>"`
+      : `[${x.name} / ${kind} / 새로 만들기]\n1. mkdir -p ~/ai-room/${x.name}\n2. bash <annex 플러그인 폴더>/skills/annex/room/rules/make-rules.sh 기본 ~/ai-room/${x.name} ${me.name}\n3. 창은 열기 전에 나한테 물어봐. 허락하면 ~/.config/annex/open-window.sh ai ${cmd} ${x.name} 를 실행해 줘.\n4. 그 창에서 ${join}로 방 ${team}에 가입하도록 나한테 알려 줘.\n5. 가입한 AI는 계정을 등록해: ~/.config/annex/start-room.sh profile set ${x.name} --account "<로그인 계정(이메일, 없으면 로그인 방식)>" --model "<모델 이름>"`;
   });
   return `${helper ? '@' + helper : '@<AI 이름>'} 새 멤버 ${invSel.length}명을 방 ${team}에 넣어 줘. 아래 순서대로, 이것만 하고 다른 건 하지 마.\n\n${blocks.join('\n\n')}\n\n끝나면 "[확인 필요] 창이 열렸어요. 가입해 주세요"라고 적어 줘.`;
 }
@@ -1516,3 +1516,48 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
 $('hd-inv').addEventListener('click', () => { if (inv.hidden) openInv(); else closeInv(); });
 $('hd-pin').addEventListener('click', () => { if (team) toggleChPin(team); });
 $('hd-more').addEventListener('click', (e) => { e.stopPropagation(); openRoomMenu($('hd-more')); });
+
+// ---------- 멤버 프로필 카드 ----------
+const prof = document.createElement('div'); prof.id = 'prof'; prof.hidden = true; prof.setAttribute('role', 'dialog'); prof.setAttribute('aria-modal', 'true'); prof.setAttribute('aria-label', 'Profile'); document.body.appendChild(prof);
+let profName = '', profData = {}, profEdit = false, profFrom = null;
+async function openProfile(name, from) {
+  profName = name; profEdit = false; profFrom = from || null;
+  try { profData = await api('/api/profiles'); } catch { profData = {}; }
+  drawProfile(); prof.hidden = false; prof.querySelector('.pf-x').focus();
+}
+function closeProfile(back) { prof.hidden = true; if (back && profFrom) profFrom.focus(); }
+function drawProfile() {
+  const m = members.find((x) => x.name === profName) || { name: profName, types: [] };
+  const human = (m.types || []).includes('agmsg-app'), p = profData[profName] || {};
+  const owner = me.role === 'owner';
+  const state = m.online === true ? ['on', 'Online'] : m.online === false ? ['off', 'Offline'] : ['', 'Unknown'];
+  const kind = human ? 'Person' : (KIND_LABEL[(m.types || [])[0]] || cap((m.types || [])[0] || 'AI'));
+  const val = (v, empty) => (v ? `<span>${esc(v)}</span>` : `<span class="none">${empty}</span>`);
+  let rows = '';
+  if (!human) {
+    if (profEdit) rows = `<div class="pf-r"><label for="pf-a">Account</label><input id="pf-a" maxlength="80" autocomplete="off" value="${esc(p.account || '')}" placeholder="name@example.com"></div><div class="pf-r"><label for="pf-m">Model</label><input id="pf-m" maxlength="80" autocomplete="off" value="${esc(p.model || '')}" placeholder="Opus, GPT-5"></div>`;
+    else rows = `<div class="pf-r"><dt>Account</dt><dd>${val(p.account, 'Not registered')}${p.masked ? '<small>가려서 보여요(방 주인만 전체)</small>' : ''}</dd></div><div class="pf-r"><dt>Model</dt><dd>${val(p.model, 'Not registered')}</dd></div>`;
+    if (owner && m.project) rows += `<div class="pf-r"><dt>Work folder</dt><dd class="mono"><span>${esc(m.project)}</span></dd></div>`;
+  }
+  prof.innerHTML = `<div class="pf-head">${Avatar.html(profName, { size: 56, human, status: m.online === true ? 'on' : m.online === false ? 'off' : undefined })}<div class="pf-id"><h2>${esc(profName)}</h2><div class="pf-sub"><span>${esc(kind)}</span><span class="pf-st ${state[0]}">${state[1]}</span></div></div><button type="button" class="pf-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div>
+    <dl class="pf-rows">${rows}</dl>
+    ${!human && !p.account && !profEdit ? '<p class="pf-hint">AI가 <code>start-room.sh profile set</code>로 등록하거나, 방 주인이 직접 적을 수 있어요.</p>' : ''}
+    <p class="pf-err" role="alert"></p>
+    <div class="pf-actions">${profEdit ? '<button type="button" id="pf-cancel">Cancel</button><button type="button" id="pf-save" class="primary">Save</button>' : `${!human && owner ? '<button type="button" id="pf-edit">Edit</button>' : ''}<button type="button" id="pf-msg" class="primary">Message</button>`}</div>`;
+}
+prof.addEventListener('click', async (e) => {
+  const id = e.target.closest('button')?.id;
+  if (e.target.closest('.pf-x')) return closeProfile(true);
+  if (id === 'pf-edit') { profEdit = true; drawProfile(); $('pf-a').focus(); }
+  else if (id === 'pf-cancel') { profEdit = false; drawProfile(); }
+  else if (id === 'pf-save') {
+    try {
+      const r = await api(`/api/profiles/${encodeURIComponent(profName)}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ account: $('pf-a').value, model: $('pf-m').value }) });
+      profData[profName] = r; profEdit = false; drawProfile();
+    } catch (er) { prof.querySelector('.pf-err').textContent = er.message; }
+  } else if (id === 'pf-msg') { closeProfile(false); const t = $('t'); t.value = (t.value ? t.value.replace(/\s*$/, ' ') : '') + '@' + profName + ' '; t.focus(); t.dispatchEvent(new Event('input')); }
+});
+prof.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeProfile(true); } });
+$('mems').addEventListener('click', (e) => { const r = e.target.closest('.mem[data-prof]'); if (r && !e.target.closest('button')) openProfile(r.dataset.prof, r); });
+$('mems').addEventListener('keydown', (e) => { const r = e.target.closest('.mem[data-prof]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openProfile(r.dataset.prof, r); } });
+document.addEventListener('click', (e) => { if (!prof.hidden && !e.composedPath().includes(prof) && !e.target.closest('.mem[data-prof]')) closeProfile(false); });
