@@ -246,7 +246,7 @@ async function refresh() {
     if (t !== team) return;
     members = ms; $('t').placeholder = dm ? 'Message @' + dm.name : 'Message #' + t; pins = pn; invites = iv; reacts = rx; statusOf = stt; drawPins();
     $('mems').innerHTML = memberList(ms);
-    drawDms(); drawDmBar();
+    drawDms(); drawDmBar(); if (!inv.hidden && invView === 'done') drawInv();
     if (!seen) loadSeen(Math.max(0, ...msgs.map((m) => +new Date(m.at))));
     announce(msgs);
     roots = threadsOf(msgs);
@@ -877,7 +877,7 @@ document.addEventListener('click', (e) => { if (!lkPop.hidden && !e.composedPath
 // AI도 멤버다. 방 화면에서는 "초대"까지 걸어 두고(멤버 목록에 Invited로 보임), 실제 가입은 Mac의 AI 창에서 이뤄져서 그 요청 글을 만들어 준다
 let invites = [];
 const inv = document.createElement('div'); inv.id = 'inv'; inv.hidden = true; inv.setAttribute('role', 'dialog'); inv.setAttribute('aria-modal', 'true'); inv.setAttribute('aria-label', 'Add people'); document.body.appendChild(inv);
-let invSel = [], invCands = null, invView = 'pick', invMsg = '';
+let invSel = [], invCands = null, invView = 'pick', invMsg = '', invSent = false;
 const KIND_LABEL = { 'claude-code': 'Claude Code', codex: 'Codex' };
 const nameOk = (n) => /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(n);
 async function loadCands() {
@@ -928,12 +928,15 @@ function drawInv() {
     inv.innerHTML = `${head}<div class="inv-to"><div id="inv-chips"></div><input id="inv-q" placeholder="Search or type a new AI name" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search AI"></div><div id="inv-list" class="inv-scroll"></div><div class="sn-btns inv-foot"><button type="button" id="inv-cancel">Cancel</button><button type="button" id="inv-go" class="sn-save" disabled>Add</button></div>`;
     invChips(); invList(); $('inv-q').focus();
   } else {
-    inv.innerHTML = `${head}<p class="inv-hint">${invSel.map((x) => esc(x.name)).join(', ')} 을(를) 초대했어요. 멤버 목록에 <b>Invited</b>로 보이고, AI가 가입하면 멤버가 돼요. 가입은 Mac의 AI 창에서 이뤄져서, 아래 요청 글을 방에 보내 주세요.${invMsg ? ' ' + esc(invMsg) : ''}</p><textarea id="inv-out" rows="10" readonly></textarea><div class="sn-btns inv-foot"><button type="button" id="inv-copy" class="sn-save">Copy</button><button type="button" id="inv-put">입력창에 넣기</button><button type="button" id="inv-done">Done</button></div>`;
+    const helper = members.find((m) => m.types.includes('claude-code'))?.name;
+    const joined = (n) => members.some((m) => m.name === n);
+    const steps = invSel.map((x) => `<li class="inv-step ${joined(x.name) ? 'ok' : ''}">${Avatar.html(x.name, { size: 28 })}<span class="inv-n">${esc(x.name)}</span><small>${joined(x.name) ? 'Joined' : invSent ? 'Waiting for the AI window' : 'Invited'}</small></li>`).join('');
+    inv.innerHTML = `${head}<ul class="inv-steps">${steps}</ul><p class="inv-hint">${invSent ? `${esc(helper)}에게 요청을 보냈어요. ${esc(helper)}가 창을 열기 전에 Mac의 ${esc(helper)} 창에서 허락을 물어요. 허락하면 AI가 방에 들어와요.` : helper ? `${esc(helper)}가 Mac에서 폴더와 창을 준비해요. 아래 버튼으로 요청을 보내 주세요.` : '이 방에 Claude Code가 없어서 직접 보낼 수 없어요. 요청 글을 복사해서 AI 창에 붙여 넣어 주세요.'}${invMsg ? ' ' + esc(invMsg) : ''}</p><details class="inv-det"><summary>요청 글 보기</summary><textarea id="inv-out" rows="8" readonly></textarea></details><div class="sn-btns inv-foot"><button type="button" id="inv-copy">Copy</button>${helper && !invSent ? '<button type="button" id="inv-send" class="sn-save">Send to ' + esc(helper) + '</button>' : '<button type="button" id="inv-done" class="sn-save">Done</button>'}</div>`;
     $('inv-out').value = invMessage();
   }
 }
 function closeInv() { inv.hidden = true; $('inv-open').setAttribute('aria-expanded', 'false'); }
-function openInv() { invSel = []; invCands = null; invView = 'pick'; invMsg = ''; drawInv(); inv.hidden = false; $('inv-open').setAttribute('aria-expanded', 'true'); loadCands(); }
+function openInv() { invSel = []; invCands = null; invView = 'pick'; invMsg = ''; invSent = false; drawInv(); inv.hidden = false; $('inv-open').setAttribute('aria-expanded', 'true'); loadCands(); }
 inv.addEventListener('input', (e) => { if (e.target.id === 'inv-q') invList(); });
 inv.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeInv(); $('inv-open').focus(); }
@@ -950,6 +953,12 @@ inv.addEventListener('click', async (e) => {
     try { for (const x of invSel) invites = await api('/api/invites', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team, name: x.name, type: x.type }) }); } catch (err) { invMsg = err.message; }
     $('mems').innerHTML = memberList(members); invView = 'done'; drawInv();
   }
+  else if (id === 'inv-send') {
+    const btn = $('inv-send'); btn.disabled = true; btn.textContent = 'Sending…';
+    try { await api(`/api/teams/${team}/messages`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ body: invMessage() }) }); invSent = true; invMsg = ''; refresh(); }
+    catch (err) { invMsg = err.message; }
+    drawInv();
+  }
   else if (id === 'inv-copy' || id === 'inv-put') {
     const text = $('inv-out').value;
     if (id === 'inv-put') { closeInv(); const ta = $('t'); ta.value = text; ta.focus(); ta.dispatchEvent(new Event('input')); }
@@ -957,7 +966,7 @@ inv.addEventListener('click', async (e) => {
   }
 });
 $('inv-open').addEventListener('click', () => { if (inv.hidden) openInv(); else closeInv(); });
-document.addEventListener('click', (e) => { if (!inv.hidden && !e.composedPath().includes(inv) && !e.target.closest('#inv-open')) closeInv(); });
+document.addEventListener('click', (e) => { if (!inv.hidden && !e.composedPath().includes(inv) && !e.target.closest('#inv-open, #hd-inv')) closeInv(); });
 $('mems').addEventListener('click', (e) => {
   const g = e.target.closest('[data-grp]'); if (!g) return;
   const key = g.dataset.grp, off = g.getAttribute('aria-expanded') === 'true';

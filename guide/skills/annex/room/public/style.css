@@ -695,3 +695,12 @@ form.compose button,form.compose a,form.compose input{cursor:pointer}
 /* 사람 표시(체크)와 내 메뉴의 admin 표시도 카본 아이콘 */
 .human{display:inline-flex;align-items:center;vertical-align:middle;margin-left:var(--s1)}
 .mm-badge{display:inline-flex;align-items:center;gap:var(--s1)}
+
+/* 초대 진행 상태 */
+.inv-steps{list-style:none;margin:0;padding:var(--s2) var(--s4);display:grid;gap:var(--s1)}
+.inv-step{display:flex;align-items:center;gap:var(--s3);min-height:44px}
+.inv-step small{margin-left:auto;font-size:var(--fs-1);color:var(--dim)}
+.inv-step.ok small{color:var(--ok);font-weight:var(--fw-2)}
+.inv-det{margin:0 var(--s4) var(--s2)}
+.inv-det summary{font-size:var(--fs-2);color:var(--dim);cursor:pointer;min-height:36px;display:flex;align-items:center}
+.inv-det textarea{width:100%;box-sizing:border-box;font-size:var(--fs-1);border-radius:var(--r-md)}
