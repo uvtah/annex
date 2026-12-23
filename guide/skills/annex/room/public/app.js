@@ -1,6 +1,7 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 let me = null, team = null, members = [], lastSig = '', query = '';
+let dm = null; // 개인 채팅 보기: { name, tab }. 지금 채널에서 그 사람과 주고받은 글만 모아 본다
 const KIND = { 'claude-code': 'claude', codex: 'codex', gemini: 'gemini', antigravity: 'agy', copilot: 'copilot', opencode: 'opencode' };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const colors = ['#e5484d','#f76b15','#d6a100','#30a46c','#12a594','#3e63dd','#8e4ec6','#d6409f'];
@@ -163,17 +164,25 @@ function markSeen(root) {
 }
 
 let roots = [];
+// 개인 채팅: 나와 그 사람 둘이서만 주고받은 글. 보낸 글은 받는 사람이 그 사람 하나뿐인 글, 받은 글은 그 사람이 나에게 보낸 글
+const dmSent = (g, n) => g.from === me.name && g.to.length === 1 && g.to[0] === n;
+const dmGot = (g, n) => g.from === n && g.to.includes(me.name);
+function dmTab(g) {
+  const s = dmSent(g, dm.name), r = dmGot(g, dm.name);
+  return dm.tab === 'sent' ? s : dm.tab === 'received' ? r : s || r;
+}
 function render() {
   const { names, human } = people();
-  const shown = query ? roots.filter((r) => [r, ...r.replies].some((g) => (g.from + ' ' + g.body).toLowerCase().includes(query))) : roots;
-  const sig = JSON.stringify(shown) + shown.map((r) => unread(r)) + [...human] + query + JSON.stringify(stateOf) + shown.map((r) => marked(r.gid)) + shown.map((r) => isPinned(r.gid));
+  const base = dm ? roots.filter((r) => [r, ...r.replies].some((g) => dmTab(g))) : roots;
+  const shown = query ? base.filter((r) => [r, ...r.replies].some((g) => (g.from + ' ' + g.body).toLowerCase().includes(query))) : base;
+  const sig = JSON.stringify(shown) + JSON.stringify(dm) + shown.map((r) => unread(r)) + [...human] + query + JSON.stringify(stateOf) + shown.map((r) => marked(r.gid)) + shown.map((r) => isPinned(r.gid));
   if (sig === lastSig) return;
   lastSig = sig;
   const list = $('list');
   const stick = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
   const top = list.scrollTop;
   const had = list.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
-  list.innerHTML = shown.map((g) => msgHtml(g, { names, human, inList: true })).join('') || `<div class="empty">${query ? 'No results' : 'No messages yet'}</div>`;
+  list.innerHTML = shown.map((g) => msgHtml(g, { names, human, inList: true })).join('') || `<div class="empty">${query ? 'No results' : dm ? 'No messages with ' + esc(dm.name) + ' yet' : 'No messages yet'}</div>`;
   list.scrollTop = stick ? list.scrollHeight : top;
   if (had?.act) focusInList(had.gid, had.act);
   else if (had?.mid) list.querySelector(`[data-mid="${had.mid}"]`)?.focus({ preventScroll: true });
@@ -225,8 +234,9 @@ async function refresh() {
     // 서버가 답글의 원글을 찾는 범위(300개)와 맞춘다
     const [ms, msgs, pn, iv] = await Promise.all([api(`/api/teams/${t}/members`), api(`/api/teams/${t}/messages?limit=300`), api(`/api/pins?team=${t}`).catch(() => pins), api(`/api/invites?team=${t}`).catch(() => invites)]);
     if (t !== team) return;
-    members = ms; $('t').placeholder = 'Message #' + t; pins = pn; invites = iv; drawPins();
+    members = ms; $('t').placeholder = dm ? 'Message @' + dm.name : 'Message #' + t; pins = pn; invites = iv; drawPins();
     $('mems').innerHTML = memberList(ms);
+    drawDms(); drawDmBar();
     if (!seen) loadSeen(Math.max(0, ...msgs.map((m) => +new Date(m.at))));
     announce(msgs);
     roots = threadsOf(msgs);
@@ -238,6 +248,7 @@ async function refresh() {
 }
 
 async function pickTeam(t) {
+  dm = null; $('dm-bar').hidden = true;
   closeThread(false);
   showView(null);
   team = t; pins = []; invites = []; lastSig = ''; members = []; roots = []; seen = null; known = null; $('announce').textContent = ''; closePick(); MAIN.over = false; drawAtts(); $('err').textContent = ''; showTo();
@@ -255,7 +266,7 @@ function sortTeams(list) {
   return list.map((t, n) => [t, n]).sort((x, y) => (pin(x[0]) - pin(y[0])) || (idx(x[0]) - idx(y[0])) || (x[1] - y[1])).map((x) => x[0]);
 }
 function drawTeams() {
-  const row = (t, i) => { const p = chPrefs.pinned.includes(t); return `<div class="ch-row" data-room="${esc(t)}" data-pin="${p ? 1 : 0}"><button type="button" class="ch ${t === team ? 'on' : ''}" id="ch-${i}" data-t="${esc(t)}"># ${esc(t)}${p ? `<span class="ch-pin" aria-label="Pinned">${Icon.svg('pin', 20)}</span>` : ''}</button><button type="button" class="ch-more" data-room="${esc(t)}" aria-label="채널 메뉴" aria-describedby="ch-${i}" aria-haspopup="menu" aria-expanded="false">${Icon.svg('more', 20)}</button></div>`; };
+  const row = (t, i) => { const p = chPrefs.pinned.includes(t); return `<div class="ch-row" data-room="${esc(t)}" data-pin="${p ? 1 : 0}"><button type="button" class="ch ${t === team && !dm ? 'on' : ''}" id="ch-${i}" data-t="${esc(t)}"># ${esc(t)}${p ? `<span class="ch-pin" aria-label="Pinned">${Icon.svg('pin', 20)}</span>` : ''}</button><button type="button" class="ch-more" data-room="${esc(t)}" aria-label="채널 메뉴" aria-describedby="ch-${i}" aria-haspopup="menu" aria-expanded="false">${Icon.svg('more', 20)}</button></div>`; };
   const un = [], pn = [];
   teamList.forEach((t, i) => (chPrefs.pinned.includes(t) ? pn : un).push(row(t, i)));
   const add = me && me.role === 'owner' ? `<button type="button" class="ch-add" id="ch-add">${Icon.svg('plus', 20)}<span>Add channel</span></button>` : '';
@@ -473,6 +484,7 @@ $('f').onsubmit = async (e) => {
   const list = attsOf(t);
   if (list.some((x) => x.status !== 'done')) { showAttNote(); return; }
   // 서버는 받는 사람이 적힌 글이 있어야 한다. 사진만으로는 보낼 수 없다
+  if (dm && body === '@' + dm.name) return;
   if (!body) { if (list.length) $('to').textContent = '받는 사람을 골라 주세요'; return; }
   closePick();
   sending = true; syncSend();
@@ -482,7 +494,7 @@ $('f').onsubmit = async (e) => {
     const r = await api(`/api/teams/${t}/messages`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ body, ...(sent.length ? { images: sent.map((x) => x.name) } : {}) }) });
     attachments.set(t, attsOf(t).filter((x) => !sent.includes(x)));
     MAIN.over = false;
-    ta.value = ''; ta.style.height = 'auto'; drawAtts(); showTo(); await refresh();
+    ta.value = dm ? '@' + dm.name + ' ' : ''; ta.style.height = 'auto'; drawAtts(); showTo(); await refresh();
     $('list').scrollTop = $('list').scrollHeight;
     const skipped = r.images?.skipped || [];
     if (skipped.length) $('err').textContent = `${skipped.join(', ')}에게는 사진 파일이 안 갔어요(글만 갔어요)`;
@@ -1087,6 +1099,7 @@ function drawBookmarks() {
 let view = null; // null = 대화, 'bm' = 북마크, 'act' = 활동
 function showView(v) {
   view = v;
+  if (v) { dm = null; $('dm-bar').hidden = true; }
   $('list').hidden = !!v; $('f').hidden = !!v;
   for (const [name, box, nav] of [['bm', 'bm', 'bmnav'], ['act', 'act', 'actnav']]) {
     $(box).hidden = v !== name;
@@ -1555,9 +1568,46 @@ prof.addEventListener('click', async (e) => {
       const r = await api(`/api/profiles/${encodeURIComponent(profName)}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ account: $('pf-a').value, model: $('pf-m').value }) });
       profData[profName] = r; profEdit = false; drawProfile();
     } catch (er) { prof.querySelector('.pf-err').textContent = er.message; }
-  } else if (id === 'pf-msg') { closeProfile(false); const t = $('t'); t.value = (t.value ? t.value.replace(/\s*$/, ' ') : '') + '@' + profName + ' '; t.focus(); t.dispatchEvent(new Event('input')); }
+  } else if (id === 'pf-msg') { closeProfile(false); openDm(profName); }
 });
 prof.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeProfile(true); } });
 $('mems').addEventListener('click', (e) => { const r = e.target.closest('.mem[data-prof]'); if (r && !e.target.closest('button')) openProfile(r.dataset.prof, r); });
 $('mems').addEventListener('keydown', (e) => { const r = e.target.closest('.mem[data-prof]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openProfile(r.dataset.prof, r); } });
 document.addEventListener('click', (e) => { if (!prof.hidden && !e.composedPath().includes(prof) && !e.target.closest('.mem[data-prof]')) closeProfile(false); });
+
+// ---------- 개인 채팅 ----------
+function drawDms() {
+  $('dms').innerHTML = others().map((x) => {
+    const human = x.types.includes('agmsg-app'), on = dm && dm.name === x.name;
+    return `<button type="button" class="ch dm ${on ? 'on' : ''}" data-dm="${esc(x.name)}">${Avatar.html(x.name, { size: 18, human, status: x.online === true ? 'on' : x.online === false ? 'off' : undefined })}<span class="dm-n">${esc(x.name)}</span></button>`;
+  }).join('');
+}
+function openDm(name) {
+  if (!team) return;
+  closeThread(false); closePick(); showView(null);
+  dm = { name, tab: 'all' }; lastSig = '';
+  document.querySelectorAll('#chs .ch').forEach((c) => c.classList.remove('on'));
+  $('title').textContent = '@' + name; $('err').textContent = ''; $('side').classList.remove('open'); syncHead();
+  if (!new RegExp('@' + name + '(?![A-Za-z0-9_-])').test(ta.value)) ta.value = '@' + name + ' ' + ta.value;
+  $('t').placeholder = 'Message @' + name;
+  drawDms(); drawDmBar(); render(); showTo();
+  ta.focus();
+}
+function drawDmBar() {
+  const bar = $('dm-bar');
+  bar.hidden = !dm; if (!dm) return;
+  const m = members.find((x) => x.name === dm.name); if (!m) return;
+  const human = m.types.includes('agmsg-app');
+  const kind = human ? 'Person' : (KIND_LABEL[m.types[0]] || cap(m.types[0] || 'AI'));
+  const st = m.online === true ? 'Online' : m.online === false ? 'Offline' : '';
+  $('dm-who').innerHTML = `${Avatar.html(dm.name, { size: 36, human, status: m.online === true ? 'on' : m.online === false ? 'off' : undefined })}<div class="dm-id"><b>${esc(dm.name)}</b><small>${esc([kind, st].filter(Boolean).join(' · '))}</small></div><button type="button" id="dm-prof">Profile</button>`;
+  const all = roots.flatMap((r) => [r, ...r.replies]);
+  const n = { all: all.filter((g) => dmSent(g, dm.name) || dmGot(g, dm.name)).length, sent: all.filter((g) => dmSent(g, dm.name)).length, received: all.filter((g) => dmGot(g, dm.name)).length };
+  $('dm-tabs').innerHTML = [['all', 'All'], ['sent', 'Sent'], ['received', 'Received']].map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${dm.tab === k}">${l} ${n[k]}</button>`).join('');
+}
+$('dms').addEventListener('click', (e) => { const b = e.target.closest('[data-dm]'); if (b) openDm(b.dataset.dm); });
+$('dm-bar').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-tab]');
+  if (t && dm) { dm.tab = t.dataset.tab; lastSig = ''; drawDmBar(); render(); }
+  if (e.target.closest('#dm-prof') && dm) openProfile(dm.name, e.target.closest('#dm-prof'));
+});
