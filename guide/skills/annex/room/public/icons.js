@@ -20,13 +20,14 @@
     close: '<path d="M5 5l14 14M19 5L5 19"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     copy: '<rect x="9" y="9" width="10" height="10" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/>',
+    userplus: '<circle cx="9" cy="8" r="3.5"/><path d="M3 19c0-3.6 2.7-6 6-6s6 2.4 6 6"/><path d="M18.5 8v6M15.5 11h6"/>',
     pin: '<path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/>',
     bolt: '<path d="M13 4 6 13h6l-1 7 7-10h-6z"/>',
     pen: '<path d="M5 19l1-4L16 5l3 3L9 18z"/><path d="M14 7l3 3"/>',
     more: '<circle cx="5" cy="12" r="1.25" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.25" fill="currentColor" stroke="none"/>',
   };
   // 맞춤표: 이름 → [배율, 가로 이동, 세로 이동]. 24칸 판 안에서 그림이 16×16 안쪽 영역(4~20)에 꽉 차고 한가운데(12,12)에 오도록 계산한 값
-  const fit = {"at":[0.8056,2.333,2.349],"image":[0.8056,2.333,2.333],"up":[0.9667,0.4,-0.083],"phone":[0.725,3.3,3.3],"panel":[0.8056,2.333,2.333],"menu":[0.9062,1.125,1.125],"download":[0.9062,1.125,1.125],"smile":[0.9062,1.125,1.125],"reply":[0.9062,1.125,1.125],"bookmark":[0.8056,2.333,2.333],"bookmarked":[0.8056,2.333,2.333],"close":[1.0357,-0.429,-0.429],"plus":[1.0357,-0.429,-0.429],"more":[1,0,0],"bolt":[1,0,0],"pin":[1,0,0],"copy":[1,0,0],"pen":[1,0,0]};
+  const fit = {"at":[0.8056,2.333,2.349],"image":[0.8056,2.333,2.333],"up":[0.9667,0.4,-0.083],"phone":[0.725,3.3,3.3],"panel":[0.8056,2.333,2.333],"menu":[0.9062,1.125,1.125],"download":[0.9062,1.125,1.125],"smile":[0.9062,1.125,1.125],"reply":[0.9062,1.125,1.125],"bookmark":[0.8056,2.333,2.333],"bookmarked":[0.8056,2.333,2.333],"close":[1.0357,-0.429,-0.429],"plus":[1.0357,-0.429,-0.429],"more":[1,0,0],"bolt":[1,0,0],"pin":[1,0,0],"userplus":[1,-0.25,0],"copy":[1,0,0],"pen":[1,0,0]};
   const pal = { y: '#d4e157', k: '#24242a', r: '#e5557a', o: '#f5a742', p: '#a24fd8', w: '#f4f4f7', c: '#4dd0e1', g: '#4cc38a', b: '#6f8cff' };
   const pix = {
     '✅': ['............','.gggggggggg.','.gggggggggg.','.gggggggggg.','.ggggggggwg.','.gggggggwgg.','.ggwgggwggg.','.gggwgwgggg.','.ggggwggggg.','.gggggggggg.','.gggggggggg.','............'],

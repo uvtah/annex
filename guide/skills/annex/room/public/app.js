@@ -99,8 +99,8 @@ $('pins').addEventListener('click', (e) => {
 });
 
 // 글 꾸미기: 링크([글자](주소), 주소만 써도), **굵게**, `한 줄 코드`, ``` 코드 블록 ```(복사 버튼). 저장되는 글은 그대로 일반 글자다
-const RICH = /\[([^\]\n]+)\]\((https?:\/\/(?:(?!&(?:lt|gt|quot);)[^\s<)])+)\)|(https?:\/\/(?:(?!&(?:lt|gt|quot);)[^\s<])+)|\*\*([^*\n]+)\*\*|`([^`\n]+)`|\[(진행 중|완료|막힘|질문|확인 필요)\]|@([A-Za-z0-9][A-Za-z0-9_-]*)/g;
-const TAGS = { '진행 중': 'doing', 완료: 'done', 막힘: 'block', 질문: 'ask', '확인 필요': 'check' };
+const RICH = /\[([^\]\n]+)\]\((https?:\/\/(?:(?!&(?:lt|gt|quot);)[^\s<)])+)\)|(https?:\/\/(?:(?!&(?:lt|gt|quot);)[^\s<])+)|\*\*([^*\n]+)\*\*|`([^`\n]+)`|\[(진행 중|막힘|질문|확인 필요)\]|@([A-Za-z0-9][A-Za-z0-9_-]*)/g;
+const TAGS = { '진행 중': 'doing', 막힘: 'block', 질문: 'ask', '확인 필요': 'check' };
 const aTag = (href, label) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`;
 function inlineRich(raw, names) {
   const t = esc(raw); let out = '', last = 0, m;
@@ -111,7 +111,7 @@ function inlineRich(raw, names) {
     else if (m[3]) { const u = m[3].replace(/[.,:;!?)\]]+$/, ''); out += aTag(u, u) + m[3].slice(u.length); }
     else if (m[4]) out += `<b>${Icon.emojify(m[4])}</b>`;
     else if (m[5]) out += `<code>${m[5]}</code>`;
-    else if (m[6]) out += `<span class="tag t-${TAGS[m[6]]}">${m[6]}</span>`;
+    else if (m[6]) out += `<span class="st t-${TAGS[m[6]]}">${m[6]}</span>`;
     else out += (names.has(m[7]) || m[7] === 'all') ? `<span class="chip">@${m[7]}</span>` : m[0];
   }
   return out + Icon.emojify(t.slice(last));
@@ -802,6 +802,37 @@ lkPop.addEventListener('submit', (e) => {
 });
 lkPop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeLk(true); } });
 document.addEventListener('click', (e) => { if (!lkPop.hidden && !e.composedPath().includes(lkPop)) closeLk(false); });
+
+// ---------- AI 초대 ----------
+// 방에 AI를 넣는 일은 Mac 터미널에서 해야 해서, 방 화면은 Mac의 AI(예: 이미 있는 Claude Code)에게 보낼 요청 글을 만들어 준다
+const inv = document.createElement('div'); inv.id = 'inv'; inv.hidden = true; inv.setAttribute('role', 'dialog'); inv.setAttribute('aria-label', 'Invite AI'); document.body.appendChild(inv);
+let invType = 'claude';
+function invText() {
+  const name = ($('inv-name')?.value || '').trim(), ok = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(name);
+  if (!ok) return '';
+  const helper = members.find((m) => m.types.includes('claude-code'))?.name, codex = invType === 'codex';
+  return `${helper ? '@' + helper : '@<AI 이름>'} 새 AI를 방 ${team}에 넣어 줘. 이름은 ${name}, 종류는 ${codex ? 'Codex' : 'Claude Code'}야.\n1. mkdir -p ~/ai-room/${name}\n2. annex 플러그인의 규칙 파일 만들기를 실행해 줘: bash <annex 플러그인 폴더>/skills/annex/room/rules/make-rules.sh 기본 ~/ai-room/${name} ${me.name}\n3. 새 창은 열기 전에 나한테 물어봐. 허락하면 ~/.config/annex/open-window.sh ai ${codex ? 'codex' : 'claude'} ${name} 를 실행해 줘.\n이것만 하고 다른 건 하지 마. 끝나면 "[확인 필요] ${name} 창이 열렸어요. 그 창에서 ${codex ? '$agmsg' : '/agmsg'}를 입력해 주세요"라고 적어 줘.`;
+}
+function closeInv() { inv.hidden = true; $('inv-open').setAttribute('aria-expanded', 'false'); }
+function openInv() {
+  inv.innerHTML = `<h2>Invite AI</h2><div class="inv-types" role="group" aria-label="AI type"><button type="button" data-t="claude" aria-pressed="${invType === 'claude'}">Claude Code</button><button type="button" data-t="codex" aria-pressed="${invType === 'codex'}">Codex</button></div><label class="inv-l" for="inv-name">AI name</label><input id="inv-name" maxlength="32" placeholder="reviewer" autocomplete="off" autocapitalize="off" spellcheck="false"><label class="inv-l" for="inv-out">Message to send</label><textarea id="inv-out" rows="9" readonly placeholder="이름을 적으면 보낼 글이 만들어져요"></textarea><p class="inv-h">이 글을 방에 보내면 Mac의 AI가 폴더와 규칙 파일을 만들고, 창을 열기 전에 먼저 물어봐요. 창에서 가입하면 멤버에 보여요.</p><div class="sn-btns"><button type="button" class="sn-save" id="inv-copy">Copy</button><button type="button" id="inv-put">입력창에 넣기</button><button type="button" id="inv-x">Close</button></div>`;
+  inv.hidden = false; $('inv-open').setAttribute('aria-expanded', 'true'); $('inv-name').focus();
+}
+const invDraw = () => { $('inv-out').value = invText(); };
+inv.addEventListener('input', (e) => { if (e.target.id === 'inv-name') invDraw(); });
+inv.addEventListener('click', async (e) => {
+  const t = e.target.closest('[data-t]'), id = e.target.closest('button')?.id;
+  if (t) { invType = t.dataset.t; inv.querySelectorAll('[data-t]').forEach((b) => b.setAttribute('aria-pressed', String(b === t))); invDraw(); }
+  else if (id === 'inv-x') { closeInv(); $('inv-open').focus(); }
+  else if (id === 'inv-copy' || id === 'inv-put') {
+    const text = invText(); if (!text) { $('inv-name').focus(); return; }
+    if (id === 'inv-put') { closeInv(); const ta = $('t'); ta.value = text; ta.focus(); ta.dispatchEvent(new Event('input')); }
+    else { try { await navigator.clipboard.writeText(text); } catch { $('inv-out').select(); document.execCommand('copy'); } $('inv-copy').textContent = 'Copied'; setTimeout(() => { const c = $('inv-copy'); if (c) c.textContent = 'Copy'; }, 1200); }
+  }
+});
+inv.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeInv(); $('inv-open').focus(); } });
+$('inv-open').addEventListener('click', () => { if (inv.hidden) openInv(); else closeInv(); });
+document.addEventListener('click', (e) => { if (!inv.hidden && !e.composedPath().includes(inv) && !e.target.closest('#inv-open')) closeInv(); });
 
 $('th-close').addEventListener('click', () => closeThread(true));
 $('th-chips').addEventListener('click', (e) => {
