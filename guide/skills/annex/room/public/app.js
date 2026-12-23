@@ -340,7 +340,7 @@ document.addEventListener('click', (e) => {
   e.preventDefault(); e.stopPropagation(); $('side').classList.remove('open');
 }, true);
 const ta = $('t');
-ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + (ta.offsetHeight - ta.clientHeight) + 'px'; mention(); showTo(); });
+ta.addEventListener('input', () => { mention(); showTo(); }); // 입력줄 높이는 늘 같다. 긴 글은 입력창 안에서 스크롤한다
 // 받는 사람 목록. 'typed'는 @ 뒤에 글자를 치는 중, 'button'은 @ 버튼으로 연 전체 목록
 const pick = $('pick'), atBtn = $('at');
 let pickMode = null, pickIdx = 0, pickSig = '';
@@ -371,8 +371,10 @@ function showTo() {
     else if (!targets.length) text = '받는 사람을 골라 주세요';
     else text = `${targets.length}명에게 보냄${off ? ` · 접속 안 함 ${off}명` : ''}`;
   }
-  if ($('to').textContent !== text) $('to').textContent = text;
+  if ($('to').dataset.k !== text) { $('to').dataset.k = text; $('to').innerHTML = text ? TYPING_SVG + '<span>' + esc(text) + '</span>' : ''; }
 }
+// 글을 쓰는 중이라는 표시: 말풍선 안에서 점 셋이 차례로 뛴다(움직임 줄이기를 켠 기기에서는 멈춘다)
+const TYPING_SVG = '<svg class="typing" viewBox="0 0 32 32" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7 5h18a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H16l-6 5v-5H7a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><circle class="d d1" cx="10" cy="14" r="1.8"/><circle class="d d2" cx="16" cy="14" r="1.8"/><circle class="d d3" cx="22" cy="14" r="1.8"/></svg>';
 
 function closePick() {
   pickMode = null; pickSig = ''; pick.hidden = true; pick.innerHTML = '';
@@ -498,7 +500,7 @@ $('f').onsubmit = async (e) => {
   if (list.some((x) => x.status !== 'done')) { showAttNote(); return; }
   // 서버는 받는 사람이 적힌 글이 있어야 한다. 사진만으로는 보낼 수 없다
   if (dm && body === '@' + dm.name) return;
-  if (!body) { if (list.length) $('to').textContent = '받는 사람을 골라 주세요'; return; }
+  if (!body) { if (list.length) { $('to').dataset.k = '받는 사람을 골라 주세요'; $('to').innerHTML = TYPING_SVG + '<span>받는 사람을 골라 주세요</span>'; } return; }
   closePick();
   sending = true; syncSend();
   $('err').textContent = '';
@@ -887,9 +889,9 @@ async function loadCands() {
   try {
     const teams = (await api('/api/teams')).filter((x) => x !== team), seen = new Set(), out = [];
     const all = await Promise.all(teams.map((t) => api(`/api/teams/${t}/members`).catch(() => [])));
-    for (const ms of all) for (const m of ms) {
+    for (const [i, ms] of all.entries()) for (const m of ms) {
       const type = m.types.find((x) => KIND_LABEL[x]);
-      if (!type || seen.has(m.name)) continue; seen.add(m.name); out.push({ name: m.name, type, existing: true });
+      if (!type || seen.has(m.name)) continue; seen.add(m.name); out.push({ name: m.name, type, existing: true, room: teams[i] });
     }
     invCands = out;
   } catch { invCands = []; }
@@ -915,8 +917,20 @@ function invList() {
   if (mine.length) h += `<div class="inv-sec">In this channel · ${mine.length}</div>${mine.map((x) => `<div class="inv-row off">${Avatar.html(x.name, { size: 28 })}<span class="inv-n">${esc(x.name)}</span><small>${x.tag}</small></div>`).join('')}`;
   $('inv-list').innerHTML = h;
 }
+// 요청을 받을 도우미 AI(Claude Code). 이 방에 없으면 다른 방에 있는 Claude Code에게 그 방에서 보낸다
+function invHelper() {
+  const m = members.find((x) => x.types.includes('claude-code'));
+  if (m) return { name: m.name, room: team };
+  const pick = (invCands || []).filter((x) => x.type === 'claude-code' && x.room);
+  const c = pick.find((x) => invSel.some((s) => s.name === x.name)) || pick[0]; // 지금 고른 Claude Code가 있으면 그 AI에게
+  return c ? { name: c.name, room: c.room } : null;
+}
+async function invPost() {
+  const h = invHelper(); if (!h) throw new Error('도우미 AI가 없어요');
+  await api(`/api/teams/${h.room}/messages`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ body: invMessage() }) });
+}
 function invMessage() {
-  const helper = members.find((m) => m.types.includes('claude-code'))?.name;
+  const helper = invHelper()?.name;
   const blocks = invSel.map((x) => {
     const cmd = x.type === 'codex' ? 'codex' : 'claude', join = x.type === 'codex' ? '$agmsg' : '/agmsg', kind = KIND_LABEL[x.type];
     return x.existing
@@ -931,7 +945,7 @@ function drawInv() {
     inv.innerHTML = `${head}<div class="inv-to"><div id="inv-chips"></div><input id="inv-q" placeholder="Search or type a new AI name" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search AI"></div><div id="inv-list" class="inv-scroll"></div><div class="sn-btns inv-foot"><button type="button" id="inv-cancel">Cancel</button><button type="button" id="inv-go" class="sn-save" disabled>Add</button></div>`;
     invChips(); invList(); $('inv-q').focus();
   } else {
-    const helper = members.find((m) => m.types.includes('claude-code'))?.name;
+    const helper = invHelper()?.name;
     const joined = (n) => members.some((m) => m.name === n);
     const steps = invSel.map((x) => `<li class="inv-step ${joined(x.name) ? 'ok' : ''}">${Avatar.html(x.name, { size: 28 })}<span class="inv-n">${esc(x.name)}</span><small>${joined(x.name) ? 'Joined' : invSent ? 'Waiting for the AI window' : 'Invited'}</small></li>`).join('');
     inv.innerHTML = `${head}<ul class="inv-steps">${steps}</ul><p class="inv-hint">${invSent ? `${esc(helper)}에게 요청을 보냈어요. ${esc(helper)}가 창을 열기 전에 Mac의 ${esc(helper)} 창에서 허락을 물어요. 허락하면 AI가 방에 들어와요.` : helper ? `${esc(helper)}가 Mac에서 폴더와 창을 준비해요. 아래 버튼으로 요청을 보내 주세요.` : '이 방에 Claude Code가 없어서 직접 보낼 수 없어요. 요청 글을 복사해서 AI 창에 붙여 넣어 주세요.'}</p>${invMsg ? `<p class="inv-hint">${esc(invMsg)}</p>` : ''}<details class="inv-det"><summary>요청 글 보기</summary><textarea id="inv-out" rows="8" readonly></textarea></details><div class="sn-btns inv-foot"><button type="button" id="inv-copy">Copy</button>${helper && !invSent ? '<button type="button" id="inv-send" class="sn-save">Send to ' + esc(helper) + '</button>' : '<button type="button" id="inv-done" class="sn-save">Done</button>'}</div>`;
@@ -954,11 +968,13 @@ inv.addEventListener('click', async (e) => {
   else if (id === 'inv-go' && invSel.length) {
     const go = $('inv-go'); go.disabled = true;
     try { for (const x of invSel) invites = await api('/api/invites', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team, name: x.name, type: x.type }) }); } catch (err) { invMsg = err.message; }
+    // 도우미 AI가 있으면 요청 글을 바로 보낸다(붙여 넣을 필요 없음). 도우미가 Mac에서 창을 열기 전에 허락은 따로 물어요
+    if (!invMsg && invHelper()) { try { await invPost(); invSent = true; refresh(); } catch (err) { invMsg = err.message; } }
     $('mems').innerHTML = memberList(members); invView = 'done'; drawInv();
   }
   else if (id === 'inv-send') {
     const btn = $('inv-send'); btn.disabled = true; btn.textContent = 'Sending…';
-    try { await api(`/api/teams/${team}/messages`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ body: invMessage() }) }); invSent = true; invMsg = ''; refresh(); }
+    try { await invPost(); invSent = true; invMsg = ''; refresh(); }
     catch (err) { invMsg = err.message; }
     drawInv();
   }
@@ -995,7 +1011,7 @@ rt.addEventListener('paste', (e) => {
   if (!e.clipboardData.getData('text/plain')) e.preventDefault();
   addPhotos(files, TH);
 });
-rt.addEventListener('input', () => { rt.style.height = 'auto'; rt.style.height = rt.scrollHeight + (rt.offsetHeight - rt.clientHeight) + 'px'; showHead(); });
+rt.addEventListener('input', () => { showHead(); });
 rt.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('rf').requestSubmit(); } });
 $('rf').addEventListener('submit', async (e) => {
   e.preventDefault();

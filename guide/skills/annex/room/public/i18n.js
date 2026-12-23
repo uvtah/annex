@@ -38,7 +38,7 @@
   const tr = (s) => trTo(s, lang);
   function set(k, v) { if (k === 'lang') lang = v === 'en' ? 'en' : 'ko'; else theme = ['light', 'dark'].includes(v) ? v : 'auto'; try { localStorage.setItem(k, k === 'lang' ? lang : theme); } catch {} apply(); if (k === 'lang') all(); }
   // 화면 전체 번역: 글자 마디와 속성(placeholder, aria-label, title, data-tip, alt)을 바꾼다. 사람이 쓴 글(본문, 이름 등)은 건드리지 않는다
-  const SKIP = 'script, style, textarea, input, .body, .quote, .ch, .ch-row, .mem > span, .dm-n, .inv-n, .pf-id h2, #topic-b, .act-item .text, .pin-row, .sn-t, .sn-b, .bm-item .body, code, pre, .meta b, #title, .kind, .rx span';
+  const SKIP = 'script, style, textarea, input, .body, .quote, .ch:not(#actnav):not(#bmnav), .ch-row, .mem > span, .dm-n, .inv-n, .pf-id h2, #topic-b, .act-item .text, .pin-row, .sn-t, .sn-b, .bm-item .body, code, pre, .meta b, .kind, .rx span';
   const ATTRS = ['placeholder', 'aria-label', 'title', 'data-tip', 'alt'];
   let busy = false;
   const USER = '.body, .quote, #topic-b';

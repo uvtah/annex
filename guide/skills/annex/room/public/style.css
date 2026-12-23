@@ -747,3 +747,20 @@ form.compose button,form.compose a,form.compose input{cursor:pointer}
 /* 입력줄 높이는 항상 64px(왼쪽 아래 내 정보 줄과 같다). "n명에게 보냄" 글은 입력줄 위에 얹어 높이에 영향이 없다 */
 form.compose{box-sizing:border-box;min-height:var(--bar);height:auto;padding:7px var(--s4) max(8px,env(safe-area-inset-bottom))}
 #to{position:absolute;left:var(--s4);bottom:100%;flex-basis:auto;padding:2px var(--s2);margin-bottom:var(--s1);border-radius:var(--r-sm);background:var(--bg);pointer-events:none}
+
+/* 1.1.9 보내기 버튼 아이콘 한 단계 크게+정중앙, 글 쓰는 중 표시 */
+.pill button.send,.pill #at,.pill #photo,.pill #snip,.pill #rphoto{display:flex;align-items:center;justify-content:center;padding:0;line-height:0}
+.pill button>i{display:flex;align-items:center;justify-content:center;line-height:0}
+.pill button>i svg{display:block}
+#to{display:flex;align-items:center;gap:6px}
+#to .typing{flex:none;color:var(--dim)}
+#to .typing .d{fill:currentColor;transform-box:fill-box;transform-origin:center;animation:typing-dot 1.2s ease-in-out infinite}
+#to .typing .d2{animation-delay:.15s}
+#to .typing .d3{animation-delay:.3s}
+@keyframes typing-dot{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-3px);opacity:1}}
+@media (prefers-reduced-motion:reduce){#to .typing .d{animation:none}}
+
+/* 1.1.9 입력줄 높이 고정: 글이 길어도 늘어나지 않고 안에서 스크롤 */
+form.compose{height:var(--bar);min-height:var(--bar);max-height:var(--bar);overflow:visible}
+form.compose .pill textarea,.pill #t{height:36px!important;min-height:36px;max-height:36px;overflow-y:auto;resize:none;line-height:20px;padding-top:8px;padding-bottom:8px;box-sizing:border-box}
+.pill #rt{height:36px!important;min-height:36px;max-height:36px;overflow-y:auto;resize:none;line-height:20px;padding-top:8px;padding-bottom:8px;box-sizing:border-box}
