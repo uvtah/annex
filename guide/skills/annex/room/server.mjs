@@ -188,7 +188,6 @@ const withGid = (msgs) => { const gs = groupMessages(msgs); const out = []; gs.f
 const REPLY_RE = /^↩ #([0-9a-f]{12}) /;
 const plainBody = (b) => String(b).replace(/^↩ #[0-9a-f]{12} [^\n]*\n/, '');
 const GID_RE = /^[0-9a-f]{12}$/;
-const EMOJIS = ['👍', '❤️', '😂', '🎉', '🙏', '👀'];
 const TEAM_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 
 // ---------- 이미지 첨부 ----------
@@ -368,7 +367,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         if (tm && req.method === 'DELETE') {
           if (me.role !== 'owner') return send(res, 403, { error: '방을 지우는 건 방 주인만 할 수 있어요' });
           const t = decodeURIComponent(tm[1]);
-          if (!TEAM_RE.test(t)) return send(res, 400, { error: '방 이름이 올바르지 않아요' });
+          if (!NAME_RE.test(t)) return send(res, 400, { error: '방 이름이 올바르지 않아요' });
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
           let body; try { body = JSON.parse((await readBody(req)) || '{}'); } catch { return send(res, 400, { error: 'json only' }); }
           if (body.confirm !== t) return send(res, 400, { error: '확인용 방 이름이 맞지 않아요' });
@@ -433,7 +432,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         if (u.pathname === '/api/invites') {
           const it = req.method === 'GET' ? u.searchParams.get('team') : null;
           if (req.method === 'GET') {
-            if (!TEAM_RE.test(String(it))) return send(res, 400, { error: '방을 알 수 없어요' });
+            if (!NAME_RE.test(String(it))) return send(res, 400, { error: '방을 알 수 없어요' });
             const have = new Set((await listMembers(it)).map((m) => m.name));
             const st = readState(); const list = ((st.invites || {})[it] || []).filter((x) => !have.has(x.name));
             if (list.length !== ((st.invites || {})[it] || []).length) { const f = readState(); f.invites = f.invites || {}; f.invites[it] = list; writeState(f); }
@@ -442,7 +441,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           if (req.method === 'POST' || req.method === 'DELETE') {
             if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
             const { team: bt, name, type } = JSON.parse((await readBody(req)) || '{}');
-            if (!TEAM_RE.test(String(bt)) || !NAME_RE.test(String(name))) return send(res, 400, { error: '방이나 이름이 올바르지 않아요' });
+            if (!NAME_RE.test(String(bt)) || !NAME_RE.test(String(name))) return send(res, 400, { error: '방이나 이름이 올바르지 않아요' });
             if (!(await listTeams()).includes(bt)) return send(res, 404, { error: '없는 방입니다' });
             const fresh = readState(); fresh.invites = fresh.invites || {}; let list = fresh.invites[bt] || [];
             if (req.method === 'DELETE') list = list.filter((x) => x.name !== name);
@@ -463,13 +462,13 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         if (u.pathname === '/api/reactions') {
           const rt = u.searchParams.get('team');
           if (req.method === 'GET') {
-            if (!TEAM_RE.test(String(rt))) return send(res, 400, { error: '방을 알 수 없어요' });
+            if (!NAME_RE.test(String(rt))) return send(res, 400, { error: '방을 알 수 없어요' });
             return send(res, 200, readState().reactions?.[rt] || {});
           }
           if (req.method === 'POST') {
             if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
             const { team: bt, gid, emoji } = JSON.parse((await readBody(req, 4096)) || '{}');
-            if (!TEAM_RE.test(String(bt)) || !GID_RE.test(String(gid)) || !REACTS.includes(emoji)) return send(res, 400, { error: '반응을 알 수 없어요' });
+            if (!NAME_RE.test(String(bt)) || !GID_RE.test(String(gid)) || !REACTS.includes(emoji)) return send(res, 400, { error: '반응을 알 수 없어요' });
             if (!(await listTeams()).includes(bt)) return send(res, 404, { error: '없는 방입니다' });
             return send(res, 200, toggleReaction(bt, gid, emoji, me.name));
           }
@@ -479,13 +478,13 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           const st = readState(); st.pins = st.pins || {};
           const pt = u.searchParams.get('team');
           if (req.method === 'GET') {
-            if (!TEAM_RE.test(String(pt))) return send(res, 400, { error: '방을 알 수 없어요' });
+            if (!NAME_RE.test(String(pt))) return send(res, 400, { error: '방을 알 수 없어요' });
             return send(res, 200, st.pins[pt] || []);
           }
           if (req.method === 'POST') {
             if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
             const { team: bt, gid } = JSON.parse((await readBody(req)) || '{}');
-            if (!TEAM_RE.test(String(bt)) || !GID_RE.test(String(gid))) return send(res, 400, { error: '고정할 글을 알 수 없어요' });
+            if (!NAME_RE.test(String(bt)) || !GID_RE.test(String(gid))) return send(res, 400, { error: '고정할 글을 알 수 없어요' });
             if (!(await listTeams()).includes(bt)) return send(res, 404, { error: '없는 방입니다' });
             const mine = (readState().pins?.[bt] || []).slice(), at = mine.findIndex((x) => x.gid === gid);
             if (at >= 0) mine.splice(at, 1);
@@ -522,7 +521,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
             if (me.role !== 'owner') return send(res, 403, { error: '주제는 방 주인만 적을 수 있어요' });
             if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
             const b = JSON.parse((await readBody(req, 4096)) || '{}');
-            if (!TEAM_RE.test(String(b.team))) return send(res, 400, { error: '방을 알 수 없어요' });
+            if (!NAME_RE.test(String(b.team))) return send(res, 400, { error: '방을 알 수 없어요' });
             const fresh = readState(); fresh.topics = fresh.topics || {};
             const v = typeof b.topic === 'string' ? b.topic.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120) : '';
             if (v) fresh.topics[b.team] = v; else delete fresh.topics[b.team];
@@ -536,7 +535,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           if (req.method === 'PUT') {
             if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
             const b = JSON.parse((await readBody(req, 65536)) || '{}');
-            const ok = (a) => Array.isArray(a) && a.length <= 500 && a.every((x) => TEAM_RE.test(String(x)));
+            const ok = (a) => Array.isArray(a) && a.length <= 500 && a.every((x) => NAME_RE.test(String(x)));
             if (!ok(b.pinned) || !ok(b.order)) return send(res, 400, { error: '채널 목록이 올바르지 않아요' });
             const uniq = (a) => [...new Set(a)];
             const clean = { pinned: uniq(b.pinned), order: uniq(b.order) };
@@ -571,7 +570,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           if (req.method === 'POST' || req.method === 'DELETE') {
             if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
             const { team: bt, gid } = JSON.parse((await readBody(req)) || '{}');
-            if (!TEAM_RE.test(String(bt)) && !NAME_RE.test(String(bt)) || !GID_RE.test(String(gid))) return send(res, 400, { error: '북마크할 글을 알 수 없어요' });
+            if (!NAME_RE.test(String(bt)) && !NAME_RE.test(String(bt)) || !GID_RE.test(String(gid))) return send(res, 400, { error: '북마크할 글을 알 수 없어요' });
             const at = mine.findIndex((x) => x.team === bt && x.gid === gid);
             if (req.method === 'DELETE') {
               if (at >= 0) mine.splice(at, 1);
@@ -587,36 +586,16 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           }
           return send(res, 405, { error: 'method' });
         }
-        // 이모지 반응: 글마다 {이모지: [이름…]}. 같은 이모지를 다시 누르면 뺀다
-        if (u.pathname === '/api/reactions' && req.method === 'POST') {
-          if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
-          const { team: rt, gid, emoji } = JSON.parse((await readBody(req)) || '{}');
-          if (!TEAM_RE.test(String(rt)) || !GID_RE.test(String(gid)) || !EMOJIS.includes(emoji)) return send(res, 400, { error: '반응을 알 수 없어요' });
-          if (!(await listTeams()).includes(rt)) return send(res, 404, { error: '없는 방입니다' });
-          const st = readState(); st.reactions = st.reactions || {};
-          const box = (st.reactions[rt] = st.reactions[rt] || {}); const per = (box[gid] = box[gid] || {});
-          const who = per[emoji] || [];
-          const at = who.indexOf(me.name);
-          if (at >= 0) who.splice(at, 1);
-          else {
-            if (Object.keys(per).length >= 12 && !per[emoji]) return send(res, 400, { error: '한 글에 반응은 12가지까지예요' });
-            who.push(me.name);
-          }
-          if (who.length) per[emoji] = who; else delete per[emoji];
-          if (!Object.keys(per).length) delete box[gid];
-          writeState(st); cache.delete('react:' + rt);
-          return send(res, 200, { ok: true });
-        }
         const rm = u.pathname.match(/^\/api\/teams\/([^/]+)\/reactions$/);
         if (rm && req.method === 'GET') {
-          if (!TEAM_RE.test(rm[1])) return send(res, 400, { error: 'bad team' });
+          if (!NAME_RE.test(rm[1])) return send(res, 400, { error: 'bad team' });
           return send(res, 200, (readState().reactions || {})[rm[1]] || {}, { 'cache-control': 'no-store' });
         }
         const ex = u.pathname.match(/^\/api\/teams\/([^/]+)\/export$/);
         if (ex && req.method === 'GET') {
           // 대화를 글 파일(.md)로 내려받는다(백업). 사진 파일은 들어가지 않고 글만 들어간다
           const et = decodeURIComponent(ex[1]);
-          if (!TEAM_RE.test(et)) return send(res, 400, { error: '방 이름이 올바르지 않아요' });
+          if (!NAME_RE.test(et)) return send(res, 400, { error: '방 이름이 올바르지 않아요' });
           if (!(await listTeams()).includes(et)) return send(res, 404, { error: '없는 방입니다' });
           const groups = groupMessages(await listMessages(et, 5000));
           const md = [`# #${et}`, '', `내보낸 날: ${new Date().toISOString().slice(0, 10)} · 글 ${groups.length}개 · 사진 파일은 들어 있지 않아요`, ''].concat(groups.map((g) => `### ${g.from} → ${[...new Set(g.to)].map((x) => '@' + x).join(' ')} · ${g.at}\n\n${String(g.body).trim()}\n`)).join('\n');
@@ -740,7 +719,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   } else if (cmd === 'react') {
     // AI가 글에 반응을 단다: react <방> <글 번호> <이모지> --as <이름>  (이미 달았으면 그대로 둔다)
     const [tm, gid, emoji] = rest; const as = arg(rest, '--as', '');
-    if (!TEAM_RE.test(tm || '') || !GID_RE.test(gid || '') || !REACTS.includes(emoji) || !NAME_RE.test(as)) { console.error('사용법: node server.mjs react <방> <글 번호> <' + REACTS.join('|') + '> --as <내 이름>'); process.exit(2); }
+    if (!NAME_RE.test(tm || '') || !GID_RE.test(gid || '') || !REACTS.includes(emoji) || !NAME_RE.test(as)) { console.error('사용법: node server.mjs react <방> <글 번호> <' + REACTS.join('|') + '> --as <내 이름>'); process.exit(2); }
     toggleReaction(tm, gid, emoji, as, 'add'); console.log(`${as}: ${emoji} 반응을 달았어요`);
   } else if (cmd === 'status') {
     // AI가 지금 하는 일을 한 줄로 알린다: status set <이름> "<하는 일>" / status clear <이름>. 30분 안에 새로 알리지 않으면 사라진다

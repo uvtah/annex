@@ -217,6 +217,7 @@ try {
   r = await fetch(base + '/api/topics', J(b.cookie)); assert.equal((await r.json())[team], '이 방은 시험용이에요 끝'); pass('모두 주제를 본다');
   r = await fetch(`${base}/api/teams/${team}/export`, J(b.cookie)); assert.equal(r.status, 200); assert.match(r.headers.get('content-disposition'), /attachment; filename="/); assert.match(await r.text(), new RegExp('^# #' + team)); pass('대화를 파일로 내려받는다');
   r = await fetch(`${base}/api/teams/BAD%20NAME/export`, J(b.cookie)); assert.equal(r.status, 400); pass('엉뚱한 방 이름은 내보내기 거부');
+  r = await fetch(base + '/api/reactions', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team: 'MixedCase', gid: gidR, emoji: '👍' }) }); assert.equal(r.status, 404); pass('대문자가 든 기존 방 이름도 알아본다(없는 방이면 404)');
   r = await fetch(base + '/fonts/ui-latin-1.woff2', J(a.cookie)); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'font/woff2'); assert.match(r.headers.get('cache-control'), /immutable/); pass('글꼴 파일을 길게 보관하도록 내려 줌');
   r = await fetch(`${base}/..%2fserver.mjs`, J(a.cookie)); assert.notEqual(r.status, 200); pass('정적 파일 경로 탈출 거부');
   execFileSync('node', [SRV, 'revoke', 'liam'], { env, stdio: 'ignore' });

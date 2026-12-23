@@ -19,7 +19,8 @@ const api = async (p, o) => {
 // 답글은 본문 첫 줄이 "↩ #<원글 gid> <보낸 사람>: <앞부분>" 이다
 const REPLY_LINE = /^↩ #([0-9a-f]{12}) [^\n]*(\n|$)/;
 const MENTION = /@([A-Za-z0-9][A-Za-z0-9_-]*)/g;
-const hm = (at) => new Date(at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+const loc = () => (I18n.lang === 'ko' ? 'ko-KR' : 'en-US');
+const hm = (at) => new Date(at).toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' });
 
 // 서버가 붙인 사진 줄은 글에서 떼고 사진으로 그린다
 const IMG_LINE = /^\[이미지 ([0-9a-f]{32}\.(?:png|jpg|webp|gif)) · [^\]\n]*\]$/;
@@ -933,7 +934,7 @@ function drawInv() {
     const helper = members.find((m) => m.types.includes('claude-code'))?.name;
     const joined = (n) => members.some((m) => m.name === n);
     const steps = invSel.map((x) => `<li class="inv-step ${joined(x.name) ? 'ok' : ''}">${Avatar.html(x.name, { size: 28 })}<span class="inv-n">${esc(x.name)}</span><small>${joined(x.name) ? 'Joined' : invSent ? 'Waiting for the AI window' : 'Invited'}</small></li>`).join('');
-    inv.innerHTML = `${head}<ul class="inv-steps">${steps}</ul><p class="inv-hint">${invSent ? `${esc(helper)}에게 요청을 보냈어요. ${esc(helper)}가 창을 열기 전에 Mac의 ${esc(helper)} 창에서 허락을 물어요. 허락하면 AI가 방에 들어와요.` : helper ? `${esc(helper)}가 Mac에서 폴더와 창을 준비해요. 아래 버튼으로 요청을 보내 주세요.` : '이 방에 Claude Code가 없어서 직접 보낼 수 없어요. 요청 글을 복사해서 AI 창에 붙여 넣어 주세요.'}${invMsg ? ' ' + esc(invMsg) : ''}</p><details class="inv-det"><summary>요청 글 보기</summary><textarea id="inv-out" rows="8" readonly></textarea></details><div class="sn-btns inv-foot"><button type="button" id="inv-copy">Copy</button>${helper && !invSent ? '<button type="button" id="inv-send" class="sn-save">Send to ' + esc(helper) + '</button>' : '<button type="button" id="inv-done" class="sn-save">Done</button>'}</div>`;
+    inv.innerHTML = `${head}<ul class="inv-steps">${steps}</ul><p class="inv-hint">${invSent ? `${esc(helper)}에게 요청을 보냈어요. ${esc(helper)}가 창을 열기 전에 Mac의 ${esc(helper)} 창에서 허락을 물어요. 허락하면 AI가 방에 들어와요.` : helper ? `${esc(helper)}가 Mac에서 폴더와 창을 준비해요. 아래 버튼으로 요청을 보내 주세요.` : '이 방에 Claude Code가 없어서 직접 보낼 수 없어요. 요청 글을 복사해서 AI 창에 붙여 넣어 주세요.'}</p>${invMsg ? `<p class="inv-hint">${esc(invMsg)}</p>` : ''}<details class="inv-det"><summary>요청 글 보기</summary><textarea id="inv-out" rows="8" readonly></textarea></details><div class="sn-btns inv-foot"><button type="button" id="inv-copy">Copy</button>${helper && !invSent ? '<button type="button" id="inv-send" class="sn-save">Send to ' + esc(helper) + '</button>' : '<button type="button" id="inv-done" class="sn-save">Done</button>'}</div>`;
     $('inv-out').value = invMessage();
   }
 }
@@ -1113,7 +1114,7 @@ function drawBookmarks() {
   const html = items.map((b) => {
     const key = bmKey(b.team, b.gid);
     const { text: body, images } = splitImages(String(b.body).replace(REPLY_LINE, ''));
-    const at = new Date(b.at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const at = new Date(b.at).toLocaleString(loc(), { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     return `<article class="bm-item" data-k="${esc(key)}"><div class="meta"><b>${esc(b.from)}</b> · ${esc(at)} · #${esc(b.team)}</div>${foldHtml(b.gid, body, rich(body, new Set()))}${photosHtml(b.team, images, b.gid)}<div class="bm-actions"><button type="button" data-do="remove">북마크 해제</button><button type="button" data-do="go">그 방으로 가기</button></div></article>`;
   }).join('');
   if (html === bmHtml) return; // 같은 내용이면 다시 그리지 않아 초점을 지킨다
@@ -1228,7 +1229,7 @@ function drawActivity() {
   const state = actFailed ? 'Could not load activity. Retrying shortly.' : !activity ? 'Loading…' : items.length ? '' : EMPTY[actTab];
   if ($('act-state').textContent !== state) $('act-state').textContent = state;
   const html = items.map((x) => {
-    const at = new Date(x.at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const at = new Date(x.at).toLocaleString(loc(), { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     const tags = [x.reply ? '<span class="tag">Reply</span>' : '', x.question ? `<span class="tag">${x.answered ? 'Answered' : 'Question'}</span>` : '', isUnread(x) ? '<span class="tag new">Unread</span>' : ''].join('');
     return `<button type="button" class="act-item ${isUnread(x) ? 'unread' : ''} ${x.question && x.answered ? 'done' : ''}" data-k="${esc(actKey(x))}"><span class="meta"><b>${esc(x.from)}</b> · ${esc(at)} · #${esc(x.team)}${tags}</span><span class="text">${esc(preview(x.body))}</span></button>`;
   }).join('');
@@ -1333,9 +1334,10 @@ function closeA2hs() { $('ah-back').hidden = true; coverMain(); $('a2hs').focus(
 $('a2hs').addEventListener('click', async () => {
   if (installEv) { const ev = installEv; installEv = null; ev.prompt(); try { await ev.userChoice; } catch {} showA2hs(); return; }
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const ko = I18n.lang === 'ko';
   $('ah-steps').innerHTML = ios
-    ? '<li>Safari 아래쪽의 <b>공유</b> 버튼(네모에서 화살표가 위로 나가는 모양)을 누르세요.</li><li>목록을 올려서 <b>홈 화면에 추가</b>를 누르세요.</li><li>이름이 Annex인지 보고 오른쪽 위 <b>추가</b>를 누르세요.</li>'
-    : '<li>브라우저 오른쪽 위 <b>⋮</b> 메뉴를 누르세요.</li><li><b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 누르세요.</li><li>이름이 Annex인지 보고 <b>설치</b>를 누르세요.</li>';
+    ? (ko ? '<li>Safari 아래쪽의 <b>공유</b> 버튼(네모에서 화살표가 위로 나가는 모양)을 누르세요.</li><li>목록을 올려서 <b>홈 화면에 추가</b>를 누르세요.</li><li>이름이 Annex인지 보고 오른쪽 위 <b>추가</b>를 누르세요.</li>' : '<li>Tap the <b>Share</b> button at the bottom of Safari (a square with an arrow pointing up).</li><li>Scroll the list and tap <b>Add to Home Screen</b>.</li><li>Check that the name is Annex, then tap <b>Add</b> at the top right.</li>')
+    : (ko ? '<li>브라우저 오른쪽 위 <b>⋮</b> 메뉴를 누르세요.</li><li><b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 누르세요.</li><li>이름이 Annex인지 보고 <b>설치</b>를 누르세요.</li>' : '<li>Tap the <b>⋮</b> menu at the top right of the browser.</li><li>Tap <b>Install app</b> or <b>Add to Home Screen</b>.</li><li>Check that the name is Annex, then tap <b>Install</b>.</li>');
   $('ah-back').hidden = false; coverMain(); $('ah-close').focus();
 });
 $('ah-close').addEventListener('click', closeA2hs);
@@ -1356,6 +1358,7 @@ function openMeMenu() {
   $('mm-phone').addEventListener('click', () => { closeMeMenu(false); openPhone(); });
   $('me-menu').querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
     I18n.set(b.parentNode.dataset.set, b.dataset.v);
+    if (b.parentNode.dataset.set === 'lang') location.reload(); // 날짜 모양과 목록 글자를 새로 그린다
     b.parentNode.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
   }));
 }
@@ -1582,7 +1585,7 @@ function drawProfile() {
   }
   prof.innerHTML = `<div class="pf-head">${Avatar.html(profName, { size: 56, human, status: m.online === true ? 'on' : m.online === false ? 'off' : undefined })}<div class="pf-id"><h2>${esc(profName)}</h2><div class="pf-sub"><span>${esc(kind)}</span><span class="pf-st ${state[0]}">${state[1]}</span></div></div><button type="button" class="pf-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div>
     <dl class="pf-rows">${rows}</dl>
-    ${!human && !p.account && !profEdit ? '<p class="pf-hint">AI가 <code>start-room.sh profile set</code>로 등록하거나, 방 주인이 직접 적을 수 있어요.</p>' : ''}
+    ${!human && !p.account && !profEdit ? '<p class="pf-hint">AI가 start-room.sh profile set로 등록하거나, 방 주인이 직접 적을 수 있어요.</p>' : ''}
     <p class="pf-err" role="alert"></p>
     <div class="pf-actions">${profEdit ? '<button type="button" id="pf-cancel">Cancel</button><button type="button" id="pf-save" class="primary">Save</button>' : `${!human && owner ? '<button type="button" id="pf-edit">Edit</button>' : ''}<button type="button" id="pf-msg" class="primary">Message</button>`}</div>`;
 }
@@ -1697,11 +1700,11 @@ function drawUpd() {
   const notes = v.notes?.length ? `<ul class="upd-notes">${v.notes.map((n) => `<li><b>${esc(n.v)}</b> ${esc(n.text)}</li>`).join('')}</ul>` : '';
   let body;
   if (updStep === 'confirm') {
-    body = `<span>서버를 다시 켜면 AI가 하던 일이 잠깐 끊길 수 있어요.${busy.length ? ` 지금 작업 중: <b>${esc(busy.join(', '))}</b>.` : ''} ${esc(helper)}에게 업데이트를 요청할까요?</span><span class="upd-btns"><button type="button" data-u="cancel">Cancel</button><button type="button" data-u="send" class="primary">Send request</button></span>`;
+    body = `<span><span>서버를 다시 켜면 AI가 하던 일이 잠깐 끊길 수 있어요.</span>${busy.length ? `<span> 지금 작업 중: ${esc(busy.join(', '))}.</span>` : ''} <span>${esc(helper)}에게 업데이트를 요청할까요?</span></span><span class="upd-btns"><button type="button" data-u="cancel">Cancel</button><button type="button" data-u="send" class="primary">Send request</button></span>`;
   } else if (updStep === 'sent') {
     body = `<span>${esc(helper)}에게 요청을 보냈어요. 끝나면 ${esc(helper)}가 알려 줘요. 서버가 다시 켜지면 이 화면을 새로고침해 주세요.</span><span class="upd-btns"><button type="button" data-u="later">Close</button></span>`;
   } else {
-    body = `<span>새 버전 <b>${esc(v.latest)}</b>이 있어요 (지금 ${esc(v.current)}).${owner ? '' : ' 방 주인이 업데이트해요.'}</span><span class="upd-btns">${notes ? `<button type="button" data-u="notes" aria-expanded="${updOpen}">What's new</button>` : ''}<button type="button" data-u="later">Later</button>${owner ? (helper ? '<button type="button" data-u="update" class="primary">Update</button>' : '') : ''}</span>`;
+    body = `<span><span>새 버전 ${esc(v.latest)}이 있어요 (지금 ${esc(v.current)}).</span>${owner ? '' : '<span> 방 주인이 업데이트해요.</span>'}</span><span class="upd-btns">${notes ? `<button type="button" data-u="notes" aria-expanded="${updOpen}">What's new</button>` : ''}<button type="button" data-u="later">Later</button>${owner ? (helper ? '<button type="button" data-u="update" class="primary">Update</button>' : '') : ''}</span>`;
   }
   const html = `<div class="upd-row">${body}</div>${updOpen && updStep === 'info' ? notes : ''}`;
   if (b.innerHTML !== html || b.hidden) { b.innerHTML = html; b.hidden = false; }
