@@ -518,3 +518,22 @@ header{padding:16px}
 .ch-row.drag{position:relative;z-index:4;background:var(--card);box-shadow:var(--shadow);border-radius:10px;opacity:.96;transition:none}
 #chs.dragging{cursor:grabbing}
 #chs.dragging .ch-row:not(.drag){transition:transform .12s}
+
+/* 반응형 보강: 터치 기기와 좁은 화면 */
+.pill textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#act .bm-head h2,#bm .bm-head h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} /* 위쪽 제목과 겹쳐서 화면 읽기 프로그램용으로만 둔다 */
+@media(hover:none),(max-width:760px){
+  .ch-more{width:36px;height:36px;right:8px}
+  .grp-t{height:36px}
+  .grp-t .chev{width:36px;height:36px}
+  #act-all,#act-confirm button,.bm-actions button,#bm-state button{min-height:36px}
+  .mem .unin{width:32px;height:32px}
+}
+@media(max-width:380px){
+  form.compose{padding:8px 8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  .pill{gap:4px;padding:4px}
+  .pill #at,.pill #photo,.pill #snip,.pill #rphoto,.pill button.send{width:32px;height:32px}
+  .msg{margin:0 4px}
+}
+/* 터치 기기에서는 글자가 같이 보이는 버튼의 말풍선을 숨긴다(눌렀을 때 글 위에 남는 문제) */
+@media(hover:none){#tip{display:none}}
