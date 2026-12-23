@@ -857,3 +857,9 @@ html[data-theme="dark"] #to{box-shadow:inset 1px 1px 0 rgba(255,255,255,.4),inse
 .ch .ch-pin:hover{background:color-mix(in srgb,currentColor 16%,transparent);color:var(--ink)}
 .ch.on .ch-pin:hover{color:var(--bg)}
 .ch .ch-pin:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+
+/* 1.1.21 초대 수락 버튼, 핀 버튼 아이콘 가운데 */
+.mem .unin.acc{margin-left:auto;color:var(--ink)}
+.mem .unin.acc+.unin{margin-left:0}
+.ch .ch-pin{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;margin-left:8px;width:28px;height:28px}
+.ch .ch-pin svg{display:block}

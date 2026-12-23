@@ -236,7 +236,7 @@ function memberList(ms) {
   const grp = (key, label, n, body) => { const off = folded.includes(key); return `<div class="grp"><button type="button" class="grp-t" data-grp="${esc(key)}" aria-expanded="${!off}"><span>${esc(label)}</span><span class="n">(${n})</span><span class="chev">${Icon.svg('chev', 20)}</span></button></div><div class="grp-b" ${off ? 'hidden' : ''}>${body}</div>`; };
   let h = humans.length ? grp('People', 'People', humans.length, humans.map(row).join('')) : '';
   for (const k of Object.keys(by)) h += grp(k, cap(k), by[k].length, by[k].map(row).join(''));
-  if (invites.length) h += grp('Invited', 'Invited', invites.length, invites.map((x) => `<div class="mem pend">${Avatar.html(x.name, { size: 24 })}<span>${esc(x.name)}</span><small class="stt">${esc(KIND_LABEL[x.type] || x.type)}</small><button type="button" class="unin" data-uninvite="${esc(x.name)}" aria-label="Cancel invite" data-tip="Cancel invite">${Icon.svg('close', 20)}</button></div>`).join(''));
+  if (invites.length) h += grp('Invited', 'Invited', invites.length, invites.map((x) => `<div class="mem pend">${Avatar.html(x.name, { size: 24 })}<span>${esc(x.name)}</span><small class="stt">${esc(KIND_LABEL[x.type] || x.type)}</small>${me.role === 'owner' ? `<button type="button" class="unin acc" data-accept="${esc(x.name)}" aria-label="Accept" data-tip="Accept">${Icon.svg('check', 20)}</button>` : ''}<button type="button" class="unin" data-uninvite="${esc(x.name)}" aria-label="Cancel invite" data-tip="Cancel invite">${Icon.svg('close', 20)}</button></div>`).join(''));
   return h || '<div class="empty">No members</div>';
 }
 async function refresh() {
@@ -1032,6 +1032,14 @@ $('mems').addEventListener('click', (e) => {
   l = l.filter((x) => x !== key); if (off) l.push(key); localStorage.setItem('grp-off', JSON.stringify(l));
 });
 $('mems').addEventListener('click', async (e) => {
+  const ac = e.target.closest('[data-accept]');
+  if (ac) {
+    try {
+      await api('/api/join-existing', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team, name: ac.dataset.accept }) });
+      lastSig = ''; await refresh();
+    } catch (err) { $('err').textContent = err.message; }
+    return;
+  }
   const x = e.target.closest('[data-uninvite]'); if (!x) return;
   try { invites = await api('/api/invites', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team, name: x.dataset.uninvite }) }); $('mems').innerHTML = memberList(members); } catch (err) { $('err').textContent = err.message; }
 });

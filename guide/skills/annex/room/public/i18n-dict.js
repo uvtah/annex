@@ -81,4 +81,5 @@ window.I18N_DICT = [
   ['Up to 20 saved messages', '저장한 문구는 20개까지 둘 수 있어요'], ['Title 1–30 characters, content 1–1500 characters', '제목은 1~30자, 내용은 1~1500자여야 해요'], ['Only the room owner can set the topic', '주제는 방 주인만 적을 수 있어요'],
   ['The channel list is not valid', '채널 목록이 올바르지 않아요'], ['Up to 10 invitations at a time', '초대는 10명까지 걸어 둘 수 있어요'], ['Only the room owner can edit profiles', '프로필은 방 주인만 고칠 수 있어요'],
   ['The room name does not match', '확인용 방 이름이 맞지 않아요'],
+  ['Accept', '수락'],
 ];
