@@ -839,3 +839,11 @@ aside .sec{padding-left:calc(8px + var(--pad))}
 html[data-theme="dark"] #to{box-shadow:inset 1px 1px 0 rgba(255,255,255,.4),inset -1px -1px 0 rgba(255,255,255,.12),inset 0 0 16px rgba(255,255,255,.10),0 14px 30px -6px rgba(0,0,0,.7),0 3px 8px rgba(0,0,0,.45)}
 @media (prefers-color-scheme:dark){html:not([data-theme="light"]) #to{box-shadow:inset 1px 1px 0 rgba(255,255,255,.4),inset -1px -1px 0 rgba(255,255,255,.12),inset 0 0 16px rgba(255,255,255,.10),0 14px 30px -6px rgba(0,0,0,.7),0 3px 8px rgba(0,0,0,.45)}}
 #me-av{will-change:transform}
+
+/* 1.1.18 꼬리 없는 말풍선: 방향은 가까운 모서리의 R값을 줄여서 나타낸다 */
+#tip::after{display:none!important}
+#to{left:calc(var(--s4) + 38px);margin-bottom:-12px;--r:11px;--rt:3px;border-radius:var(--r)}
+#to[data-dir="up-right"]{border-bottom-left-radius:var(--rt)}
+#to[data-dir="up-left"]{border-bottom-right-radius:var(--rt)}
+#to[data-dir="down-right"]{border-top-left-radius:var(--rt)}
+#to[data-dir="down-left"]{border-top-right-radius:var(--rt)}
