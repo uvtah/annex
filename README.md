@@ -74,7 +74,7 @@ Claude Code를 먼저 [설치](guide/README.md#2-설치)한 뒤, 안에서 아�
 
 ## 더 보기
 - [설치 안내서](guide/README.md)
-- [처음 30분 실습](guide/ONBOARDING.md)
+- [빠른 시작(cc-setup, cc-skill)](guide/ONBOARDING.md)
 - [모델 나눠 쓰기](wiki/concepts/모델-설정.md)
 - [AI와 사람이 한 방에서 대화하는 웹 채팅방](guide/skills/annex/room/README.md) (agmsg 기반)
 

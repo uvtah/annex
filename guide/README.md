@@ -138,7 +138,7 @@ Claude Code 안에서 아래 두 줄을 한 줄씩 입력합니다.
 </tr>
 </thead>
 <tbody>
-<tr><td nowrap><a href="ONBOARDING.md">처음 30분 실습</a></td><td>연습 폴더에서 한 번 따라 해 보고 싶을 때</td></tr>
+<tr><td nowrap><a href="ONBOARDING.md">빠른 시작</a></td><td>cc-setup과 cc-skill 설정만 10분 안에 따라 하고 싶을 때</td></tr>
 <tr><td nowrap><a href="../wiki/concepts/모델-설정.md">모델 나눠 쓰기</a></td><td>일에 따라 모델을 나누고 싶을 때</td></tr>
 <tr><td nowrap><a href="../wiki/concepts/깃헙-관리.md">GitHub로 프로젝트 관리하기</a></td><td>저장소 규칙을 알고 싶을 때</td></tr>
 <tr><td nowrap><a href="../wiki/concepts/원격-작업.md">휴대폰으로 작업하기</a></td><td>밖에서도 컴퓨터 작업을 시키고 싶을 때</td></tr>
