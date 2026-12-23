@@ -213,6 +213,7 @@ function memberList(ms) {
   for (const x of ms.filter((y) => !y.types.includes('agmsg-app'))) { const k = KIND[x.types[0]] || x.types[0] || 'Other'; (by[k] = by[k] || []).push(x); }
   let h = humans.length ? `<div class="grp">People<span class="c">${humans.length}</span></div>${humans.map(row).join('')}` : '';
   for (const k of Object.keys(by)) h += `<div class="grp">${esc(cap(k))}<span class="c">${by[k].length}</span></div>${by[k].map(row).join('')}`;
+  if (invites.length) h += `<div class="grp">Invited<span class="c">${invites.length}</span></div>${invites.map((x) => `<div class="mem pend">${Avatar.html(x.name, { size: 18 })}<span>${esc(x.name)}</span><small class="stt">${esc(KIND_LABEL[x.type] || x.type)}</small><button type="button" class="unin" data-uninvite="${esc(x.name)}" aria-label="Cancel invite" data-tip="Cancel invite">${Icon.svg('close', 20)}</button></div>`).join('')}`;
   return h || '<div class="empty">No members</div>';
 }
 async function refresh() {
@@ -220,9 +221,9 @@ async function refresh() {
   const t = team;
   try {
     // 서버가 답글의 원글을 찾는 범위(300개)와 맞춘다
-    const [ms, msgs, pn] = await Promise.all([api(`/api/teams/${t}/members`), api(`/api/teams/${t}/messages?limit=300`), api(`/api/pins?team=${t}`).catch(() => pins)]);
+    const [ms, msgs, pn, iv] = await Promise.all([api(`/api/teams/${t}/members`), api(`/api/teams/${t}/messages?limit=300`), api(`/api/pins?team=${t}`).catch(() => pins), api(`/api/invites?team=${t}`).catch(() => invites)]);
     if (t !== team) return;
-    members = ms; pins = pn; drawPins();
+    members = ms; pins = pn; invites = iv; drawPins();
     $('mems').innerHTML = memberList(ms);
     if (!seen) loadSeen(Math.max(0, ...msgs.map((m) => +new Date(m.at))));
     announce(msgs);
@@ -237,7 +238,7 @@ async function refresh() {
 async function pickTeam(t) {
   closeThread(false);
   showView(null);
-  team = t; pins = []; lastSig = ''; members = []; roots = []; seen = null; known = null; $('announce').textContent = ''; closePick(); MAIN.over = false; drawAtts(); $('err').textContent = ''; showTo();
+  team = t; pins = []; invites = []; lastSig = ''; members = []; roots = []; seen = null; known = null; $('announce').textContent = ''; closePick(); MAIN.over = false; drawAtts(); $('err').textContent = ''; showTo();
   $('title').textContent = '#' + t; $('side').classList.remove('open');
   document.querySelectorAll('.ch').forEach((c) => c.classList.toggle('on', c.dataset.t === t));
   localStorage.setItem('team', t);
@@ -803,36 +804,95 @@ lkPop.addEventListener('submit', (e) => {
 lkPop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeLk(true); } });
 document.addEventListener('click', (e) => { if (!lkPop.hidden && !e.composedPath().includes(lkPop)) closeLk(false); });
 
-// ---------- AI 초대 ----------
-// 방에 AI를 넣는 일은 Mac 터미널에서 해야 해서, 방 화면은 Mac의 AI(예: 이미 있는 Claude Code)에게 보낼 요청 글을 만들어 준다
-const inv = document.createElement('div'); inv.id = 'inv'; inv.hidden = true; inv.setAttribute('role', 'dialog'); inv.setAttribute('aria-label', 'Invite AI'); document.body.appendChild(inv);
-let invType = 'claude';
-function invText() {
-  const name = ($('inv-name')?.value || '').trim(), ok = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(name);
-  if (!ok) return '';
-  const helper = members.find((m) => m.types.includes('claude-code'))?.name, codex = invType === 'codex';
-  return `${helper ? '@' + helper : '@<AI 이름>'} 새 AI를 방 ${team}에 넣어 줘. 이름은 ${name}, 종류는 ${codex ? 'Codex' : 'Claude Code'}야.\n1. mkdir -p ~/ai-room/${name}\n2. annex 플러그인의 규칙 파일 만들기를 실행해 줘: bash <annex 플러그인 폴더>/skills/annex/room/rules/make-rules.sh 기본 ~/ai-room/${name} ${me.name}\n3. 새 창은 열기 전에 나한테 물어봐. 허락하면 ~/.config/annex/open-window.sh ai ${codex ? 'codex' : 'claude'} ${name} 를 실행해 줘.\n이것만 하고 다른 건 하지 마. 끝나면 "[확인 필요] ${name} 창이 열렸어요. 그 창에서 ${codex ? '$agmsg' : '/agmsg'}를 입력해 주세요"라고 적어 줘.`;
+// ---------- AI 초대 (슬랙의 "사람 추가"처럼: 고르고 → 목록 확인 → 추가) ----------
+// AI도 멤버다. 방 화면에서는 "초대"까지 걸어 두고(멤버 목록에 Invited로 보임), 실제 가입은 Mac의 AI 창에서 이뤄져서 그 요청 글을 만들어 준다
+let invites = [];
+const inv = document.createElement('div'); inv.id = 'inv'; inv.hidden = true; inv.setAttribute('role', 'dialog'); inv.setAttribute('aria-modal', 'true'); inv.setAttribute('aria-label', 'Add people'); document.body.appendChild(inv);
+let invSel = [], invCands = null, invView = 'pick', invMsg = '';
+const KIND_LABEL = { 'claude-code': 'Claude Code', codex: 'Codex' };
+const nameOk = (n) => /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(n);
+async function loadCands() {
+  try {
+    const teams = (await api('/api/teams')).filter((x) => x !== team), seen = new Set(), out = [];
+    const all = await Promise.all(teams.map((t) => api(`/api/teams/${t}/members`).catch(() => [])));
+    for (const ms of all) for (const m of ms) {
+      const type = m.types.find((x) => KIND_LABEL[x]);
+      if (!type || seen.has(m.name)) continue; seen.add(m.name); out.push({ name: m.name, type, existing: true });
+    }
+    invCands = out;
+  } catch { invCands = []; }
+  if (!inv.hidden && invView === 'pick') invList();
+}
+function invChips() {
+  $('inv-chips').innerHTML = invSel.map((x) => `<span class="inv-chip">${Avatar.html(x.name, { size: 18 })}${esc(x.name)}<button type="button" data-rm="${esc(x.name)}" aria-label="Remove ${esc(x.name)}">${Icon.svg('close', 20)}</button></span>`).join('');
+  const go = $('inv-go'); go.disabled = !invSel.length; go.textContent = invSel.length ? `Add ${invSel.length}` : 'Add';
+}
+function invList() {
+  const q = ($('inv-q').value || '').trim(), ql = q.toLowerCase();
+  const inRoom = [...members.filter((m) => !m.types.includes('agmsg-app')).map((m) => ({ name: m.name, tag: 'In this channel' })), ...invites.map((x) => ({ name: x.name, tag: 'Invited' }))];
+  const taken = new Set([...inRoom.map((x) => x.name), ...invSel.map((x) => x.name)]);
+  const sug = (invCands || []).filter((c) => !taken.has(c.name) && (!ql || c.name.toLowerCase().includes(ql)));
+  const row = (n, small, attr) => `<button type="button" class="inv-row" ${attr}>${Avatar.html(n, { size: 28 })}<span class="inv-n">${esc(n)}</span><small>${esc(small)}</small></button>`;
+  let h = '';
+  if (q && nameOk(q) && !taken.has(q) && !(invCands || []).some((c) => c.name === q)) h += `<div class="inv-new"><span>New AI <b>${esc(q)}</b></span><button type="button" data-new="claude-code">Claude Code</button><button type="button" data-new="codex">Codex</button></div>`;
+  else if (q && !nameOk(q)) h += '<p class="inv-hint">이름은 영문, 숫자, -, _ 만 쓸 수 있어요</p>';
+  if (sug.length) h += `<div class="inv-sec">From your other rooms</div>${sug.map((c) => row(c.name, KIND_LABEL[c.type], `data-add="${esc(c.name)}" data-type="${c.type}"`)).join('')}`;
+  else if (invCands === null) h += '<p class="inv-hint">Loading…</p>';
+  else if (!q) h += '<p class="inv-hint">다른 방에 있는 AI가 없어요. 위 칸에 새 AI 이름을 적어 보세요</p>';
+  const mine = inRoom.filter((x) => !ql || x.name.toLowerCase().includes(ql));
+  if (mine.length) h += `<div class="inv-sec">In this channel · ${mine.length}</div>${mine.map((x) => `<div class="inv-row off">${Avatar.html(x.name, { size: 28 })}<span class="inv-n">${esc(x.name)}</span><small>${x.tag}</small></div>`).join('')}`;
+  $('inv-list').innerHTML = h;
+}
+function invMessage() {
+  const helper = members.find((m) => m.types.includes('claude-code'))?.name;
+  const blocks = invSel.map((x) => {
+    const cmd = x.type === 'codex' ? 'codex' : 'claude', join = x.type === 'codex' ? '$agmsg' : '/agmsg', kind = KIND_LABEL[x.type];
+    return x.existing
+      ? `[${x.name} / ${kind} / 이미 있는 AI]\n1. ~/ai-room/${x.name} 폴더와 규칙 파일은 그대로 둬.\n2. 창은 열기 전에 나한테 물어봐. 허락하면 ~/.config/annex/open-window.sh ai ${cmd} ${x.name} 를 실행해 줘.\n3. 그 창에서 ${join}로 방 ${team}에도 가입하도록 나한테 알려 줘.`
+      : `[${x.name} / ${kind} / 새로 만들기]\n1. mkdir -p ~/ai-room/${x.name}\n2. bash <annex 플러그인 폴더>/skills/annex/room/rules/make-rules.sh 기본 ~/ai-room/${x.name} ${me.name}\n3. 창은 열기 전에 나한테 물어봐. 허락하면 ~/.config/annex/open-window.sh ai ${cmd} ${x.name} 를 실행해 줘.\n4. 그 창에서 ${join}로 방 ${team}에 가입하도록 나한테 알려 줘.`;
+  });
+  return `${helper ? '@' + helper : '@<AI 이름>'} 새 멤버 ${invSel.length}명을 방 ${team}에 넣어 줘. 아래 순서대로, 이것만 하고 다른 건 하지 마.\n\n${blocks.join('\n\n')}\n\n끝나면 "[확인 필요] 창이 열렸어요. 가입해 주세요"라고 적어 줘.`;
+}
+function drawInv() {
+  const head = `<div class="inv-top"><h2>${invView === 'pick' ? `Add people to #${esc(team)}` : 'Invited'}</h2><button type="button" id="inv-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 20)}</button></div>`;
+  if (invView === 'pick') {
+    inv.innerHTML = `${head}<div class="inv-to"><div id="inv-chips"></div><input id="inv-q" placeholder="Search or type a new AI name" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search AI"></div><div id="inv-list" class="inv-scroll"></div><div class="sn-btns inv-foot"><button type="button" id="inv-cancel">Cancel</button><button type="button" id="inv-go" class="sn-save" disabled>Add</button></div>`;
+    invChips(); invList(); $('inv-q').focus();
+  } else {
+    inv.innerHTML = `${head}<p class="inv-hint">${invSel.map((x) => esc(x.name)).join(', ')} 을(를) 초대했어요. 멤버 목록에 <b>Invited</b>로 보이고, AI가 가입하면 멤버가 돼요. 가입은 Mac의 AI 창에서 이뤄져서, 아래 요청 글을 방에 보내 주세요.${invMsg ? ' ' + esc(invMsg) : ''}</p><textarea id="inv-out" rows="10" readonly></textarea><div class="sn-btns inv-foot"><button type="button" id="inv-copy" class="sn-save">Copy</button><button type="button" id="inv-put">입력창에 넣기</button><button type="button" id="inv-done">Done</button></div>`;
+    $('inv-out').value = invMessage();
+  }
 }
 function closeInv() { inv.hidden = true; $('inv-open').setAttribute('aria-expanded', 'false'); }
-function openInv() {
-  inv.innerHTML = `<h2>Invite AI</h2><div class="inv-types" role="group" aria-label="AI type"><button type="button" data-t="claude" aria-pressed="${invType === 'claude'}">Claude Code</button><button type="button" data-t="codex" aria-pressed="${invType === 'codex'}">Codex</button></div><label class="inv-l" for="inv-name">AI name</label><input id="inv-name" maxlength="32" placeholder="reviewer" autocomplete="off" autocapitalize="off" spellcheck="false"><label class="inv-l" for="inv-out">Message to send</label><textarea id="inv-out" rows="9" readonly placeholder="이름을 적으면 보낼 글이 만들어져요"></textarea><p class="inv-h">이 글을 방에 보내면 Mac의 AI가 폴더와 규칙 파일을 만들고, 창을 열기 전에 먼저 물어봐요. 창에서 가입하면 멤버에 보여요.</p><div class="sn-btns"><button type="button" class="sn-save" id="inv-copy">Copy</button><button type="button" id="inv-put">입력창에 넣기</button><button type="button" id="inv-x">Close</button></div>`;
-  inv.hidden = false; $('inv-open').setAttribute('aria-expanded', 'true'); $('inv-name').focus();
-}
-const invDraw = () => { $('inv-out').value = invText(); };
-inv.addEventListener('input', (e) => { if (e.target.id === 'inv-name') invDraw(); });
+function openInv() { invSel = []; invCands = null; invView = 'pick'; invMsg = ''; drawInv(); inv.hidden = false; $('inv-open').setAttribute('aria-expanded', 'true'); loadCands(); }
+inv.addEventListener('input', (e) => { if (e.target.id === 'inv-q') invList(); });
+inv.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeInv(); $('inv-open').focus(); }
+  else if (e.key === 'Enter' && e.target.id === 'inv-q') { e.preventDefault(); const f = $('inv-list').querySelector('[data-add]'); if (f) f.click(); }
+});
 inv.addEventListener('click', async (e) => {
-  const t = e.target.closest('[data-t]'), id = e.target.closest('button')?.id;
-  if (t) { invType = t.dataset.t; inv.querySelectorAll('[data-t]').forEach((b) => b.setAttribute('aria-pressed', String(b === t))); invDraw(); }
-  else if (id === 'inv-x') { closeInv(); $('inv-open').focus(); }
+  const add = e.target.closest('[data-add]'), nw = e.target.closest('[data-new]'), rm = e.target.closest('[data-rm]'), id = e.target.closest('button')?.id;
+  if (add) { invSel.push({ name: add.dataset.add, type: add.dataset.type, existing: true }); $('inv-q').value = ''; invChips(); invList(); $('inv-q').focus(); }
+  else if (nw) { invSel.push({ name: $('inv-q').value.trim(), type: nw.dataset.new, existing: false }); $('inv-q').value = ''; invChips(); invList(); $('inv-q').focus(); }
+  else if (rm) { invSel = invSel.filter((x) => x.name !== rm.dataset.rm); invChips(); invList(); }
+  else if (id === 'inv-x' || id === 'inv-cancel' || id === 'inv-done') { closeInv(); $('inv-open').focus(); }
+  else if (id === 'inv-go' && invSel.length) {
+    const go = $('inv-go'); go.disabled = true;
+    try { for (const x of invSel) invites = await api('/api/invites', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team, name: x.name, type: x.type }) }); } catch (err) { invMsg = err.message; }
+    $('mems').innerHTML = memberList(members); invView = 'done'; drawInv();
+  }
   else if (id === 'inv-copy' || id === 'inv-put') {
-    const text = invText(); if (!text) { $('inv-name').focus(); return; }
+    const text = $('inv-out').value;
     if (id === 'inv-put') { closeInv(); const ta = $('t'); ta.value = text; ta.focus(); ta.dispatchEvent(new Event('input')); }
     else { try { await navigator.clipboard.writeText(text); } catch { $('inv-out').select(); document.execCommand('copy'); } $('inv-copy').textContent = 'Copied'; setTimeout(() => { const c = $('inv-copy'); if (c) c.textContent = 'Copy'; }, 1200); }
   }
 });
-inv.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeInv(); $('inv-open').focus(); } });
 $('inv-open').addEventListener('click', () => { if (inv.hidden) openInv(); else closeInv(); });
 document.addEventListener('click', (e) => { if (!inv.hidden && !e.composedPath().includes(inv) && !e.target.closest('#inv-open')) closeInv(); });
+$('mems').addEventListener('click', async (e) => {
+  const x = e.target.closest('[data-uninvite]'); if (!x) return;
+  try { invites = await api('/api/invites', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team, name: x.dataset.uninvite }) }); $('mems').innerHTML = memberList(members); } catch (err) { $('err').textContent = err.message; }
+});
 
 $('th-close').addEventListener('click', () => closeThread(true));
 $('th-chips').addEventListener('click', (e) => {

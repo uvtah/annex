@@ -324,6 +324,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           const st = readState();
           for (const n of Object.keys(st.bookmarks || {})) st.bookmarks[n] = st.bookmarks[n].filter((b) => b.team !== t);
           if (st.pins) delete st.pins[t];
+          if (st.invites) delete st.invites[t];
           for (const n of Object.keys(st.reads || {})) delete st.reads[n][t];
           if (st.reactions) delete st.reactions[t];
           writeState(st);
@@ -370,6 +371,35 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           else if (!r.gids.includes(gid)) { r.gids.push(gid); if (r.gids.length > 500) r.gids.shift(); }
           writeState(st); cache.delete('act:' + me.name);
           return send(res, 200, { ok: true });
+        }
+        // AI 초대: 방에 넣기로 한 AI(아직 가입 전). 가입해서 멤버가 되면 목록에서 저절로 빠진다
+        if (u.pathname === '/api/invites') {
+          const it = req.method === 'GET' ? u.searchParams.get('team') : null;
+          if (req.method === 'GET') {
+            if (!TEAM_RE.test(String(it))) return send(res, 400, { error: '방을 알 수 없어요' });
+            const have = new Set((await listMembers(it)).map((m) => m.name));
+            const st = readState(); const list = ((st.invites || {})[it] || []).filter((x) => !have.has(x.name));
+            if (list.length !== ((st.invites || {})[it] || []).length) { const f = readState(); f.invites = f.invites || {}; f.invites[it] = list; writeState(f); }
+            return send(res, 200, list);
+          }
+          if (req.method === 'POST' || req.method === 'DELETE') {
+            if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+            const { team: bt, name, type } = JSON.parse((await readBody(req)) || '{}');
+            if (!TEAM_RE.test(String(bt)) || !NAME_RE.test(String(name))) return send(res, 400, { error: '방이나 이름이 올바르지 않아요' });
+            if (!(await listTeams()).includes(bt)) return send(res, 404, { error: '없는 방입니다' });
+            const fresh = readState(); fresh.invites = fresh.invites || {}; let list = fresh.invites[bt] || [];
+            if (req.method === 'DELETE') list = list.filter((x) => x.name !== name);
+            else {
+              if (!['claude-code', 'codex'].includes(type)) return send(res, 400, { error: 'Claude Code나 Codex만 고를 수 있어요' });
+              if ((await listMembers(bt)).some((m) => m.name === name)) return send(res, 400, { error: '이미 방에 있는 이름이에요' });
+              if (list.some((x) => x.name === name)) return send(res, 200, list);
+              if (list.length >= 10) return send(res, 400, { error: '초대는 10명까지 걸어 둘 수 있어요' });
+              list.push({ name, type, by: me.name, at: new Date().toISOString() });
+            }
+            fresh.invites[bt] = list; writeState(fresh);
+            return send(res, 200, list);
+          }
+          return send(res, 405, { error: 'method' });
         }
         // 고정한 글: 방마다 공용(최대 5개). 고정할 때의 글을 같이 저장해서 오래돼도 보인다
         if (u.pathname === '/api/pins') {
