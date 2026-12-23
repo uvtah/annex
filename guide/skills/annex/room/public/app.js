@@ -227,7 +227,7 @@ let stateOf = {};
 function memberList(ms) {
   stateOf = Object.fromEntries(ms.map((x) => [x.name, x.online]));
   const st = (x) => (x.online === true ? 'on' : x.online === false ? 'off' : undefined);
-  const row = (x) => `<div class="mem ${x.online === false ? 'off' : ''}" data-prof="${esc(x.name)}" role="button" tabindex="0" aria-haspopup="dialog">${Avatar.html(x.name, { size: 18, human: x.types.includes('agmsg-app'), status: st(x) })}<span>${esc(x.name)}</span>${statusOf[x.name] ? `<small class="stt work" title="${esc(statusOf[x.name].text)}">${esc(statusOf[x.name].text)}</small>` : x.online === false ? '<small class="stt">Offline</small>' : ''}</div>`;
+  const row = (x) => `<div class="mem ${x.online === false ? 'off' : ''}" data-prof="${esc(x.name)}" role="button" tabindex="0" aria-haspopup="dialog">${Avatar.html(x.name, { size: 24, human: x.types.includes('agmsg-app'), status: st(x) })}<span>${esc(x.name)}</span>${statusOf[x.name] ? `<small class="stt work" title="${esc(statusOf[x.name].text)}">${esc(statusOf[x.name].text)}</small>` : x.online === false ? '<small class="stt">Offline</small>' : ''}</div>`;
   // 내 이름은 보이지 않는다(왼쪽 아래 내 메뉴에서 본다). 다른 사람이 있으면 People 아래에 둔다
   const humans = ms.filter((x) => x.types.includes('agmsg-app') && x.name.toLowerCase() !== (me.name || '').toLowerCase());
   const by = {};
@@ -236,7 +236,7 @@ function memberList(ms) {
   const grp = (key, label, n, body) => { const off = folded.includes(key); return `<div class="grp"><button type="button" class="grp-t" data-grp="${esc(key)}" aria-expanded="${!off}"><span>${esc(label)}</span><span class="n">(${n})</span><span class="chev">${Icon.svg('chev', 20)}</span></button></div><div class="grp-b" ${off ? 'hidden' : ''}>${body}</div>`; };
   let h = humans.length ? grp('People', 'People', humans.length, humans.map(row).join('')) : '';
   for (const k of Object.keys(by)) h += grp(k, cap(k), by[k].length, by[k].map(row).join(''));
-  if (invites.length) h += grp('Invited', 'Invited', invites.length, invites.map((x) => `<div class="mem pend">${Avatar.html(x.name, { size: 18 })}<span>${esc(x.name)}</span><small class="stt">${esc(KIND_LABEL[x.type] || x.type)}</small><button type="button" class="unin" data-uninvite="${esc(x.name)}" aria-label="Cancel invite" data-tip="Cancel invite">${Icon.svg('close', 20)}</button></div>`).join(''));
+  if (invites.length) h += grp('Invited', 'Invited', invites.length, invites.map((x) => `<div class="mem pend">${Avatar.html(x.name, { size: 24 })}<span>${esc(x.name)}</span><small class="stt">${esc(KIND_LABEL[x.type] || x.type)}</small><button type="button" class="unin" data-uninvite="${esc(x.name)}" aria-label="Cancel invite" data-tip="Cancel invite">${Icon.svg('close', 20)}</button></div>`).join(''));
   return h || '<div class="empty">No members</div>';
 }
 async function refresh() {
@@ -275,13 +275,13 @@ let chPrefs = { pinned: [], order: [] }, teamList = [], justDragged = false;
 function sortTeams(list) {
   const idx = (t) => { const k = chPrefs.order.indexOf(t); return k < 0 ? 1e6 : k; };
   const pin = (t) => chPrefs.pinned.includes(t);
-  return list.map((t, n) => [t, n]).sort((x, y) => (pin(x[0]) - pin(y[0])) || (idx(x[0]) - idx(y[0])) || (x[1] - y[1])).map((x) => x[0]);
+  return list.map((t, n) => [t, n]).sort((x, y) => (pin(y[0]) - pin(x[0])) || (idx(x[0]) - idx(y[0])) || (x[1] - y[1])).map((x) => x[0]);
 }
 function drawTeams() {
   const row = (t, i) => { const p = chPrefs.pinned.includes(t); return `<div class="ch-row" data-room="${esc(t)}" data-pin="${p ? 1 : 0}"><button type="button" class="ch ${t === team && !dm ? 'on' : ''}" id="ch-${i}" data-t="${esc(t)}"># ${esc(t)}${p ? `<span class="ch-pin" aria-label="Pinned">${Icon.svg('pin', 20)}</span>` : ''}</button><button type="button" class="ch-more" data-room="${esc(t)}" aria-label="채널 메뉴" aria-describedby="ch-${i}" aria-haspopup="menu" aria-expanded="false">${Icon.svg('more', 20)}</button></div>`; };
   const un = [], pn = [];
   teamList.forEach((t, i) => (chPrefs.pinned.includes(t) ? pn : un).push(row(t, i)));
-  $('chs').innerHTML = (un.join('') + (pn.length ? `<div class="sec sec-cat"><span>Pinned</span><span class="n">${pn.length}</span></div>${pn.join('')}` : '')) || '<div class="meta" style="padding:6px 16px">No channels yet</div>';
+  $('chs').innerHTML = ((pn.length ? `<div class="sec sec-cat"><span>Pinned</span><span class="n">${pn.length}</span></div><div class="pin-grp">${pn.join('')}</div>` : '') + un.join('')) || '<div class="meta" style="padding:6px 16px">No channels yet</div>';
   $('chs').querySelectorAll('.ch').forEach((c) => c.onclick = () => { if (justDragged) return; pickTeam(c.dataset.t); });
   syncHead();
 }
@@ -374,15 +374,31 @@ function showTo() {
   if (av) { av.hidden = !text; if (text && !av.firstChild && me) av.innerHTML = Avatar.html(me.name, { human: true, size: 32 }); }
   if ($('to').dataset.k !== text) { $('to').dataset.k = text; $('to').innerHTML = text ? '<span>' + esc(text) + '</span>' : ''; }
 }
+// 개수 배지: 두 자리까지 원, 99를 넘으면 99+를 작은 글씨로
+function setCount(id, n) { const e = $(id); e.textContent = n > 99 ? '99+' : n || ''; e.classList.toggle('big', n > 99); }
 // 내 아바타 눈 깜빡임: 몇 초마다 눈을 잠깐 납작하게 접는다(CSS 애니메이션 대신 스크립트로 해서 어느 브라우저에서나 보인다)
 (function blinkLoop() {
   const av = $('me-av');
   if (av && !av.hidden) {
     const eyes = av.querySelectorAll('.eye');
     eyes.forEach((e) => e.setAttribute('transform', 'translate(0 3) scale(1 .12) translate(0 -3)'));
-    setTimeout(() => eyes.forEach((e) => e.removeAttribute('transform')), 150);
+    setTimeout(() => eyes.forEach((e) => e.removeAttribute('transform')), 110);
   }
-  setTimeout(blinkLoop, 2200 + Math.random() * 2600);
+  setTimeout(blinkLoop, 1000 + Math.random() * 1800);
+})();
+// 몸 전체가 가끔 아주 살짝 통통 튄다
+(function hopLoop() {
+  const av = $('me-av');
+  if (av && !av.hidden && av.animate) {
+    av.animate([
+      { transform: 'translateY(0) scale(1,1)' },
+      { transform: 'translateY(-3px) scale(.97,1.04)', offset: .3 },
+      { transform: 'translateY(0) scale(1.04,.96)', offset: .55 },
+      { transform: 'translateY(-1px) scale(1,1)', offset: .75 },
+      { transform: 'translateY(0) scale(1,1)' }
+    ], { duration: 560, easing: 'ease-out' });
+  }
+  setTimeout(hopLoop, 2200 + Math.random() * 2200);
 })();
 
 function closePick() {
@@ -1005,7 +1021,7 @@ inv.addEventListener('click', async (e) => {
 });
 $('inv-open').addEventListener('click', () => { if (inv.hidden) openInv(); else closeInv(); });
 $('list').addEventListener('click', (e) => { if (e.target.closest('#empty-inv') && inv.hidden) openInv(); });
-document.addEventListener('click', (e) => { if (!inv.hidden && !e.composedPath().includes(inv) && !e.target.closest('#inv-open, #hd-inv')) closeInv(); });
+document.addEventListener('click', (e) => { if (!inv.hidden && !e.composedPath().includes(inv) && !e.target.closest('#inv-open, #hd-inv, #empty-inv')) closeInv(); });
 $('mems').addEventListener('click', (e) => {
   const g = e.target.closest('[data-grp]'); if (!g) return;
   const key = g.dataset.grp, off = g.getAttribute('aria-expanded') === 'true';
@@ -1138,7 +1154,7 @@ async function toggleMark(t, gid) {
 }
 
 function drawBookmarks() {
-  $('bmcount').textContent = bookmarks.length || '';
+  setCount('bmcount', bookmarks.length);
   if ($('bm').hidden) return;
   const items = bookmarks.filter((b) => !b.pending).sort((x, y) => new Date(y.saved) - new Date(x.saved));
   $('bm-n').textContent = bmLoaded ? `${items.length}` : '';
@@ -1255,7 +1271,7 @@ function preview(body) {
 
 function drawActivity() {
   const unreadN = unreadCount();
-  $('actcount').textContent = unreadN || '';
+  setCount('actcount', unreadN);
   $('actnav').setAttribute('aria-label', unreadN ? `Activity, ${unreadN} unread` : 'Activity');
   if (view !== 'act') return;
   $('tab-unread').textContent = activity ? `Unread ${unreadN}` : 'Unread';
@@ -1644,7 +1660,7 @@ document.addEventListener('click', (e) => { if (!prof.hidden && !e.composedPath(
 function drawDms() {
   $('dms').innerHTML = others().map((x) => {
     const human = x.types.includes('agmsg-app'), on = dm && dm.name === x.name;
-    return `<button type="button" class="ch dm ${on ? 'on' : ''}" data-dm="${esc(x.name)}">${Avatar.html(x.name, { size: 18, human, status: x.online === true ? 'on' : x.online === false ? 'off' : undefined })}<span class="dm-n">${esc(x.name)}</span></button>`;
+    return `<button type="button" class="ch dm ${on ? 'on' : ''}" data-dm="${esc(x.name)}">${Avatar.html(x.name, { size: 24, human, status: x.online === true ? 'on' : x.online === false ? 'off' : undefined })}<span class="dm-n">${esc(x.name)}</span></button>`;
   }).join('');
 }
 function openDm(name) {

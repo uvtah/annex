@@ -154,7 +154,6 @@ html:has(body.page){overflow:auto}
 #nn-ok:disabled{opacity:.5;cursor:default}
 /* 북마크 */
 #actnav{margin-top:8px}
-#bmnav .count{margin-left:auto;font-size:var(--fs-1);opacity:.7}
 #actnav .count{margin-left:auto;background:var(--acc);color:var(--accink);border-radius:8px;font-size:var(--fs-1);padding:0 8px;font-weight:var(--fw-2)}
 #actnav .count:empty{display:none}
 #act{flex:1;overflow-y:auto;padding:8px 0}
@@ -813,3 +812,30 @@ aside .ch-more svg{width:18px;height:18px}
 html[data-theme="dark"] #to{background:linear-gradient(135deg,rgba(255,255,255,.20),rgba(255,255,255,.07));border-color:rgba(255,255,255,.22);color:var(--ink);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(255,255,255,.08),0 10px 30px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.35)}
 @media (prefers-color-scheme:dark){html:not([data-theme="light"]) #to{background:linear-gradient(135deg,rgba(255,255,255,.20),rgba(255,255,255,.07));border-color:rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(255,255,255,.08),0 10px 30px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.35)}}
+
+/* 1.1.16 안쪽 여백 규칙: 위·아래·왼쪽 여백을 같게 한다(모든 화면 공통) */
+:root{--pad:12px}
+aside .ch,aside #actnav,aside #bmnav,aside .ch-add{padding:var(--pad);line-height:16px;min-height:0;height:calc(16px + var(--pad)*2)}
+aside #chs .ch{padding:var(--pad) 40px var(--pad) var(--pad)}
+aside .ch-more{right:14px}
+aside .mem{padding:8px var(--pad);min-height:0}
+aside .sec{padding-left:calc(8px + var(--pad))}
+.act-item,.bm-item{padding:var(--pad)}
+/* 개수 배지: 활동과 북마크가 같은 모양. 두 자리까지 원, 99+는 작은 글씨 */
+#actnav .count,#bmnav .count{margin-left:auto;display:inline-grid;place-items:center;box-sizing:border-box;min-width:22px;width:22px;height:22px;padding:0;border-radius:50%;background:var(--acc);color:var(--accink);font-size:12px;line-height:1;font-weight:var(--fw-2);opacity:1}
+#actnav .count.big,#bmnav .count.big{font-size:9px;letter-spacing:-.03em}
+#actnav .count:empty,#bmnav .count:empty{display:none}
+.ch.on .count{background:var(--accink)!important;color:var(--acc)!important}
+/* 고정됨: 채널의 하위 분류(맨 위, 들여쓰기) */
+#chs .sec-cat{padding-left:calc(8px + var(--pad) + 16px);padding-top:var(--s2)}
+#chs .pin-grp{margin-left:16px}
+#chs .pin-grp .ch-row .ch{margin-left:8px}
+/* 멤버가 없는 채널 안내: 왼쪽 정렬 */
+.empty.cta{align-items:flex-start;justify-content:flex-start;text-align:left;padding:var(--s5) var(--s5)}
+#list>.empty.cta{flex:none}
+/* 상태 말풍선: 레퍼런스 모서리(높이의 약 0.3배), 아래 입력줄과 겹침, 리퀴드 글래스 그림자 */
+#to{height:36px;box-sizing:border-box;display:flex;align-items:center;padding:0 14px;border-radius:11px;margin-bottom:-20px;
+  box-shadow:inset 1px 1px 0 rgba(255,255,255,.95),inset -1px -1px 0 rgba(255,255,255,.4),inset 0 0 18px rgba(255,255,255,.55),inset 0 -8px 14px rgba(140,185,255,.20),0 14px 30px -6px rgba(30,60,130,.28),0 3px 8px rgba(30,60,130,.14),0 0 0 .5px rgba(30,60,130,.12)}
+html[data-theme="dark"] #to{box-shadow:inset 1px 1px 0 rgba(255,255,255,.4),inset -1px -1px 0 rgba(255,255,255,.12),inset 0 0 16px rgba(255,255,255,.10),0 14px 30px -6px rgba(0,0,0,.7),0 3px 8px rgba(0,0,0,.45)}
+@media (prefers-color-scheme:dark){html:not([data-theme="light"]) #to{box-shadow:inset 1px 1px 0 rgba(255,255,255,.4),inset -1px -1px 0 rgba(255,255,255,.12),inset 0 0 16px rgba(255,255,255,.10),0 14px 30px -6px rgba(0,0,0,.7),0 3px 8px rgba(0,0,0,.45)}}
+#me-av{will-change:transform}
