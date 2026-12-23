@@ -211,9 +211,11 @@ function memberList(ms) {
   const humans = ms.filter((x) => x.types.includes('agmsg-app') && x.name.toLowerCase() !== (me.name || '').toLowerCase());
   const by = {};
   for (const x of ms.filter((y) => !y.types.includes('agmsg-app'))) { const k = KIND[x.types[0]] || x.types[0] || 'Other'; (by[k] = by[k] || []).push(x); }
-  let h = humans.length ? `<div class="grp">People<span class="c">${humans.length}</span></div>${humans.map(row).join('')}` : '';
-  for (const k of Object.keys(by)) h += `<div class="grp">${esc(cap(k))}<span class="c">${by[k].length}</span></div>${by[k].map(row).join('')}`;
-  if (invites.length) h += `<div class="grp">Invited<span class="c">${invites.length}</span></div>${invites.map((x) => `<div class="mem pend">${Avatar.html(x.name, { size: 18 })}<span>${esc(x.name)}</span><small class="stt">${esc(KIND_LABEL[x.type] || x.type)}</small><button type="button" class="unin" data-uninvite="${esc(x.name)}" aria-label="Cancel invite" data-tip="Cancel invite">${Icon.svg('close', 20)}</button></div>`).join('')}`;
+  const folded = (() => { try { return JSON.parse(localStorage.getItem('grp-off') || '[]'); } catch { return []; } })();
+  const grp = (key, label, n, body) => { const off = folded.includes(key); return `<div class="grp"><button type="button" class="grp-t" data-grp="${esc(key)}" aria-expanded="${!off}"><span>${esc(label)}</span><span class="n">(${n})</span><span class="chev">${Icon.svg('chev', 20)}</span></button></div><div class="grp-b" ${off ? 'hidden' : ''}>${body}</div>`; };
+  let h = humans.length ? grp('People', 'People', humans.length, humans.map(row).join('')) : '';
+  for (const k of Object.keys(by)) h += grp(k, cap(k), by[k].length, by[k].map(row).join(''));
+  if (invites.length) h += grp('Invited', 'Invited', invites.length, invites.map((x) => `<div class="mem pend">${Avatar.html(x.name, { size: 18 })}<span>${esc(x.name)}</span><small class="stt">${esc(KIND_LABEL[x.type] || x.type)}</small><button type="button" class="unin" data-uninvite="${esc(x.name)}" aria-label="Cancel invite" data-tip="Cancel invite">${Icon.svg('close', 20)}</button></div>`).join(''));
   return h || '<div class="empty">No members</div>';
 }
 async function refresh() {
@@ -223,7 +225,7 @@ async function refresh() {
     // 서버가 답글의 원글을 찾는 범위(300개)와 맞춘다
     const [ms, msgs, pn, iv] = await Promise.all([api(`/api/teams/${t}/members`), api(`/api/teams/${t}/messages?limit=300`), api(`/api/pins?team=${t}`).catch(() => pins), api(`/api/invites?team=${t}`).catch(() => invites)]);
     if (t !== team) return;
-    members = ms; pins = pn; invites = iv; drawPins();
+    members = ms; $('t').placeholder = 'Message #' + t; pins = pn; invites = iv; drawPins();
     $('mems').innerHTML = memberList(ms);
     if (!seen) loadSeen(Math.max(0, ...msgs.map((m) => +new Date(m.at))));
     announce(msgs);
@@ -248,7 +250,7 @@ async function pickTeam(t) {
 async function loadTeams(extra) {
   const teams = await api('/api/teams');
   if (extra && !teams.includes(extra)) teams.push(extra);
-  $('chs').innerHTML = teams.map((t, i) => `<div class="ch-row"><button type="button" class="ch ${t === team ? 'on' : ''}" id="ch-${i}" data-t="${esc(t)}"># ${esc(t)}</button>${me.role === 'owner' ? `<button type="button" class="ch-more" data-room="${esc(t)}" aria-label="방 메뉴" aria-describedby="ch-${i}" aria-haspopup="menu" aria-expanded="false">${Icon.svg('more', 24)}</button>` : ''}</div>`).join('') || '<div class="meta" style="padding:6px 16px">No channels yet. Create one with +</div>';
+  $('chs').innerHTML = teams.map((t, i) => `<div class="ch-row"><button type="button" class="ch ${t === team ? 'on' : ''}" id="ch-${i}" data-t="${esc(t)}"># ${esc(t)}</button>${me.role === 'owner' ? `<button type="button" class="ch-more" data-room="${esc(t)}" aria-label="방 메뉴" aria-describedby="ch-${i}" aria-haspopup="menu" aria-expanded="false">${Icon.svg('more', 20)}</button>` : ''}</div>`).join('') || '<div class="meta" style="padding:6px 16px">No channels yet. Create one with +</div>';
   $('chs').querySelectorAll('.ch').forEach((c) => c.onclick = () => pickTeam(c.dataset.t));
   return teams;
 }
@@ -456,7 +458,8 @@ let attId = 0;
 const MAIN = { key: () => team, box: 'atts', note: 'att-note', photo: 'photo', over: false };
 const TH = { key: () => (openGid ? team + '#' + openGid : null), box: 'th-atts', note: 'th-att-note', photo: 'rphoto', over: false };
 const attsOf = (k) => (k && attachments.get(k)) || [];
-const syncSend = () => { document.querySelector('button.send').disabled = sending || attsOf(team).some((x) => x.status !== 'done'); };
+const syncSend = () => { const ats = attsOf(team); document.querySelector('button.send').disabled = sending || ats.some((x) => x.status !== 'done') || (!$('t').value.trim() && !ats.length); };
+$('t').addEventListener('input', syncSend); syncSend();
 
 function showAttNote(sc = MAIN) {
   const list = attsOf(sc.key());
@@ -889,6 +892,13 @@ inv.addEventListener('click', async (e) => {
 });
 $('inv-open').addEventListener('click', () => { if (inv.hidden) openInv(); else closeInv(); });
 document.addEventListener('click', (e) => { if (!inv.hidden && !e.composedPath().includes(inv) && !e.target.closest('#inv-open')) closeInv(); });
+$('mems').addEventListener('click', (e) => {
+  const g = e.target.closest('[data-grp]'); if (!g) return;
+  const key = g.dataset.grp, off = g.getAttribute('aria-expanded') === 'true';
+  g.setAttribute('aria-expanded', String(!off)); g.parentElement.nextElementSibling.hidden = off;
+  let l = []; try { l = JSON.parse(localStorage.getItem('grp-off') || '[]'); } catch {}
+  l = l.filter((x) => x !== key); if (off) l.push(key); localStorage.setItem('grp-off', JSON.stringify(l));
+});
 $('mems').addEventListener('click', async (e) => {
   const x = e.target.closest('[data-uninvite]'); if (!x) return;
   try { invites = await api('/api/invites', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team, name: x.dataset.uninvite }) }); $('mems').innerHTML = memberList(members); } catch (err) { $('err').textContent = err.message; }
