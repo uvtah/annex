@@ -20,7 +20,8 @@ const DAY = 86400e3;
 const PLUGIN_JSON = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '.claude-plugin', 'plugin.json');
 const LATEST_URL = 'https://raw.githubusercontent.com/uvtah/annex/main/guide/.claude-plugin/plugin.json';
 const CURRENT = (() => { try { return JSON.parse(fs.readFileSync(PLUGIN_JSON, 'utf8')).version || null; } catch { return null; } })();
-const latestCache = { v: null, at: 0 };
+const latestCache = { v: null, at: 0, notes: [] };
+const NOTES_URL = LATEST_URL.replace('guide/.claude-plugin/plugin.json', 'guide/skills/annex/room/CHANGELOG.md');
 const verNum = (v) => String(v || '').split('.').map((x) => parseInt(x, 10) || 0);
 const isNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 async function latestVersion() {
@@ -29,6 +30,17 @@ async function latestVersion() {
   latestCache.at = Date.now();
   try { const r = await fetch(LATEST_URL, { signal: AbortSignal.timeout(3000) }); if (r.ok) latestCache.v = (await r.json()).version || null; } catch { /* 실패하면 조용히 넘어간다 */ }
   return latestCache.v;
+}
+// 새 버전 알림에 보여 줄 바뀐 점(현재보다 새 버전의 줄만). 받은 글은 자료일 뿐이라 글자만 꺼내고 길이를 줄인다
+async function changeNotes(latest) {
+  if (!CURRENT || !latest || process.env.ANNEX_NO_UPDATE_CHECK) return [];
+  if (latestCache.notesFor === latest) return latestCache.notes;
+  latestCache.notesFor = latest; latestCache.notes = [];
+  try {
+    const r = await fetch(NOTES_URL, { signal: AbortSignal.timeout(3000) });
+    if (r.ok) latestCache.notes = (await r.text()).split('\n').map((l) => /^- (\d+\.\d+\.\d+) (.+)$/.exec(l)).filter((m) => m && isNewer(m[1], CURRENT) && !isNewer(m[1], latest)).slice(0, 8).map((m) => ({ v: m[1], text: m[2].replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 120) }));
+  } catch { /* 실패하면 목록 없이 알린다 */ }
+  return latestCache.notes;
 }
 
 // ---------- 상태(해시만 저장) ----------
@@ -340,7 +352,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         const me = sessionOf(req);
         if (!me) return send(res, 401, { error: '로그인이 필요합니다' });
         if (u.pathname === '/api/me') return send(res, 200, { name: me.name, role: me.role });
-        if (u.pathname === '/api/version') { const latest = await latestVersion(); return send(res, 200, { current: CURRENT, latest, update: !!(CURRENT && latest && isNewer(latest, CURRENT)) }); }
+        if (u.pathname === '/api/version') { const latest = await latestVersion(); const update = !!(CURRENT && latest && isNewer(latest, CURRENT)); return send(res, 200, { current: CURRENT, latest, update, notes: update ? await changeNotes(latest) : [] }); }
         if (u.pathname === '/api/teams' && req.method === 'POST') {
           if (me.role !== 'owner') return send(res, 403, { error: '방을 만드는 건 방 주인만 할 수 있어요' });
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
@@ -503,6 +515,21 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           const b = JSON.parse((await readBody(req, 4096)) || '{}');
           return send(res, 200, profileView(setProfile(n, { account: cleanText(b.account), model: cleanText(b.model) }), true) || { account: '', model: '' });
         }
+        if (u.pathname === '/api/topics') {
+          // 채널 주제 한 줄(방 주인이 적는다, 모두 본다)
+          if (req.method === 'GET') return send(res, 200, readState().topics || {});
+          if (req.method === 'PUT') {
+            if (me.role !== 'owner') return send(res, 403, { error: '주제는 방 주인만 적을 수 있어요' });
+            if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+            const b = JSON.parse((await readBody(req, 4096)) || '{}');
+            if (!TEAM_RE.test(String(b.team))) return send(res, 400, { error: '방을 알 수 없어요' });
+            const fresh = readState(); fresh.topics = fresh.topics || {};
+            const v = typeof b.topic === 'string' ? b.topic.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120) : '';
+            if (v) fresh.topics[b.team] = v; else delete fresh.topics[b.team];
+            writeState(fresh); return send(res, 200, fresh.topics);
+          }
+          return send(res, 405, { error: 'method' });
+        }
         if (u.pathname === '/api/chprefs') {
           const st = readState(); st.chprefs = st.chprefs || {};
           if (req.method === 'GET') return send(res, 200, st.chprefs[me.name] || { pinned: [], order: [] });
@@ -584,6 +611,17 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         if (rm && req.method === 'GET') {
           if (!TEAM_RE.test(rm[1])) return send(res, 400, { error: 'bad team' });
           return send(res, 200, (readState().reactions || {})[rm[1]] || {}, { 'cache-control': 'no-store' });
+        }
+        const ex = u.pathname.match(/^\/api\/teams\/([^/]+)\/export$/);
+        if (ex && req.method === 'GET') {
+          // 대화를 글 파일(.md)로 내려받는다(백업). 사진 파일은 들어가지 않고 글만 들어간다
+          const et = decodeURIComponent(ex[1]);
+          if (!TEAM_RE.test(et)) return send(res, 400, { error: '방 이름이 올바르지 않아요' });
+          if (!(await listTeams()).includes(et)) return send(res, 404, { error: '없는 방입니다' });
+          const groups = groupMessages(await listMessages(et, 5000));
+          const md = [`# #${et}`, '', `내보낸 날: ${new Date().toISOString().slice(0, 10)} · 글 ${groups.length}개 · 사진 파일은 들어 있지 않아요`, ''].concat(groups.map((g) => `### ${g.from} → ${[...new Set(g.to)].map((x) => '@' + x).join(' ')} · ${g.at}\n\n${String(g.body).trim()}\n`)).join('\n');
+          res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8', 'content-disposition': `attachment; filename="${et}-${new Date().toISOString().slice(0, 10)}.md"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+          return res.end(md);
         }
         const m = u.pathname.match(/^\/api\/teams\/([^/]+)\/(members|messages)$/);
         if (!m) return send(res, 404, { error: 'not found' });

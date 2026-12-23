@@ -721,3 +721,26 @@ form.compose button,form.compose a,form.compose input{cursor:pointer}
 .brand #collapse,header #hd-tools button:last-child,header #hd-tools .ch-more,.me-foot #phone{margin-right:-8px}
 .tools{right:8px}
 .bundle .new{background:none;padding:0;color:var(--new)}
+
+/* 새 버전 알림 */
+#upd{padding:0;font-size:var(--fs-2)}
+.upd-row{display:flex;align-items:center;gap:var(--s3);min-height:48px;padding:var(--s2) var(--s4);flex-wrap:wrap}
+.upd-row>span:first-child{flex:1;min-width:200px}
+.upd-btns{display:flex;gap:var(--s2);margin-left:auto}
+.upd-btns button{height:32px;padding:0 var(--s3);border:1px solid var(--line);border-radius:var(--r-md);background:var(--card);color:var(--ink);font-size:var(--fs-1);cursor:pointer}
+.upd-btns button:hover{background:var(--hover)}
+.upd-btns button.primary{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:var(--fw-2)}
+.upd-btns button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.upd-notes{margin:0;padding:0 var(--s4) var(--s3) var(--s4);list-style:none;display:grid;gap:var(--s1);font-size:var(--fs-1)}
+.upd-notes b{font-weight:var(--fw-2)}
+
+/* 채널 주제 한 줄 */
+#topic{border-bottom:1px solid var(--line);padding:0 var(--s4);min-height:40px;display:flex;align-items:center}
+#topic[hidden]{display:none}
+#topic button{background:none;border:0;padding:0;font-size:var(--fs-2);color:var(--dim);text-align:left;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;height:40px}
+#topic button:disabled{cursor:default}
+#topic button.empty-t{color:var(--dim);opacity:.8}
+#topic button:not(:disabled):hover{color:var(--ink)}
+#topic input{flex:1;height:32px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--bg);color:var(--ink);padding:0 var(--s3);font:inherit;font-size:var(--fs-2);outline:none}
+#topic input:focus{border-color:var(--acc)}
+#topic button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}

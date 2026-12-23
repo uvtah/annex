@@ -1,7 +1,7 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 let me = null, team = null, members = [], lastSig = '', query = '';
-let reacts = {}, statusOf = {}; // 이모지 반응(글 번호 → 이모지 → 이름들), AI 작업 상태(이름 → {text, at})
+let reacts = {}, statusOf = {}, topics = {}, topicEdit = false; // 이모지 반응(글 번호 → 이모지 → 이름들), AI 작업 상태(이름 → {text, at})
 let dm = null; // 개인 채팅 보기: { name, tab }. 지금 채널에서 그 사람과 주고받은 글만 모아 본다
 const KIND = { 'claude-code': 'claude', codex: 'codex', gemini: 'gemini', antigravity: 'agy', copilot: 'copilot', opencode: 'opencode' };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -243,11 +243,11 @@ async function refresh() {
   const t = team;
   try {
     // 서버가 답글의 원글을 찾는 범위(300개)와 맞춘다
-    const [ms, msgs, pn, iv, rx, stt] = await Promise.all([api(`/api/teams/${t}/members`), api(`/api/teams/${t}/messages?limit=300`), api(`/api/pins?team=${t}`).catch(() => pins), api(`/api/invites?team=${t}`).catch(() => invites), api(`/api/reactions?team=${t}`).catch(() => reacts), api('/api/status').catch(() => statusOf)]);
+    const [ms, msgs, pn, iv, rx, stt, tp] = await Promise.all([api(`/api/teams/${t}/members`), api(`/api/teams/${t}/messages?limit=300`), api(`/api/pins?team=${t}`).catch(() => pins), api(`/api/invites?team=${t}`).catch(() => invites), api(`/api/reactions?team=${t}`).catch(() => reacts), api('/api/status').catch(() => statusOf), api('/api/topics').catch(() => topics)]);
     if (t !== team) return;
-    members = ms; $('t').placeholder = dm ? 'Message @' + dm.name : 'Message #' + t; pins = pn; invites = iv; reacts = rx; statusOf = stt; drawPins();
+    members = ms; $('t').placeholder = dm ? 'Message @' + dm.name : 'Message #' + t; pins = pn; invites = iv; reacts = rx; statusOf = stt; topics = tp; drawPins(); drawTopic();
     $('mems').innerHTML = memberList(ms);
-    drawDms(); drawDmBar(); if (!inv.hidden && invView === 'done') drawInv();
+    drawDms(); drawDmBar(); drawUpd(); if (!inv.hidden && invView === 'done') drawInv();
     if (!seen) loadSeen(Math.max(0, ...msgs.map((m) => +new Date(m.at))));
     announce(msgs);
     roots = threadsOf(msgs);
@@ -319,7 +319,7 @@ async function loadTeams(extra) {
 
 async function boot() {
   me = await api('/api/me');
-  api('/api/version').then((v) => { if (v.update) { const b = $('upd'); b.textContent = `새 버전(${v.latest})이 있어요. Claude Code에서 "방 업데이트해 줘"라고 말하세요. 서버를 다시 켜야 적용돼요. (지금 ${v.current})`; b.hidden = false; } }).catch(() => {});
+  checkUpdate();
   $('who').innerHTML = `${Avatar.html(me.name, { size: 22, human: true })}<span>${esc(me.name)}</span>`;
   $('who').setAttribute('aria-label', `${me.name}, my account`);
   const teams = await loadTeams();
@@ -1132,6 +1132,7 @@ function showView(v) {
     if (v === name) $(nav).setAttribute('aria-current', 'page'); else $(nav).removeAttribute('aria-current');
   }
   $('act-confirm').hidden = true;
+  if (typeof drawTopic === 'function') drawTopic();
 }
 function enterView(v, title) {
   closeThread(false); closePick();
@@ -1437,13 +1438,14 @@ function openRoomMenu(btn) {
   const t = btn.dataset.room, row = btn.parentElement, pinned = row.dataset.pin === '1';
   const sib = [...$('chs').querySelectorAll(`.ch-row[data-pin="${row.dataset.pin}"]`)], k = sib.indexOf(row);
   const item = (act, label, off) => `<button type="button" role="menuitem" data-act="${act}" ${off ? 'disabled' : ''}>${label}</button>`;
-  btn.insertAdjacentHTML('afterend', `<div id="ch-menu" role="menu">${item('pin', pinned ? 'Unpin channel' : 'Pin channel')}${item('up', 'Move up', k === 0)}${item('down', 'Move down', k === sib.length - 1)}${me.role === 'owner' ? item('del', '방 삭제').replace('<button ', '<button class="danger" ') : ''}</div>`);
+  btn.insertAdjacentHTML('afterend', `<div id="ch-menu" role="menu">${item('pin', pinned ? 'Unpin channel' : 'Pin channel')}${item('up', 'Move up', k === 0)}${item('down', 'Move down', k === sib.length - 1)}${item('export', 'Export chat')}${me.role === 'owner' ? item('del', '방 삭제').replace('<button ', '<button class="danger" ') : ''}</div>`);
   btn.setAttribute('aria-expanded', 'true');
   const menu = $('ch-menu');
   menu.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (b.dataset.act === 'del') return openDelete(t);
     closeRoomMenu(false);
+    if (b.dataset.act === 'export') { const l = document.createElement('a'); l.href = `/api/teams/${encodeURIComponent(t)}/export`; l.download = ''; document.body.appendChild(l); l.click(); l.remove(); return; }
     const rows = [...$('chs').querySelectorAll('.ch-row')];
     if (b.dataset.act === 'pin') { row.dataset.pin = pinned ? '0' : '1'; const rest = rows.filter((r) => r !== row); const last = [...rest].reverse().find((r) => r.dataset.pin === row.dataset.pin); $('chs').insertBefore(row, last ? last.nextSibling : null); }
     else if (b.dataset.act === 'up') $('chs').insertBefore(row, sib[k - 1]);
@@ -1616,7 +1618,7 @@ function openDm(name) {
   $('title').textContent = '@' + name; $('err').textContent = ''; $('side').classList.remove('open'); syncHead();
   if (!new RegExp('@' + name + '(?![A-Za-z0-9_-])').test(ta.value)) ta.value = '@' + name + ' ' + ta.value;
   $('t').placeholder = 'Message @' + name;
-  drawDms(); drawDmBar(); render(); showTo();
+  drawDms(); drawDmBar(); render(); showTo(); drawTopic();
   ta.focus();
 }
 function drawDmBar() {
@@ -1676,3 +1678,66 @@ async function toggleReact(gid, emoji) {
 
 // 입력줄 빈 곳을 눌러도 글을 쓸 수 있게 한다(바 전체가 입력 영역)
 $('f').addEventListener('click', (e) => { if (!e.target.closest('button, a, input, textarea, #pick')) ta.focus(); });
+
+// ---------- 새 버전 알림 ----------
+// 몰래 업데이트하지 않는다. 알려 주고, 방 주인이 누르면 도우미 AI에게 업데이트 요청을 보낸다(서버를 다시 켜는 건 AI가 한다)
+let updInfo = null, updStep = 'info', updOpen = false;
+const laterKey = () => 'upd-later';
+function snoozed(v) { try { const s = JSON.parse(localStorage.getItem(laterKey())); return !!s && s.v === v && s.until > Date.now(); } catch { return false; } }
+async function checkUpdate() {
+  try { const v = await api('/api/version'); updInfo = v.update && !snoozed(v.latest) ? v : null; } catch { updInfo = null; }
+  drawUpd();
+}
+function drawUpd() {
+  const b = $('upd');
+  if (!updInfo) { b.hidden = true; b.innerHTML = ''; return; }
+  const v = updInfo, owner = me && me.role === 'owner';
+  const helper = members.find((m) => m.types.includes('claude-code'))?.name;
+  const busy = Object.keys(statusOf);
+  const notes = v.notes?.length ? `<ul class="upd-notes">${v.notes.map((n) => `<li><b>${esc(n.v)}</b> ${esc(n.text)}</li>`).join('')}</ul>` : '';
+  let body;
+  if (updStep === 'confirm') {
+    body = `<span>서버를 다시 켜면 AI가 하던 일이 잠깐 끊길 수 있어요.${busy.length ? ` 지금 작업 중: <b>${esc(busy.join(', '))}</b>.` : ''} ${esc(helper)}에게 업데이트를 요청할까요?</span><span class="upd-btns"><button type="button" data-u="cancel">Cancel</button><button type="button" data-u="send" class="primary">Send request</button></span>`;
+  } else if (updStep === 'sent') {
+    body = `<span>${esc(helper)}에게 요청을 보냈어요. 끝나면 ${esc(helper)}가 알려 줘요. 서버가 다시 켜지면 이 화면을 새로고침해 주세요.</span><span class="upd-btns"><button type="button" data-u="later">Close</button></span>`;
+  } else {
+    body = `<span>새 버전 <b>${esc(v.latest)}</b>이 있어요 (지금 ${esc(v.current)}).${owner ? '' : ' 방 주인이 업데이트해요.'}</span><span class="upd-btns">${notes ? `<button type="button" data-u="notes" aria-expanded="${updOpen}">What's new</button>` : ''}<button type="button" data-u="later">Later</button>${owner ? (helper ? '<button type="button" data-u="update" class="primary">Update</button>' : '') : ''}</span>`;
+  }
+  const html = `<div class="upd-row">${body}</div>${updOpen && updStep === 'info' ? notes : ''}`;
+  if (b.innerHTML !== html || b.hidden) { b.innerHTML = html; b.hidden = false; }
+}
+$('upd').addEventListener('click', async (e) => {
+  const u = e.target.closest('[data-u]')?.dataset.u; if (!u) return;
+  const helper = members.find((m) => m.types.includes('claude-code'))?.name;
+  if (u === 'notes') { updOpen = !updOpen; drawUpd(); }
+  else if (u === 'later') { try { localStorage.setItem(laterKey(), JSON.stringify({ v: updInfo.latest, until: Date.now() + 24 * 3600e3 })); } catch {} updInfo = null; updStep = 'info'; drawUpd(); }
+  else if (u === 'update') { updStep = 'confirm'; drawUpd(); }
+  else if (u === 'cancel') { updStep = 'info'; drawUpd(); }
+  else if (u === 'send' && helper && team) {
+    const msg = `@${helper} annex를 최신 버전으로 업데이트해 줘. 순서는 이래. 1) 지금 플러그인 버전을 알려 줘. 2) 최신 버전으로 업데이트해 줘. 3) 방 서버를 다시 시작해 줘(다른 AI가 일하는 중이면 끝날 때까지 기다리거나 나한테 먼저 물어봐). 4) 새 버전이 ${updInfo.latest}인지 확인해서 알려 줘. 끝나면 "서버 업데이트 끝"이라고 적어 줘.`;
+    try { await api(`/api/teams/${team}/messages`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ body: msg }) }); updStep = 'sent'; refresh(); } catch (er) { $('err').textContent = er.message; updStep = 'info'; }
+    drawUpd();
+  }
+});
+
+// ---------- 채널 주제 ----------
+function drawTopic() {
+  const b = $('topic'), t = team && !dm && !view ? (topics[team] || '') : null;
+  const owner = me && me.role === 'owner';
+  if (t === null || (!t && !owner)) { b.hidden = true; b.innerHTML = ''; return; }
+  if (topicEdit && owner) { if (!b.querySelector('input')) { b.innerHTML = '<input id="topic-in" maxlength="120" autocomplete="off" aria-label="Channel topic" placeholder="What is this channel for?">'; $('topic-in').value = t; $('topic-in').focus(); } b.hidden = false; return; }
+  const html = t ? `<button type="button" id="topic-b" ${owner ? '' : 'disabled'} title="${owner ? 'Edit topic' : ''}">${esc(t)}</button>` : '<button type="button" id="topic-b" class="empty-t">Add a topic</button>';
+  if (b.innerHTML !== html) b.innerHTML = html;
+  b.hidden = false;
+}
+$('topic').addEventListener('click', (e) => { if (e.target.closest('#topic-b') && me.role === 'owner') { topicEdit = true; $('topic').innerHTML = ''; drawTopic(); } });
+$('topic').addEventListener('keydown', async (e) => {
+  if (e.target.id !== 'topic-in') return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); topicEdit = false; $('topic').innerHTML = ''; drawTopic(); }
+  else if (e.key === 'Enter') {
+    e.preventDefault();
+    try { topics = await api('/api/topics', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team, topic: e.target.value }) }); } catch (er) { $('err').textContent = er.message; }
+    topicEdit = false; $('topic').innerHTML = ''; drawTopic();
+  }
+});
+$('topic').addEventListener('focusout', (e) => { if (e.target.id === 'topic-in') setTimeout(() => { if (topicEdit && !$('topic').contains(document.activeElement)) { topicEdit = false; $('topic').innerHTML = ''; drawTopic(); } }, 0); });

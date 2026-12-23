@@ -211,6 +211,12 @@ try {
   r = await fetch(base + '/api/status', J(b.cookie)); assert.equal((await r.json()).helperx.text, '리뷰 중'); pass('AI 작업 상태가 보인다');
   assert.equal(spawnSync('node', [SRV, 'status', 'clear', 'helperx'], { env }).status, 0);
   r = await fetch(base + '/api/status', J(b.cookie)); assert.deepEqual(await r.json(), {}); pass('작업 상태를 지운다');
+  // 채널 주제, 대화 내보내기
+  r = await fetch(base + '/api/topics', { method: 'PUT', ...J(a.cookie), body: JSON.stringify({ team, topic: '이 방은 시험용이에요\n끝' }) }); assert.equal((await r.json())[team], '이 방은 시험용이에요 끝'); pass('주인이 채널 주제를 적는다');
+  r = await fetch(base + '/api/topics', { method: 'PUT', ...J(b.cookie), body: JSON.stringify({ team, topic: 'x' }) }); assert.equal(r.status, 403); pass('멤버는 주제를 못 바꾼다');
+  r = await fetch(base + '/api/topics', J(b.cookie)); assert.equal((await r.json())[team], '이 방은 시험용이에요 끝'); pass('모두 주제를 본다');
+  r = await fetch(`${base}/api/teams/${team}/export`, J(b.cookie)); assert.equal(r.status, 200); assert.match(r.headers.get('content-disposition'), /attachment; filename="/); assert.match(await r.text(), new RegExp('^# #' + team)); pass('대화를 파일로 내려받는다');
+  r = await fetch(`${base}/api/teams/BAD%20NAME/export`, J(b.cookie)); assert.equal(r.status, 400); pass('엉뚱한 방 이름은 내보내기 거부');
   r = await fetch(base + '/fonts/ui-latin-1.woff2', J(a.cookie)); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'font/woff2'); assert.match(r.headers.get('cache-control'), /immutable/); pass('글꼴 파일을 길게 보관하도록 내려 줌');
   r = await fetch(`${base}/..%2fserver.mjs`, J(a.cookie)); assert.notEqual(r.status, 200); pass('정적 파일 경로 탈출 거부');
   execFileSync('node', [SRV, 'revoke', 'liam'], { env, stdio: 'ignore' });
