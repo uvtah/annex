@@ -803,7 +803,13 @@ aside .ch-more svg{width:18px;height:18px}
 /* 1.1.14 글 쓰는 중: 내 아바타(눈 깜빡임)와 상태 말풍선 */
 #me-av{flex:none;align-self:flex-end;width:32px;height:32px;margin:2px 0}
 #me-av[hidden]{display:none}
-#me-av .eye{transform-box:fill-box;transform-origin:center;animation:avatar-blink 3.6s ease-in-out infinite}
-@keyframes avatar-blink{0%,90%,100%{transform:scaleY(1)}94%{transform:scaleY(.12)}}
-@media (prefers-reduced-motion:reduce){#me-av .eye{animation:none}}
-#to{background:var(--hover);border-radius:12px;padding:6px var(--s3);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+
+/* 1.1.15 상태 말풍선: 리퀴드 글래스(뒤가 비치고 흐려지는 유리), 맨 위 층 */
+#to{z-index:30;gap:0;padding:8px 14px;border-radius:18px;color:var(--ink);font-weight:var(--fw-2);
+  background:linear-gradient(135deg,rgba(255,255,255,.62),rgba(255,255,255,.28));
+  -webkit-backdrop-filter:blur(16px) saturate(190%) brightness(1.06);backdrop-filter:blur(16px) saturate(190%) brightness(1.06);
+  border:1px solid rgba(255,255,255,.55);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.25),inset 0 0 14px rgba(255,255,255,.35),0 10px 30px rgba(20,24,40,.18),0 2px 8px rgba(20,24,40,.10)}
+html[data-theme="dark"] #to{background:linear-gradient(135deg,rgba(255,255,255,.20),rgba(255,255,255,.07));border-color:rgba(255,255,255,.22);color:var(--ink);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(255,255,255,.08),0 10px 30px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.35)}
+@media (prefers-color-scheme:dark){html:not([data-theme="light"]) #to{background:linear-gradient(135deg,rgba(255,255,255,.20),rgba(255,255,255,.07));border-color:rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(255,255,255,.08),0 10px 30px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.35)}}

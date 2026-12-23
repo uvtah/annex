@@ -372,10 +372,18 @@ function showTo() {
   // 글을 쓰는 동안 내 아바타가 입력줄 왼쪽에 나타나 눈을 깜빡인다(내가 지금 쓰고 있다는 표시)
   const av = $('me-av');
   if (av) { av.hidden = !text; if (text && !av.firstChild && me) av.innerHTML = Avatar.html(me.name, { human: true, size: 32 }); }
-  if ($('to').dataset.k !== text) { $('to').dataset.k = text; $('to').innerHTML = text ? TYPING_SVG + '<span>' + esc(text) + '</span>' : ''; }
+  if ($('to').dataset.k !== text) { $('to').dataset.k = text; $('to').innerHTML = text ? '<span>' + esc(text) + '</span>' : ''; }
 }
-// 글을 쓰는 중이라는 표시: 말풍선 안에서 점 셋이 차례로 뛴다(움직임 줄이기를 켠 기기에서는 멈춘다)
-const TYPING_SVG = '<svg class="typing" viewBox="0 0 32 32" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7 5h18a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H16l-6 5v-5H7a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><circle class="d d1" cx="10" cy="14" r="1.8"/><circle class="d d2" cx="16" cy="14" r="1.8"/><circle class="d d3" cx="22" cy="14" r="1.8"/></svg>';
+// 내 아바타 눈 깜빡임: 몇 초마다 눈을 잠깐 납작하게 접는다(CSS 애니메이션 대신 스크립트로 해서 어느 브라우저에서나 보인다)
+(function blinkLoop() {
+  const av = $('me-av');
+  if (av && !av.hidden) {
+    const eyes = av.querySelectorAll('.eye');
+    eyes.forEach((e) => e.setAttribute('transform', 'translate(0 3) scale(1 .12) translate(0 -3)'));
+    setTimeout(() => eyes.forEach((e) => e.removeAttribute('transform')), 150);
+  }
+  setTimeout(blinkLoop, 2200 + Math.random() * 2600);
+})();
 
 function closePick() {
   pickMode = null; pickSig = ''; pick.hidden = true; pick.innerHTML = '';
@@ -501,7 +509,7 @@ $('f').onsubmit = async (e) => {
   if (list.some((x) => x.status !== 'done')) { showAttNote(); return; }
   // 서버는 받는 사람이 적힌 글이 있어야 한다. 사진만으로는 보낼 수 없다
   if (dm && body === '@' + dm.name) return;
-  if (!body) { if (list.length) { $('to').dataset.k = '받는 사람을 골라 주세요'; $('to').innerHTML = TYPING_SVG + '<span>받는 사람을 골라 주세요</span>'; } return; }
+  if (!body) { if (list.length) { $('to').dataset.k = '받는 사람을 골라 주세요'; $('to').innerHTML = '<span>받는 사람을 골라 주세요</span>'; } return; }
   closePick();
   sending = true; syncSend();
   $('err').textContent = '';
