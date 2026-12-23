@@ -847,3 +847,13 @@ html[data-theme="dark"] #to{box-shadow:inset 1px 1px 0 rgba(255,255,255,.4),inse
 #to[data-dir="up-left"]{border-bottom-right-radius:var(--rt)}
 #to[data-dir="down-right"]{border-top-left-radius:var(--rt)}
 #to[data-dir="down-left"]{border-top-right-radius:var(--rt)}
+
+/* 1.1.19 멤버 없는 채널 안내: 해당 영역 가운데(가로·세로) */
+.empty.cta{align-items:center;justify-content:center;text-align:center}
+#list>.empty.cta{flex:1}
+
+/* 1.1.19 채널 옆 핀 아이콘은 누르면 고정 해제 */
+.ch .ch-pin{cursor:pointer;border-radius:50%;width:28px;height:28px;margin-left:4px;place-items:center;vertical-align:-9px}
+.ch .ch-pin:hover{background:color-mix(in srgb,currentColor 16%,transparent);color:var(--ink)}
+.ch.on .ch-pin:hover{color:var(--bg)}
+.ch .ch-pin:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}

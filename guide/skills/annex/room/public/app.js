@@ -278,11 +278,12 @@ function sortTeams(list) {
   return list.map((t, n) => [t, n]).sort((x, y) => (pin(y[0]) - pin(x[0])) || (idx(x[0]) - idx(y[0])) || (x[1] - y[1])).map((x) => x[0]);
 }
 function drawTeams() {
-  const row = (t, i) => { const p = chPrefs.pinned.includes(t); return `<div class="ch-row" data-room="${esc(t)}" data-pin="${p ? 1 : 0}"><button type="button" class="ch ${t === team && !dm ? 'on' : ''}" id="ch-${i}" data-t="${esc(t)}"># ${esc(t)}${p ? `<span class="ch-pin" aria-label="Pinned">${Icon.svg('pin', 20)}</span>` : ''}</button><button type="button" class="ch-more" data-room="${esc(t)}" aria-label="채널 메뉴" aria-describedby="ch-${i}" aria-haspopup="menu" aria-expanded="false">${Icon.svg('more', 20)}</button></div>`; };
+  const row = (t, i) => { const p = chPrefs.pinned.includes(t); return `<div class="ch-row" data-room="${esc(t)}" data-pin="${p ? 1 : 0}"><button type="button" class="ch ${t === team && !dm ? 'on' : ''}" id="ch-${i}" data-t="${esc(t)}"># ${esc(t)}${p ? `<span class="ch-pin" role="button" tabindex="0" aria-label="Unpin channel" data-tip="Unpin channel" data-unpin="${esc(t)}">${Icon.svg('pin', 20)}</span>` : ''}</button><button type="button" class="ch-more" data-room="${esc(t)}" aria-label="채널 메뉴" aria-describedby="ch-${i}" aria-haspopup="menu" aria-expanded="false">${Icon.svg('more', 20)}</button></div>`; };
   const un = [], pn = [];
   teamList.forEach((t, i) => (chPrefs.pinned.includes(t) ? pn : un).push(row(t, i)));
   $('chs').innerHTML = ((pn.length ? `<div class="sec sec-cat"><span>Pinned</span><span class="n">${pn.length}</span></div><div class="pin-grp">${pn.join('')}</div>` : '') + un.join('')) || '<div class="meta" style="padding:6px 16px">No channels yet</div>';
-  $('chs').querySelectorAll('.ch').forEach((c) => c.onclick = () => { if (justDragged) return; pickTeam(c.dataset.t); });
+  $('chs').querySelectorAll('.ch').forEach((c) => c.onclick = (e) => { if (justDragged) return; const u = e.target.closest('[data-unpin]'); if (u) { e.stopPropagation(); toggleChPin(u.dataset.unpin); return; } pickTeam(c.dataset.t); });
+  $('chs').querySelectorAll('[data-unpin]').forEach((u) => u.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggleChPin(u.dataset.unpin); } });
   syncHead();
 }
 // 제목줄 오른쪽 도구: 지금 보는 채널이 있을 때만 보인다
