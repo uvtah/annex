@@ -877,3 +877,9 @@ form.compose{height:calc(var(--bar) + env(safe-area-inset-bottom,0px));min-heigh
 /* 1.1.24 모바일: 메뉴가 열려 있으면 말풍선은 숨긴다(메뉴 위에 뜨지 않게). 핀 아이콘은 글자 줄 가운데 */
 body:has(#side.open) #to{display:none}
 .ch .ch-pin{margin-top:-6px;margin-bottom:-6px;vertical-align:middle}
+
+/* 1.1.25 헤더 … 버튼: 누르는 영역은 40px, 보이는 원(호버)은 32px */
+#hd-tools .ch-more{position:relative;background:none!important}
+#hd-tools .ch-more::before{content:"";position:absolute;left:50%;top:50%;width:32px;height:32px;margin:-16px 0 0 -16px;border-radius:50%;background:none;z-index:0}
+#hd-tools .ch-more:hover::before,#hd-tools .ch-more:focus-visible::before{background:var(--hover)}
+#hd-tools .ch-more svg{position:relative;z-index:1}
