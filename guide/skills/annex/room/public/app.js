@@ -241,22 +241,47 @@ async function pickTeam(t) {
   closeThread(false);
   showView(null);
   team = t; pins = []; invites = []; lastSig = ''; members = []; roots = []; seen = null; known = null; $('announce').textContent = ''; closePick(); MAIN.over = false; drawAtts(); $('err').textContent = ''; showTo();
-  $('title').textContent = '#' + t; $('side').classList.remove('open');
+  $('title').textContent = '#' + t; $('side').classList.remove('open'); syncHead();
   document.querySelectorAll('.ch').forEach((c) => c.classList.toggle('on', c.dataset.t === t));
   localStorage.setItem('team', t);
   await refresh();
 }
 
-// 채널 고정/순서: 사람마다 서버에 저장한다(chprefs). 고정한 채널이 위, 그다음 정한 순서, 새 채널은 맨 뒤
+// 채널 고정/순서: 사람마다 서버에 저장한다(chprefs). 고정하지 않은 채널(Channels) 다음에 고정한 채널(Pinned)이 오고, 각각 정한 순서대로, 새 채널은 맨 뒤
 let chPrefs = { pinned: [], order: [] }, teamList = [], justDragged = false;
 function sortTeams(list) {
   const idx = (t) => { const k = chPrefs.order.indexOf(t); return k < 0 ? 1e6 : k; };
   const pin = (t) => chPrefs.pinned.includes(t);
-  return list.map((t, n) => [t, n]).sort((x, y) => (pin(y[0]) - pin(x[0])) || (idx(x[0]) - idx(y[0])) || (x[1] - y[1])).map((x) => x[0]);
+  return list.map((t, n) => [t, n]).sort((x, y) => (pin(x[0]) - pin(y[0])) || (idx(x[0]) - idx(y[0])) || (x[1] - y[1])).map((x) => x[0]);
 }
 function drawTeams() {
-  $('chs').innerHTML = teamList.map((t, i) => { const p = chPrefs.pinned.includes(t); return `<div class="ch-row" data-room="${esc(t)}" data-pin="${p ? 1 : 0}"><button type="button" class="ch ${t === team ? 'on' : ''}" id="ch-${i}" data-t="${esc(t)}"># ${esc(t)}${p ? `<span class="ch-pin" aria-label="Pinned">${Icon.svg('pin', 20)}</span>` : ''}</button><button type="button" class="ch-more" data-room="${esc(t)}" aria-label="채널 메뉴" aria-describedby="ch-${i}" aria-haspopup="menu" aria-expanded="false">${Icon.svg('more', 20)}</button></div>`; }).join('') || '<div class="meta" style="padding:6px 16px">No channels yet. Create one with +</div>';
+  const row = (t, i) => { const p = chPrefs.pinned.includes(t); return `<div class="ch-row" data-room="${esc(t)}" data-pin="${p ? 1 : 0}"><button type="button" class="ch ${t === team ? 'on' : ''}" id="ch-${i}" data-t="${esc(t)}"># ${esc(t)}${p ? `<span class="ch-pin" aria-label="Pinned">${Icon.svg('pin', 20)}</span>` : ''}</button><button type="button" class="ch-more" data-room="${esc(t)}" aria-label="채널 메뉴" aria-describedby="ch-${i}" aria-haspopup="menu" aria-expanded="false">${Icon.svg('more', 20)}</button></div>`; };
+  const un = [], pn = [];
+  teamList.forEach((t, i) => (chPrefs.pinned.includes(t) ? pn : un).push(row(t, i)));
+  const add = me && me.role === 'owner' ? `<button type="button" class="ch-add" id="ch-add">${Icon.svg('plus', 20)}<span>Add channel</span></button>` : '';
+  $('chs').innerHTML = (un.join('') + add + (pn.length ? `<div class="sec sec-cat"><span>Pinned</span><span class="n">${pn.length}</span></div>${pn.join('')}` : '')) || '<div class="meta" style="padding:6px 16px">No channels yet</div>';
   $('chs').querySelectorAll('.ch').forEach((c) => c.onclick = () => { if (justDragged) return; pickTeam(c.dataset.t); });
+  const ca = $('ch-add'); if (ca) ca.onclick = openDialog;
+  syncHead();
+}
+// 제목줄 오른쪽 도구: 지금 보는 채널이 있을 때만 보인다
+function syncHead() {
+  const on = !!team && $('title').textContent === '#' + team;
+  $('hd-tools').hidden = !on; if (!on) return;
+  const p = chPrefs.pinned.includes(team);
+  $('hd-more-wrap').dataset.room = team; $('hd-more-wrap').dataset.pin = p ? '1' : '0'; $('hd-more').dataset.room = team;
+  $('hd-pin').setAttribute('aria-pressed', String(p));
+  const label = p ? 'Unpin channel' : 'Pin channel';
+  $('hd-pin').dataset.tip = label; $('hd-pin').setAttribute('aria-label', label);
+  $('hd-pin').innerHTML = Icon.svg('pin', 24);
+  $('hd-inv').hidden = me.role !== 'owner';
+}
+async function toggleChPin(t) {
+  const p = chPrefs.pinned.includes(t);
+  chPrefs = { pinned: p ? chPrefs.pinned.filter((x) => x !== t) : [...chPrefs.pinned, t], order: [...chPrefs.order.filter((x) => x !== t), t] };
+  teamList = sortTeams(teamList); drawTeams(); // 저장을 기다리지 않고 먼저 보여 준다
+  try { chPrefs = await api('/api/chprefs', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(chPrefs) }); } catch (e) { $('err').textContent = e.message; }
+  teamList = sortTeams(teamList); drawTeams();
 }
 async function savePrefs() {
   chPrefs = { pinned: [...$('chs').querySelectorAll('.ch-row[data-pin="1"]')].map((r) => r.dataset.room), order: [...$('chs').querySelectorAll('.ch-row')].map((r) => r.dataset.room) };
@@ -996,7 +1021,7 @@ $('nf').addEventListener('submit', async (e) => {
     if (run === dialogRun) {
       closeDialog();
       await pickTeam(name);
-      ta.focus();
+      openInv();
     }
   } catch (er) {
     if (run === dialogRun) $('nn-err').textContent = er.message;
@@ -1074,7 +1099,7 @@ function enterView(v, title) {
   closeThread(false); closePick();
   showView(v);
   document.querySelectorAll('#chs .ch').forEach((c) => c.classList.remove('on'));
-  $('title').textContent = title; $('err').textContent = ''; $('side').classList.remove('open');
+  $('title').textContent = title; $('err').textContent = ''; $('side').classList.remove('open'); syncHead();
 }
 async function openBookmarks() {
   enterView('bm', 'Bookmarks');
@@ -1304,11 +1329,19 @@ const tip = document.createElement('div'); tip.id = 'tip'; tip.hidden = true; ti
 function tipFor(el) { return I18n.tr(el.dataset.tip || (el.matches('button[aria-label]') && !el.textContent.trim() ? el.getAttribute('aria-label') : '')); }
 function showTip(el) {
   const text = tipFor(el); if (!text) return;
-  tip.textContent = text; tip.hidden = false;
-  const r = el.getBoundingClientRect();
-  const half = tip.offsetWidth / 2 + 6;
-  tip.style.left = Math.min(innerWidth - half, Math.max(half, r.left + r.width / 2)) + 'px';
-  tip.style.top = (r.top < 40 ? r.bottom + 40 : r.top - 8) + 'px';
+  tip.textContent = text; tip.hidden = false; tip.className = '';
+  const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, g = 10, W = innerWidth, H = innerHeight;
+  const want = el.dataset.tipPos || (el.closest('aside .sec-row, .ch-row') ? 'right' : 'top');
+  const fits = { top: r.top - g - h >= 4, bottom: r.bottom + g + h <= H - 4, right: r.right + g + w <= W - 4, left: r.left - g - w >= 4 };
+  const pos = [want, 'top', 'bottom', 'right', 'left'].find((p) => fits[p]) || 'top';
+  tip.className = 'tip-' + pos;
+  if (pos === 'top' || pos === 'bottom') {
+    const c = r.left + r.width / 2, x = Math.min(W - w / 2 - 4, Math.max(w / 2 + 4, c));
+    tip.style.left = x + 'px'; tip.style.top = (pos === 'top' ? r.top - g : r.bottom + g) + 'px'; tip.style.setProperty('--ax', (c - x) + 'px');
+  } else {
+    const c = r.top + r.height / 2, y = Math.min(H - h / 2 - 4, Math.max(h / 2 + 4, c));
+    tip.style.top = y + 'px'; tip.style.left = (pos === 'right' ? r.right + g : r.left - g) + 'px'; tip.style.setProperty('--ax', (c - y) + 'px');
+  }
 }
 const hideTip = () => { tip.hidden = true; };
 document.addEventListener('mouseover', (e) => { const el = e.target.closest?.('button'); if (el) showTip(el); });
@@ -1374,7 +1407,7 @@ function openRoomMenu(btn) {
     if (b.dataset.act === 'del') return openDelete(t);
     closeRoomMenu(false);
     const rows = [...$('chs').querySelectorAll('.ch-row')];
-    if (b.dataset.act === 'pin') { row.dataset.pin = pinned ? '0' : '1'; const rest = rows.filter((r) => r !== row); const first = rest.find((r) => r.dataset.pin === '0'); if (!pinned) { /* 고정 목록 맨 끝으로 */ const lastPin = [...rest].reverse().find((r) => r.dataset.pin === '1'); $('chs').insertBefore(row, lastPin ? lastPin.nextSibling : rest[0]); } else { $('chs').insertBefore(row, first || null); } }
+    if (b.dataset.act === 'pin') { row.dataset.pin = pinned ? '0' : '1'; const rest = rows.filter((r) => r !== row); const last = [...rest].reverse().find((r) => r.dataset.pin === row.dataset.pin); $('chs').insertBefore(row, last ? last.nextSibling : null); }
     else if (b.dataset.act === 'up') $('chs').insertBefore(row, sib[k - 1]);
     else if (b.dataset.act === 'down') $('chs').insertBefore(sib[k + 1], row);
     await savePrefs(); teamList = sortTeams(teamList); drawTeams(); moreButton(t)?.focus();
@@ -1407,7 +1440,7 @@ function showNoRooms() {
   closeThread(false); showView(null);
   team = null; members = []; roots = []; lastSig = '';
   localStorage.removeItem('team');
-  $('title').textContent = 'Channels'; $('mems').innerHTML = ''; $('f').hidden = true;
+  $('title').textContent = 'Channels'; syncHead(); $('mems').innerHTML = ''; $('f').hidden = true;
   $('list').innerHTML = '<div class="empty">No channels yet. Create one with +</div>';
 }
 async function afterDelete(t) {
@@ -1478,3 +1511,8 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
   $('chs').addEventListener('pointerup', end); $('chs').addEventListener('pointercancel', stop);
   $('chs').addEventListener('contextmenu', (e) => { if (row) e.preventDefault(); });
 })();
+
+// ---------- 제목줄 도구(멤버 초대, 고정, 더보기) ----------
+$('hd-inv').addEventListener('click', () => { if (inv.hidden) openInv(); else closeInv(); });
+$('hd-pin').addEventListener('click', () => { if (team) toggleChPin(team); });
+$('hd-more').addEventListener('click', (e) => { e.stopPropagation(); openRoomMenu($('hd-more')); });

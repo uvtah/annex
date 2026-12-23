@@ -237,7 +237,6 @@ form.compose.drag::after{content:"여기에 놓으면 사진 첨부";position:ab
 #me-menu button:focus-visible,#who:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 #me-menu .mm-info{padding:6px 10px;font-size:var(--fs-1);color:var(--dim)}
 #tip{position:fixed;z-index:60;pointer-events:none;background:var(--ink);color:var(--bg);font-size:var(--fs-1);font-weight:var(--fw-2);line-height:1;padding:8px 10px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-100%);box-shadow:0 2px 10px #0004}
-#tip::after{content:"";position:absolute;left:50%;top:100%;margin-left:-5px;border:5px solid transparent;border-top-color:var(--ink)}
 #tip[hidden]{display:none}
 #phone{flex:none;width:var(--ctl);height:var(--ctl);border:0;background:none;border-radius:8px;color:var(--dim);cursor:pointer;display:grid;place-items:center}
 #phone:hover{background:var(--hover)}
@@ -574,3 +573,39 @@ aside,aside .ch,aside .mem,aside button,aside input{font-size:var(--fs-2)}
 aside .brand b{font-size:var(--fs-4)}
 aside .sec,aside .grp-t{font-size:var(--fs-1)}
 .search{margin-top:var(--s3)}
+
+/* 말풍선: 위, 아래, 오른쪽, 왼쪽 어디에 뜨든 꼬리가 아이콘을 향한다 */
+#tip{transform:none}
+#tip.tip-top{transform:translate(-50%,-100%)}
+#tip.tip-bottom{transform:translate(-50%,0)}
+#tip.tip-right{transform:translate(0,-50%)}
+#tip.tip-left{transform:translate(-100%,-50%)}
+#tip::after{content:"";position:absolute;border:5px solid transparent}
+#tip.tip-top::after{left:calc(50% + var(--ax,0px));top:100%;margin-left:-5px;border-top-color:var(--ink)}
+#tip.tip-bottom::after{left:calc(50% + var(--ax,0px));bottom:100%;margin-left:-5px;border-bottom-color:var(--ink)}
+#tip.tip-right::after{top:calc(50% + var(--ax,0px));right:100%;margin-top:-5px;border-right-color:var(--ink)}
+#tip.tip-left::after{top:calc(50% + var(--ax,0px));left:100%;margin-top:-5px;border-left-color:var(--ink)}
+
+/* ===== 사이드바 위계: 1단(구역 이름, Activity, Bookmarks) 글자 시작 16 → 2단(채널, 멤버 그룹) 24 → 3단(멤버) 32 ===== */
+aside #actnav,aside #bmnav{padding-left:var(--s2)}
+aside .sec{padding-left:var(--s4);padding-right:var(--s4)}
+aside #chs .ch,aside .ch-add{padding-left:var(--s4)}
+aside .grp{padding-left:var(--s5)}
+aside .mem{margin-left:var(--s4)}
+aside .sec-cat{display:flex;align-items:center;justify-content:space-between;padding-top:var(--s4)}
+aside .sec-cat .n{font-weight:var(--fw-1)}
+.ch-add{display:flex;align-items:center;gap:var(--s2);width:calc(100% - 16px);min-height:var(--ctl);margin:2px var(--s2);border:0;border-radius:var(--r-md);background:none;color:var(--dim);cursor:pointer;text-align:left}
+.ch-add:hover{background:var(--hover);color:var(--ink)}
+.ch-add:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+/* 제목줄 도구 */
+#hd-tools{margin-left:auto;display:flex;align-items:center;gap:var(--s1)}
+#hd-tools[hidden]{display:none}
+#hd-tools>button,#hd-tools .ch-more{width:40px;height:40px;padding:0;border:0;border-radius:50%;background:none;color:var(--dim);display:grid;place-items:center;cursor:pointer}
+#hd-tools>button:hover,#hd-tools .ch-more:hover{background:var(--hover);color:var(--ink)}
+#hd-tools>button[aria-pressed="true"]{color:var(--ink)}
+#hd-tools>button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+#hd-tools .ch-more{position:static;width:40px;height:40px}
+#hd-tools .ch-more svg{width:24px;height:24px}
+.hd-more{position:relative;display:flex}
+.hd-more #ch-menu{right:0;top:calc(100% + 4px)}
+.hd-more #ch-menu{width:max-content;min-width:160px}

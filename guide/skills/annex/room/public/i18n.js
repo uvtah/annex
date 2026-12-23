@@ -9,7 +9,7 @@
     ['Expand sidebar', '사이드바 펼치기'], ['Collapse sidebar', '사이드바 접기'], ['Edit', '수정'], ['Copy', '복사'],
     ['Choose recipient', '받는 사람 고르기'], ['Cancel invite', '초대 취소'], ['Bookmark', '북마크'], ['Add to Home Screen', '홈 화면에 추가'],
     ['Search', '검색'], ['Search AI', 'AI 검색'], ['My account', '내 계정'], ['Link', '링크'], ['Create channel', '채널 만들기'],
-    ['Close thread', '스레드 닫기'], ['Activity filter', '활동 필터'], ['Channel menu', '채널 메뉴'], ['Message', '메시지'],
+    ['Close thread', '스레드 닫기'], ['Activity filter', '활동 필터'], ['Channel menu', '채널 메뉴'], ['Pin channel', '채널 고정'], ['Unpin channel', '채널 고정 해제'], ['Add channel', '채널 추가'], ['Message', '메시지'],
     ['Recipient', '받는 사람'], ['QR code', 'QR 코드'], ['Remove photo', '사진 빼기'], ['View photo', '사진 보기'], ['View attached photo', '첨부한 사진 크게 보기'],
   ];
   const EN2KO = new Map(PAIRS), KO2EN = new Map(PAIRS.map(([e, k]) => [k, e]));
