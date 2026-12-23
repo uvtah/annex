@@ -764,3 +764,12 @@ form.compose{box-sizing:border-box;min-height:var(--bar);height:auto;padding:7px
 form.compose{height:var(--bar);min-height:var(--bar);max-height:var(--bar);overflow:visible}
 form.compose .pill textarea,.pill #t{height:36px!important;min-height:36px;max-height:36px;overflow-y:auto;resize:none;line-height:20px;padding-top:8px;padding-bottom:8px;box-sizing:border-box}
 .pill #rt{height:36px!important;min-height:36px;max-height:36px;overflow-y:auto;resize:none;line-height:20px;padding-top:8px;padding-bottom:8px;box-sizing:border-box}
+/* 1.1.9 스레드 답글 줄: 아래 입력줄(64px)과 위쪽 선·높이를 같게. 받는 사람 안내와 칩은 줄 위에 쌓는다 */
+#rf{border-top:0;padding:0}
+#rf #th-head,#rf #th-chips{padding-left:var(--s4);padding-right:var(--s4)}
+#rf #th-head{padding-top:var(--s2)}
+#rf #th-chips{padding-top:var(--s1);padding-bottom:var(--s2)}
+#rf #th-head:empty,#rf #th-chips:empty{display:none}
+#rf #th-atts{padding:6px var(--s4) 0}
+#rf #th-att-note{padding:2px var(--s4)}
+#rf .row.pill{box-sizing:border-box;height:var(--bar);min-height:var(--bar);border-top:1px solid var(--line);padding:13px var(--s4) 14px;align-items:flex-end}
