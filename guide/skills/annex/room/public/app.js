@@ -247,11 +247,26 @@ async function pickTeam(t) {
   await refresh();
 }
 
+// 채널 고정/순서: 사람마다 서버에 저장한다(chprefs). 고정한 채널이 위, 그다음 정한 순서, 새 채널은 맨 뒤
+let chPrefs = { pinned: [], order: [] }, teamList = [], justDragged = false;
+function sortTeams(list) {
+  const idx = (t) => { const k = chPrefs.order.indexOf(t); return k < 0 ? 1e6 : k; };
+  const pin = (t) => chPrefs.pinned.includes(t);
+  return list.map((t, n) => [t, n]).sort((x, y) => (pin(y[0]) - pin(x[0])) || (idx(x[0]) - idx(y[0])) || (x[1] - y[1])).map((x) => x[0]);
+}
+function drawTeams() {
+  $('chs').innerHTML = teamList.map((t, i) => { const p = chPrefs.pinned.includes(t); return `<div class="ch-row" data-room="${esc(t)}" data-pin="${p ? 1 : 0}"><button type="button" class="ch ${t === team ? 'on' : ''}" id="ch-${i}" data-t="${esc(t)}"># ${esc(t)}${p ? `<span class="ch-pin" aria-label="Pinned">${Icon.svg('pin', 20)}</span>` : ''}</button><button type="button" class="ch-more" data-room="${esc(t)}" aria-label="채널 메뉴" aria-describedby="ch-${i}" aria-haspopup="menu" aria-expanded="false">${Icon.svg('more', 20)}</button></div>`; }).join('') || '<div class="meta" style="padding:6px 16px">No channels yet. Create one with +</div>';
+  $('chs').querySelectorAll('.ch').forEach((c) => c.onclick = () => { if (justDragged) return; pickTeam(c.dataset.t); });
+}
+async function savePrefs() {
+  chPrefs = { pinned: [...$('chs').querySelectorAll('.ch-row[data-pin="1"]')].map((r) => r.dataset.room), order: [...$('chs').querySelectorAll('.ch-row')].map((r) => r.dataset.room) };
+  try { chPrefs = await api('/api/chprefs', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(chPrefs) }); } catch (e) { $('err').textContent = e.message; }
+}
 async function loadTeams(extra) {
   const teams = await api('/api/teams');
   if (extra && !teams.includes(extra)) teams.push(extra);
-  $('chs').innerHTML = teams.map((t, i) => `<div class="ch-row"><button type="button" class="ch ${t === team ? 'on' : ''}" id="ch-${i}" data-t="${esc(t)}"># ${esc(t)}</button>${me.role === 'owner' ? `<button type="button" class="ch-more" data-room="${esc(t)}" aria-label="방 메뉴" aria-describedby="ch-${i}" aria-haspopup="menu" aria-expanded="false">${Icon.svg('more', 20)}</button>` : ''}</div>`).join('') || '<div class="meta" style="padding:6px 16px">No channels yet. Create one with +</div>';
-  $('chs').querySelectorAll('.ch').forEach((c) => c.onclick = () => pickTeam(c.dataset.t));
+  if (!loadTeams.got) { loadTeams.got = true; chPrefs = await api('/api/chprefs').catch(() => chPrefs); }
+  teamList = sortTeams(teams); drawTeams();
   return teams;
 }
 
@@ -1342,11 +1357,23 @@ function openRoomMenu(btn) {
   const was = btn.getAttribute('aria-expanded') === 'true';
   closeRoomMenu(false);
   if (was) return;
-  btn.insertAdjacentHTML('afterend', '<div id="ch-menu" role="menu"><button type="button" role="menuitem">방 삭제</button></div>');
+  const t = btn.dataset.room, row = btn.parentElement, pinned = row.dataset.pin === '1';
+  const sib = [...$('chs').querySelectorAll(`.ch-row[data-pin="${row.dataset.pin}"]`)], k = sib.indexOf(row);
+  const item = (act, label, off) => `<button type="button" role="menuitem" data-act="${act}" ${off ? 'disabled' : ''}>${label}</button>`;
+  btn.insertAdjacentHTML('afterend', `<div id="ch-menu" role="menu">${item('pin', pinned ? 'Unpin channel' : 'Pin channel')}${item('up', 'Move up', k === 0)}${item('down', 'Move down', k === sib.length - 1)}${me.role === 'owner' ? item('del', '방 삭제').replace('<button ', '<button class="danger" ') : ''}</div>`);
   btn.setAttribute('aria-expanded', 'true');
-  const item = $('ch-menu').firstChild;
-  item.addEventListener('click', () => openDelete(btn.dataset.room));
-  item.focus();
+  const menu = $('ch-menu');
+  menu.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.act === 'del') return openDelete(t);
+    closeRoomMenu(false);
+    const rows = [...$('chs').querySelectorAll('.ch-row')];
+    if (b.dataset.act === 'pin') { row.dataset.pin = pinned ? '0' : '1'; const rest = rows.filter((r) => r !== row); const first = rest.find((r) => r.dataset.pin === '0'); if (!pinned) { /* 고정 목록 맨 끝으로 */ const lastPin = [...rest].reverse().find((r) => r.dataset.pin === '1'); $('chs').insertBefore(row, lastPin ? lastPin.nextSibling : rest[0]); } else { $('chs').insertBefore(row, first || null); } }
+    else if (b.dataset.act === 'up') $('chs').insertBefore(row, sib[k - 1]);
+    else if (b.dataset.act === 'down') $('chs').insertBefore(sib[k + 1], row);
+    await savePrefs(); teamList = sortTeams(teamList); drawTeams(); moreButton(t)?.focus();
+  });
+  menu.querySelector('button:not([disabled])').focus();
 }
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('.ch-more');
@@ -1412,3 +1439,36 @@ $('df').addEventListener('submit', async (e) => {
 boot().catch(() => {});
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+// ---------- 채널 끌어서 순서 바꾸기 (마우스는 끌기, 터치는 꾹 누른 뒤 끌기) ----------
+(() => {
+  let row = null, startY = 0, timer = 0, active = false, pid = 0, pen = false;
+  const rows = () => [...$('chs').querySelectorAll('.ch-row')];
+  const stop = () => { clearTimeout(timer); if (row) { row.classList.remove('drag'); row.style.transform = ''; } $('chs').classList.remove('dragging'); row = null; active = false; };
+  const begin = () => { active = true; row.classList.add('drag'); $('chs').classList.add('dragging'); closeRoomMenu(false); navigator.vibrate?.(8); };
+  $('chs').addEventListener('pointerdown', (e) => {
+    const r = e.target.closest('.ch-row'); if (!r || e.target.closest('.ch-more') || e.button > 0) return;
+    row = r; startY = e.clientY; pid = e.pointerId; active = false; pen = e.pointerType !== 'mouse';
+    if (pen) timer = setTimeout(begin, 350);
+  });
+  $('chs').addEventListener('pointermove', (e) => {
+    if (!row || e.pointerId !== pid) return;
+    const dy = e.clientY - startY;
+    if (!active) { if (Math.abs(dy) > 6) { if (pen) { clearTimeout(timer); row = null; } else { begin(); row.setPointerCapture?.(pid); } } return; }
+    e.preventDefault();
+    row.style.transform = `translateY(${dy}px)`;
+    const mid = (el) => { const b = el.getBoundingClientRect(); return b.top + b.height / 2; };
+    const same = rows().filter((x) => x.dataset.pin === row.dataset.pin && x !== row);
+    const me_ = row.getBoundingClientRect(), cy = me_.top + me_.height / 2;
+    const before = same.find((x) => mid(x) > cy);
+    const anchor = before || (same.length ? same[same.length - 1].nextSibling : null);
+    const cur = row.nextSibling;
+    if (before ? before !== cur && before !== row.nextSibling : same.length && same[same.length - 1].nextSibling !== row) {
+      const oldTop = me_.top; $('chs').insertBefore(row, anchor); const nt = row.getBoundingClientRect().top; startY += nt - oldTop + 0; row.style.transform = `translateY(${e.clientY - startY}px)`;
+    }
+  }, { passive: false });
+  $('chs').addEventListener('touchmove', (e) => { if (active) e.preventDefault(); }, { passive: false });
+  const end = async () => { const was = active; stop(); if (was) { justDragged = true; setTimeout(() => { justDragged = false; }, 250); await savePrefs(); teamList = sortTeams(teamList); drawTeams(); } };
+  $('chs').addEventListener('pointerup', end); $('chs').addEventListener('pointercancel', stop);
+  $('chs').addEventListener('contextmenu', (e) => { if (row) e.preventDefault(); });
+})();

@@ -1,3 +1,6 @@
+/* 글꼴: Pretendard Variable을 쓰는 글자만 남겨 줄인 파일(영문 24KB + 한글 298KB, 굵기 400~700). 한 번 받으면 브라우저가 1년 보관한다 */
+@font-face{font-family:"Pretendard Variable";font-weight:400 700;font-style:normal;font-display:swap;src:url(/fonts/ui-latin-1.woff2) format("woff2");unicode-range:U+0020-007E,U+00A0-00FF,U+2010-2027,U+2030-203A,U+20A9,U+2190-2193,U+2212,U+2713,U+2022}
+@font-face{font-family:"Pretendard Variable";font-weight:400 700;font-style:normal;font-display:swap;src:url(/fonts/ui-ko-1.woff2) format("woff2");unicode-range:U+3000-303F,U+3131-3163,U+AC00-D7A3,U+FF01-FF5E}
 :root{--bg:#fff;--side:#f6f7f9;--line:#e6e8ec;--ink:#16181d;--dim:#6b7280;--acc:#16181d;--accink:#fff;--chip:#eff0f3;--me:#f6f6f8;--card:#fff;--hover:#eceef2;--warn-bg:#fff6d6;--warn-ink:#6b5200;--err:#c22;--ok:#2ea44f;--shadow:0 6px 24px #0002}
 @media(prefers-color-scheme:dark){:root{--bg:#0e0e10;--side:#131316;--line:#26272b;--ink:#ececf0;--dim:#9a9ca6;--acc:#ececf0;--accink:#0e0e10;--chip:#25262c;--me:#17181c;--card:#17171a;--hover:#1d1e23;--warn-bg:#3a3110;--warn-ink:#f1d98a;--err:#ff6b6b;--ok:#3fb950;--shadow:0 6px 24px #0008}}
 *{box-sizing:border-box}
@@ -5,7 +8,7 @@
 :root{--ctl:40px;--bar:61px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px}
 html,body{height:100%;margin:0;max-width:100%;overflow:hidden;overscroll-behavior:none}
 @supports(height:100dvh){body:not(.page){height:100dvh}}
-body{font:15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:var(--ink);background:var(--bg);display:flex;overflow:hidden}
+body{font:15px/1.5 "Pretendard Variable",system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:var(--ink);background:var(--bg);display:flex;overflow:hidden}
 button{font:inherit;color:inherit}
 /* 사이드바 */
 aside{width:260px;overflow-y:auto;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;flex:none;padding-top:env(safe-area-inset-top)}
@@ -260,7 +263,9 @@ form.compose.drag::after{content:"여기에 놓으면 사진 첨부";position:ab
 .ch-more{position:absolute;right:12px;width:28px;height:28px;border:0;background:none;border-radius:8px;color:var(--dim);cursor:pointer}
 .ch.on+.ch-more{color:var(--bg)}
 #ch-menu{position:absolute;right:8px;top:100%;z-index:3;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
-#ch-menu button{border:0;background:none;padding:8px 16px;min-height:40px;color:var(--err);cursor:pointer;white-space:nowrap}
+#ch-menu button{border:0;background:none;padding:8px 16px;min-height:40px;color:var(--ink);cursor:pointer;white-space:nowrap;display:block;width:100%;text-align:left}
+#ch-menu button.danger{color:var(--err)}
+#ch-menu button:disabled{color:var(--dim);opacity:.5;cursor:default}
 #ch-menu button:hover{background:var(--hover)}
 .ch-more:focus-visible,#ch-menu button:focus-visible,#del button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .back{position:fixed;inset:0;z-index:10;background:#0006;display:grid;place-items:center;padding:16px}
@@ -505,3 +510,11 @@ form.compose{display:block;padding:12px 16px;padding-bottom:max(12px,env(safe-ar
 #list{padding:16px 0}
 .msg{padding:12px 8px;margin:0 8px}
 header{padding:16px}
+
+/* 채널 고정과 끌어서 순서 바꾸기 */
+.ch .ch-pin{display:inline-grid;vertical-align:-4px;margin-left:8px;color:var(--dim);transform:scale(.8)}
+.ch.on .ch-pin{color:var(--bg)}
+.ch-row{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ch-row.drag{position:relative;z-index:4;background:var(--card);box-shadow:var(--shadow);border-radius:10px;opacity:.96;transition:none}
+#chs.dragging{cursor:grabbing}
+#chs.dragging .ch-row:not(.drag){transition:transform .12s}

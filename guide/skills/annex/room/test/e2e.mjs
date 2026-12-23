@@ -187,6 +187,11 @@ try {
   r = await fetch(base + '/api/invites', { method: 'DELETE', ...J(a.cookie), body: JSON.stringify({ team, name: 'newbot' }) });
   assert.equal((await r.json()).length, 0); pass('초대 취소');
   assert.equal(spawnSync('node', [SRV, 'check-name', 'myroom'], { env }).status, 0); assert.equal(spawnSync('node', [SRV, 'check-name', 'MyRoom'], { env }).status, 2); assert.equal(spawnSync('node', [SRV, 'check-name', '한글'], { env }).status, 2); pass('방 이름 검사 명령');
+  r = await fetch(base + '/api/chprefs', { method: 'PUT', ...J(a.cookie), body: JSON.stringify({ pinned: ['aaa'], order: ['aaa', 'bbb', 'aaa'] }) });
+  assert.equal(r.status, 200); assert.deepEqual((await r.json()).order, ['aaa', 'bbb']); pass('채널 고정·순서 저장(중복 제거)');
+  assert.deepEqual((await (await fetch(base + '/api/chprefs', J(b.cookie))).json()), { pinned: [], order: [] }); pass('채널 순서는 사람마다 따로');
+  r = await fetch(base + '/api/chprefs', { method: 'PUT', ...J(a.cookie), body: JSON.stringify({ pinned: ['BAD NAME'], order: [] }) }); assert.equal(r.status, 400); pass('엉뚱한 채널 이름 거부');
+  r = await fetch(base + '/fonts/ui-latin-1.woff2', J(a.cookie)); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'font/woff2'); assert.match(r.headers.get('cache-control'), /immutable/); pass('글꼴 파일을 길게 보관하도록 내려 줌');
   r = await fetch(`${base}/..%2fserver.mjs`, J(a.cookie)); assert.notEqual(r.status, 200); pass('정적 파일 경로 탈출 거부');
   execFileSync('node', [SRV, 'revoke', 'liam'], { env, stdio: 'ignore' });
   assert.equal((await fetch(base + '/api/me', J(a.cookie))).status, 401); pass('revoke 후 즉시 로그아웃');

@@ -228,7 +228,7 @@ function tooMany(ip) {
 }
 
 // ---------- HTTP ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.css': 'text/css', '.png': 'image/png' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 function send(res, code, body, headers = {}) {
   const isObj = typeof body === 'object' && !Buffer.isBuffer(body);
   res.writeHead(code, {
@@ -427,6 +427,22 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           }
           return send(res, 405, { error: 'method' });
         }
+        // 채널 고정과 순서: 사람마다 따로(맥과 아이폰이 같은 모양을 본다)
+        if (u.pathname === '/api/chprefs') {
+          const st = readState(); st.chprefs = st.chprefs || {};
+          if (req.method === 'GET') return send(res, 200, st.chprefs[me.name] || { pinned: [], order: [] });
+          if (req.method === 'PUT') {
+            if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+            const b = JSON.parse((await readBody(req, 65536)) || '{}');
+            const ok = (a) => Array.isArray(a) && a.length <= 500 && a.every((x) => TEAM_RE.test(String(x)));
+            if (!ok(b.pinned) || !ok(b.order)) return send(res, 400, { error: '채널 목록이 올바르지 않아요' });
+            const uniq = (a) => [...new Set(a)];
+            const clean = { pinned: uniq(b.pinned), order: uniq(b.order) };
+            const fresh = readState(); fresh.chprefs = fresh.chprefs || {}; fresh.chprefs[me.name] = clean; writeState(fresh);
+            return send(res, 200, clean);
+          }
+          return send(res, 405, { error: 'method' });
+        }
         // 저장한 문구: 사람마다 자주 쓰는 글(제목+내용)을 서버에 두어 맥과 아이폰이 같은 목록을 쓴다
         if (u.pathname === '/api/snippets') {
           const st = readState(); st.snippets = st.snippets || {};
@@ -560,7 +576,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
       const full = path.normalize(path.join(PUB, f));
       if (!full.startsWith(PUB + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return send(res, 404, 'not found');
       if (f === '/index.html' && !sessionOf(req)) return send(res, 401, pageHead + '<title>Annex</title><body class=page><div class=card>' + brand + '<h2>로그인 링크가 필요해요</h2><p>방을 연 기기의 터미널에서 <code>node server.mjs link 내이름</code> 으로 일회용 링크를 만들어 주세요.</p></div></body>');
-      res.writeHead(200, { 'content-type': MIME[path.extname(full)] || 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" });
+      res.writeHead(200, { 'content-type': MIME[path.extname(full)] || 'application/octet-stream', 'cache-control': f.startsWith('/fonts/') ? 'public, max-age=31536000, immutable' : 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" });
       fs.createReadStream(full).pipe(res);
     } catch (e) {
       send(res, 500, { error: String(e.se || e.message || e).slice(0, 300) });
