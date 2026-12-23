@@ -87,7 +87,7 @@ function registrationOf(name) {
     let cfg; try { cfg = JSON.parse(fs.readFileSync(path.join(dir, t, 'config.json'), 'utf8')); } catch { continue; }
     for (const r of cfg.agents?.[name]?.registrations || []) {
       if (!['claude-code', 'codex'].includes(r.type) || typeof r.project !== 'string' || !path.isAbsolute(r.project)) continue;
-      try { if (fs.statSync(r.project).isDirectory()) return { type: r.type, project: r.project }; } catch {}
+      try { if (fs.statSync(r.project).isDirectory()) return { type: r.type, project: r.project, team: t }; } catch {}
     }
   }
   return null;
@@ -482,8 +482,15 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           if (!reg) return send(res, 404, { error: '다른 방에 등록된 AI를 찾지 못했어요' });
           try { await run('join.sh', [jt, jn, reg.type, reg.project]); } catch (e) { return send(res, 500, { error: 'AI를 넣지 못했어요' }); }
           cache.clear();
+          // 이미 열려 있는 AI 창은 자기가 받던 방의 글만 본다. 그 방(reg.team)으로 새 방을 알려 줘서 새 방도 받게 한다
+          let told = false;
+          if (reg.team && reg.team !== jt) {
+            const how = reg.type === 'codex' ? '`$agmsg actas ' + jn + '`' : '`/agmsg actas ' + jn + '`';
+            const note = `방 ${jt}에 추가됐어요. 그 방의 글도 받도록 ${how}를 다시 실행하거나, 수신 장치를 켜는 방식이면 방 ${jt}도 같이 받게 켜 주세요. 켠 뒤 방 ${jt}에 짧게 인사해 주세요.`;
+            try { await run('send.sh', [reg.team, me.name, jn, '--body', '-'], note); told = true; } catch {}
+          }
           const f = readState(); if (f.invites?.[jt]) { f.invites[jt] = f.invites[jt].filter((x) => x.name !== jn); writeState(f); }
-          return send(res, 200, { joined: true });
+          return send(res, 200, { joined: true, told });
         }
         // 고정한 글: 방마다 공용(최대 5개). 고정할 때의 글을 같이 저장해서 오래돼도 보인다
         if (u.pathname === '/api/status' && req.method === 'GET') return send(res, 200, liveStatus());

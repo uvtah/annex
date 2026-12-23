@@ -863,3 +863,6 @@ html[data-theme="dark"] #to{box-shadow:inset 1px 1px 0 rgba(255,255,255,.4),inse
 .mem .unin.acc+.unin{margin-left:0}
 .ch .ch-pin{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;margin-left:8px;width:28px;height:28px}
 .ch .ch-pin svg{display:block}
+
+/* 1.1.22 채널 사이 간격 = 좌우 여백(8px) */
+aside .ch,aside .ch-row .ch{margin-top:4px;margin-bottom:4px}
