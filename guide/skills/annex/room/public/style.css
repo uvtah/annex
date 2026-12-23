@@ -799,3 +799,11 @@ aside .ch-more svg{width:18px;height:18px}
 .empty.cta p{margin:0;color:var(--dim)}
 .empty.cta button{height:40px;padding:0 var(--s4);border:0;border-radius:20px;background:var(--ink);color:var(--bg);font-size:var(--fs-2);cursor:pointer}
 #list>.empty.cta{flex:1}
+
+/* 1.1.14 글 쓰는 중: 내 아바타(눈 깜빡임)와 상태 말풍선 */
+#me-av{flex:none;align-self:flex-end;width:32px;height:32px;margin:2px 0}
+#me-av[hidden]{display:none}
+#me-av .eye{transform-box:fill-box;transform-origin:center;animation:avatar-blink 3.6s ease-in-out infinite}
+@keyframes avatar-blink{0%,90%,100%{transform:scaleY(1)}94%{transform:scaleY(.12)}}
+@media (prefers-reduced-motion:reduce){#me-av .eye{animation:none}}
+#to{background:var(--hover);border-radius:12px;padding:6px var(--s3);color:var(--ink);box-shadow:0 0 0 1px var(--line)}

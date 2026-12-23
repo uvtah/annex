@@ -57,11 +57,11 @@
       // 눈(세로 2칸 x 가로 1칸) 둘레 8방향은 모두 몸이어야 한다. 배경과 닿는 눈은 만들지 않는다.
       const rows = ['0110110', '1111111', '1111111', '0111110', '1111111', '1111111', '0110110'];
       const body = runs(rows);
-      inner = `<svg class="avatar-c" overflow="visible" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 7 7" shape-rendering="crispEdges" role="img" aria-label="${label}">${RIM(name, body)}<path fill="${color(name)}" d="${body}"/>${GLASS(body)}<path fill="#1c1c26" d="M2 2h1v2H2zM4 2h1v2H4z"/></svg>`;
+      inner = `<svg class="avatar-c" overflow="visible" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 7 7" shape-rendering="crispEdges" role="img" aria-label="${label}">${RIM(name, body)}<path fill="${color(name)}" d="${body}"/>${GLASS(body)}<path class="eye" fill="#1c1c26" d="M2 2h1v2H2z"/><path class="eye" fill="#1c1c26" d="M4 2h1v2H4z"/></svg>`;
     } else {
       const g = cells(name), c = color(name);
       const body = runs(g.map((r) => r.join('')));
-      inner = `<svg class="avatar-c" overflow="visible" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="${label}">${RIM(name, body)}<path fill="${c}" d="${body}"/>${GLASS(body)}<path fill="#1c1c26" d="M2 2h1v2H2zM5 2h1v2H5z"/></svg>`;
+      inner = `<svg class="avatar-c" overflow="visible" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="${label}">${RIM(name, body)}<path fill="${c}" d="${body}"/>${GLASS(body)}<path class="eye" fill="#1c1c26" d="M2 2h1v2H2z"/><path class="eye" fill="#1c1c26" d="M5 2h1v2H5z"/></svg>`;
     }
     const st = o.status && STATUS[o.status];
     const dot = st ? `<i class="avatar-s" title="${st[1]}" style="background:${st[0]};width:${Math.max(6, Math.round(size * 0.22))}px;height:${Math.max(6, Math.round(size * 0.22))}px"></i>` : '';

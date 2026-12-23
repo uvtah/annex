@@ -369,6 +369,9 @@ function showTo() {
     else if (!targets.length) text = '받는 사람을 골라 주세요';
     else text = `${targets.length}명에게 보냄${off ? ` · 접속 안 함 ${off}명` : ''}`;
   }
+  // 글을 쓰는 동안 내 아바타가 입력줄 왼쪽에 나타나 눈을 깜빡인다(내가 지금 쓰고 있다는 표시)
+  const av = $('me-av');
+  if (av) { av.hidden = !text; if (text && !av.firstChild && me) av.innerHTML = Avatar.html(me.name, { human: true, size: 32 }); }
   if ($('to').dataset.k !== text) { $('to').dataset.k = text; $('to').innerHTML = text ? TYPING_SVG + '<span>' + esc(text) + '</span>' : ''; }
 }
 // 글을 쓰는 중이라는 표시: 말풍선 안에서 점 셋이 차례로 뛴다(움직임 줄이기를 켠 기기에서는 멈춘다)
