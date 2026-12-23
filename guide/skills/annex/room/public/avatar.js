@@ -26,9 +26,9 @@
     for (let y = 0; y < N; y++) for (let x = 0; x < N / 2; x++) g[y][N - 1 - x] = g[y][x];
     return g;
   }
-  // 색: 밝기와 채도는 거의 고정, 색상만 이름마다 다르게(서로 튀지 않게)
+  // 색: 밝기와 채도는 고정(진하고 선명하게), 색상만 이름마다 다르게
   const hue = (name) => hash(name + '#') % 360;
-  const color = (name) => `hsl(${hue(name)} 68% 58%)`;
+  const color = (name) => `hsl(${hue(name)} 94% 52%)`;
   // 유리(리퀴드 글래스) 느낌: 모양은 그대로 픽셀이고, 색 위에 빛·그림자 덮개만 겹친다. 덮개는 문서에 한 번만 두고 모든 아바타가 같이 쓴다
   function defs() {
     if (document.getElementById('av-defs')) return;
@@ -43,7 +43,7 @@
     (document.body || document.documentElement).appendChild(d);
   }
   defs();
-  const GLASS = (body) => `<path fill="url(#av-ir)" d="${body}"/><path fill="url(#av-sh)" d="${body}"/><path fill="url(#av-bl)" d="${body}"/><path fill="url(#av-hl)" d="${body}"/>`;
+  const GLASS = () => ""; // 유리 덮개는 쓰지 않는다(납작하고 선명한 색)
   // 테두리: 몸 색을 밝게 푼 얇은 선을 몸 아래에 깔아 가장자리만 은은히 비치게 한다(색이 스며든 유리 테두리)
   const RIM = (name, body) => `<path fill="none" stroke="hsl(${hue(name)} 95% 86% / .95)" stroke-width=".24" stroke-linejoin="miter" d="${body}"/>`;
   const STATUS = { on: ['#2bac76', '접속 중'], off: ['#9aa0aa', '접속 안 함'], warn: ['#e8912d', '못 받은 글 있음'] };

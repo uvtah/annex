@@ -1279,15 +1279,21 @@ $('ah-close').addEventListener('click', closeA2hs);
 // ---------- 내 메뉴(왼쪽 아래) ----------
 let appVersion = '';
 function closeMeMenu(focus) { $('me-menu').hidden = true; $('who').setAttribute('aria-expanded', 'false'); if (focus) $('who').focus(); }
-async function openMeMenu() {
-  if (!appVersion) { try { appVersion = (await api('/api/version')).current || ''; } catch { appVersion = ''; } }
+function openMeMenu() {
   const live = $('live').className !== 'off';
   $('me-menu').innerHTML = `<div class="mm-head">@${esc(me.name)}<span class="mm-badge">${me.role === 'owner' ? '✓ admin' : 'member'}</span></div><hr>
     <button type="button" role="menuitem" id="mm-phone">Open on phone</button><hr>
-    <div class="mm-info">${live ? 'Connected live' : 'Offline'}</div>${appVersion ? `<div class="mm-info">Version ${esc(appVersion)}</div>` : ''}`;
+    <div class="mm-row"><span>Theme</span><span class="seg" data-set="theme">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${I18n.theme === v}">${l}</button>`).join('')}</span></div>
+    <div class="mm-row"><span>Language</span><span class="seg" data-set="lang">${[['ko', '한국어'], ['en', 'English']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${I18n.lang === v}">${l}</button>`).join('')}</span></div><hr>
+    <div class="mm-info">${live ? 'Connected live' : 'Offline'}</div><div class="mm-info" id="mm-ver">${appVersion ? `Version ${esc(appVersion)}` : ''}</div>`;
   $('me-menu').hidden = false; $('who').setAttribute('aria-expanded', 'true');
+  if (!appVersion) api('/api/version').then((v) => { appVersion = v.current || ''; if ($('mm-ver') && appVersion) $('mm-ver').textContent = 'Version ' + appVersion; }).catch(() => {});
   $('mm-phone').focus();
   $('mm-phone').addEventListener('click', () => { closeMeMenu(false); openPhone(); });
+  $('me-menu').querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
+    I18n.set(b.parentNode.dataset.set, b.dataset.v);
+    b.parentNode.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
 }
 $('who').addEventListener('click', () => { if ($('me-menu').hidden) openMeMenu(); else closeMeMenu(true); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('me-menu').hidden) { e.preventDefault(); closeMeMenu(true); } });
@@ -1295,7 +1301,7 @@ document.addEventListener('click', (e) => { if (!$('me-menu').hidden && !e.targe
 
 // ---------- 아이콘 버튼 툴팁 ----------
 const tip = document.createElement('div'); tip.id = 'tip'; tip.hidden = true; tip.setAttribute('aria-hidden', 'true'); document.body.appendChild(tip);
-function tipFor(el) { return el.dataset.tip || (el.matches('button[aria-label]') && !el.textContent.trim() ? el.getAttribute('aria-label') : ''); }
+function tipFor(el) { return I18n.tr(el.dataset.tip || (el.matches('button[aria-label]') && !el.textContent.trim() ? el.getAttribute('aria-label') : '')); }
 function showTip(el) {
   const text = tipFor(el); if (!text) return;
   tip.textContent = text; tip.hidden = false;

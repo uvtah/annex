@@ -1,0 +1,15 @@
+/* Annex 디자인 토큰: 색, 글자, 간격은 이 파일에서만 정한다(규칙은 DESIGN.md "디자인 시스템"). 화면 파일(style.css)에는 값을 직접 쓰지 않고 토큰을 쓴다 */
+:root{--bg:#fff;--side:#f6f7f9;--line:#e6e8ec;--ink:#16181d;--dim:#6b7280;--acc:#16181d;--accink:#fff;--chip:#eff0f3;--me:#f6f6f8;--card:#fff;--hover:#eceef2;--warn-bg:#fff6d6;--warn-ink:#6b5200;--err:#c22;--ok:#2ea44f;--shadow:0 6px 24px #0002}
+/* 어두운 색: 시스템이 어두울 때(자동) 또는 사용자가 어둡게 고른 때. 밝게 고른 때는 시스템과 상관없이 밝다 */
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e0e10;--side:#131316;--line:#26272b;--ink:#ececf0;--dim:#9a9ca6;--acc:#ececf0;--accink:#0e0e10;--chip:#25262c;--me:#17181c;--card:#17171a;--hover:#1d1e23;--warn-bg:#3a3110;--warn-ink:#f1d98a;--err:#ff6b6b;--ok:#3fb950;--shadow:0 6px 24px #0008;--btn:#25262c}}
+:root[data-theme=dark]{--bg:#0e0e10;--side:#131316;--line:#26272b;--ink:#ececf0;--dim:#9a9ca6;--acc:#ececf0;--accink:#0e0e10;--chip:#25262c;--me:#17181c;--card:#17171a;--hover:#1d1e23;--warn-bg:#3a3110;--warn-ink:#f1d98a;--err:#ff6b6b;--ok:#3fb950;--shadow:0 6px 24px #0008;--btn:#25262c}
+:root{color-scheme:light dark}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+/* 상태 글자색은 밝은 바탕에서만 따로 */
+@media(prefers-color-scheme:light){:root:not([data-theme=dark]) .t-doing{color:#2f4bc2}:root:not([data-theme=dark]) .t-block{color:#c02a30}:root:not([data-theme=dark]) .t-ask{color:#8a6a00}:root:not([data-theme=dark]) .t-check{color:#6b36a0}}
+:root[data-theme=light] .t-doing{color:#2f4bc2}:root[data-theme=light] .t-block{color:#c02a30}:root[data-theme=light] .t-ask{color:#8a6a00}:root[data-theme=light] .t-check{color:#6b36a0}
+/* 글자 크기 4단계, 굵기 2단계. 이 밖의 값은 쓰지 않는다 */
+:root{--fs-1:12px;--fs-2:14px;--fs-3:16px;--fs-4:20px;--fw-1:400;--fw-2:600}
+/* 크기·간격: 막대(위 제목줄, 아래 입력줄, 사이드바 위아래 줄)는 모두 --bar 높이 */
+:root{--ctl:40px;--bar:64px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--r-sm:4px;--r-md:8px;--r-lg:16px}
