@@ -79,6 +79,19 @@ function run(file, args, stdin) {
     if (stdin !== undefined) cp.stdin.end(stdin);
   });
 }
+// 다른 방 설정 파일에서 AI 이름의 등록(종류, 작업 폴더)을 찾는다. Claude Code와 Codex만, 폴더가 실제로 있을 때만
+function registrationOf(name) {
+  const dir = path.join(SCRIPTS, '..', 'teams');
+  let teams = []; try { teams = fs.readdirSync(dir); } catch { return null; }
+  for (const t of teams) {
+    let cfg; try { cfg = JSON.parse(fs.readFileSync(path.join(dir, t, 'config.json'), 'utf8')); } catch { continue; }
+    for (const r of cfg.agents?.[name]?.registrations || []) {
+      if (!['claude-code', 'codex'].includes(r.type) || typeof r.project !== 'string' || !path.isAbsolute(r.project)) continue;
+      try { if (fs.statSync(r.project).isDirectory()) return { type: r.type, project: r.project }; } catch {}
+    }
+  }
+  return null;
+}
 const jsonl = (t) => t.split('\n').filter(Boolean).map((l) => JSON.parse(l));
 const cache = new Map();
 async function cached(key, ttl, fn) {
@@ -456,6 +469,21 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
             return send(res, 200, list);
           }
           return send(res, 405, { error: 'method' });
+        }
+        // 이미 있는 AI(다른 방에 등록된 AI)를 이 방에 바로 넣는다. AI 창이 직접 가입할 때와 같은 join.sh를 같은 폴더로 부른다
+        if (u.pathname === '/api/join-existing' && req.method === 'POST') {
+          if (me.role !== 'owner') return send(res, 403, { error: 'AI를 넣는 건 방 주인만 할 수 있어요' });
+          if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+          const { team: jt, name: jn } = JSON.parse((await readBody(req, 4096)) || '{}');
+          if (!NAME_RE.test(String(jt)) || !NAME_RE.test(String(jn))) return send(res, 400, { error: '방이나 이름이 올바르지 않아요' });
+          if (!(await listTeams()).includes(jt)) return send(res, 404, { error: '없는 방입니다' });
+          if ((await listMembers(jt)).some((m) => m.name === jn)) return send(res, 200, { joined: true, already: true });
+          const reg = registrationOf(jn);
+          if (!reg) return send(res, 404, { error: '다른 방에 등록된 AI를 찾지 못했어요' });
+          try { await run('join.sh', [jt, jn, reg.type, reg.project]); } catch (e) { return send(res, 500, { error: 'AI를 넣지 못했어요' }); }
+          cache.clear();
+          const f = readState(); if (f.invites?.[jt]) { f.invites[jt] = f.invites[jt].filter((x) => x.name !== jn); writeState(f); }
+          return send(res, 200, { joined: true });
         }
         // 고정한 글: 방마다 공용(최대 5개). 고정할 때의 글을 같이 저장해서 오래돼도 보인다
         if (u.pathname === '/api/status' && req.method === 'GET') return send(res, 200, liveStatus());

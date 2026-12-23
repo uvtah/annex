@@ -194,7 +194,7 @@ function render() {
   const top = list.scrollTop;
   const had = list.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
   const firstNew = shown.findIndex((r) => unread(r));
-  list.innerHTML = shown.map((g, i) => (i === firstNew ? '<div class="new-line" role="separator" aria-label="New messages"><span>New</span></div>' : '') + msgHtml(g, { names, human, inList: true })).join('') || `<div class="empty">${query ? 'No results' : dm ? 'No messages with ' + esc(dm.name) + ' yet' : 'No messages yet'}</div>`;
+  list.innerHTML = shown.map((g, i) => (i === firstNew ? '<div class="new-line" role="separator" aria-label="New messages"><span>New</span></div>' : '') + msgHtml(g, { names, human, inList: true })).join('') || (!query && !dm && me && me.role === 'owner' && !members.some((m) => !m.types.includes('agmsg-app')) ? `<div class="empty cta"><p>No members yet. Add an AI to start working.</p><button type="button" id="empty-inv">Add members</button></div>` : `<div class="empty">${query ? 'No results' : dm ? 'No messages with ' + esc(dm.name) + ' yet' : 'No messages yet'}</div>`);
   list.scrollTop = stick ? list.scrollHeight : top;
   if (had?.act) focusInList(had.gid, had.act);
   else if (had?.mid) list.querySelector(`[data-mid="${had.mid}"]`)?.focus({ preventScroll: true });
@@ -281,10 +281,8 @@ function drawTeams() {
   const row = (t, i) => { const p = chPrefs.pinned.includes(t); return `<div class="ch-row" data-room="${esc(t)}" data-pin="${p ? 1 : 0}"><button type="button" class="ch ${t === team && !dm ? 'on' : ''}" id="ch-${i}" data-t="${esc(t)}"># ${esc(t)}${p ? `<span class="ch-pin" aria-label="Pinned">${Icon.svg('pin', 20)}</span>` : ''}</button><button type="button" class="ch-more" data-room="${esc(t)}" aria-label="채널 메뉴" aria-describedby="ch-${i}" aria-haspopup="menu" aria-expanded="false">${Icon.svg('more', 20)}</button></div>`; };
   const un = [], pn = [];
   teamList.forEach((t, i) => (chPrefs.pinned.includes(t) ? pn : un).push(row(t, i)));
-  const add = me && me.role === 'owner' ? `<button type="button" class="ch-add" id="ch-add">${Icon.svg('plus', 20)}<span>Add channel</span></button>` : '';
-  $('chs').innerHTML = (un.join('') + add + (pn.length ? `<div class="sec sec-cat"><span>Pinned</span><span class="n">${pn.length}</span></div>${pn.join('')}` : '')) || '<div class="meta" style="padding:6px 16px">No channels yet</div>';
+  $('chs').innerHTML = (un.join('') + (pn.length ? `<div class="sec sec-cat"><span>Pinned</span><span class="n">${pn.length}</span></div>${pn.join('')}` : '')) || '<div class="meta" style="padding:6px 16px">No channels yet</div>';
   $('chs').querySelectorAll('.ch').forEach((c) => c.onclick = () => { if (justDragged) return; pickTeam(c.dataset.t); });
-  const ca = $('ch-add'); if (ca) ca.onclick = openDialog;
   syncHead();
 }
 // 제목줄 오른쪽 도구: 지금 보는 채널이 있을 때만 보인다
@@ -931,13 +929,14 @@ async function invPost() {
 }
 function invMessage() {
   const helper = invHelper()?.name;
-  const blocks = invSel.map((x) => {
+  const todo = invSel.filter((x) => !x.joined);
+  const blocks = todo.map((x) => {
     const cmd = x.type === 'codex' ? 'codex' : 'claude', join = x.type === 'codex' ? '$agmsg' : '/agmsg', kind = KIND_LABEL[x.type];
     return x.existing
       ? `[${x.name} / ${kind} / 이미 있는 AI]\n1. ~/ai-room/${x.name} 폴더와 규칙 파일은 그대로 둬.\n2. 창은 열기 전에 나한테 물어봐. 허락하면 ~/.config/annex/open-window.sh ai ${cmd} ${x.name} 를 실행해 줘.\n3. 그 창에서 ${join}로 방 ${team}에도 가입하도록 나한테 알려 줘.\n4. 가입한 AI는 계정을 등록해: ~/.config/annex/start-room.sh profile set ${x.name} --account "<로그인 계정(이메일, 없으면 로그인 방식)>" --model "<모델 이름>"`
       : `[${x.name} / ${kind} / 새로 만들기]\n1. mkdir -p ~/ai-room/${x.name}\n2. bash <annex 플러그인 폴더>/skills/annex/room/rules/make-rules.sh 기본 ~/ai-room/${x.name} ${me.name}\n3. 창은 열기 전에 나한테 물어봐. 허락하면 ~/.config/annex/open-window.sh ai ${cmd} ${x.name} 를 실행해 줘.\n4. 그 창에서 ${join}로 방 ${team}에 가입하도록 나한테 알려 줘.\n5. 가입한 AI는 계정을 등록해: ~/.config/annex/start-room.sh profile set ${x.name} --account "<로그인 계정(이메일, 없으면 로그인 방식)>" --model "<모델 이름>"`;
   });
-  return `${helper ? '@' + helper : '@<AI 이름>'} 새 멤버 ${invSel.length}명을 방 ${team}에 넣어 줘. 아래 순서대로, 이것만 하고 다른 건 하지 마.\n\n${blocks.join('\n\n')}\n\n끝나면 "[확인 필요] 창이 열렸어요. 가입해 주세요"라고 적어 줘.`;
+  return `${helper ? '@' + helper : '@<AI 이름>'} 새 멤버 ${todo.length}명을 방 ${team}에 넣어 줘. 아래 순서대로, 이것만 하고 다른 건 하지 마.\n\n${blocks.join('\n\n')}\n\n끝나면 "[확인 필요] 창이 열렸어요. 가입해 주세요"라고 적어 줘.`;
 }
 function drawInv() {
   const head = `<div class="inv-top"><h2>${invView === 'pick' ? `Add people to #${esc(team)}` : 'Invited'}</h2><button type="button" id="inv-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 20)}</button></div>`;
@@ -946,7 +945,7 @@ function drawInv() {
     invChips(); invList(); $('inv-q').focus();
   } else {
     const helper = invHelper()?.name;
-    const joined = (n) => members.some((m) => m.name === n);
+    const joined = (n) => members.some((m) => m.name === n) || invSel.some((x) => x.name === n && x.joined);
     const steps = invSel.map((x) => `<li class="inv-step ${joined(x.name) ? 'ok' : ''}">${Avatar.html(x.name, { size: 28 })}<span class="inv-n">${esc(x.name)}</span><small>${joined(x.name) ? 'Joined' : invSent ? 'Waiting for the AI window' : 'Invited'}</small></li>`).join('');
     inv.innerHTML = `${head}<ul class="inv-steps">${steps}</ul><p class="inv-hint">${invSent ? `${esc(helper)}에게 요청을 보냈어요. ${esc(helper)}가 창을 열기 전에 Mac의 ${esc(helper)} 창에서 허락을 물어요. 허락하면 AI가 방에 들어와요.` : helper ? `${esc(helper)}가 Mac에서 폴더와 창을 준비해요. 아래 버튼으로 요청을 보내 주세요.` : '이 방에 Claude Code가 없어서 직접 보낼 수 없어요. 요청 글을 복사해서 AI 창에 붙여 넣어 주세요.'}</p>${invMsg ? `<p class="inv-hint">${esc(invMsg)}</p>` : ''}<details class="inv-det"><summary>요청 글 보기</summary><textarea id="inv-out" rows="8" readonly></textarea></details><div class="sn-btns inv-foot"><button type="button" id="inv-copy">Copy</button>${helper && !invSent ? '<button type="button" id="inv-send" class="sn-save">Send to ' + esc(helper) + '</button>' : '<button type="button" id="inv-done" class="sn-save">Done</button>'}</div>`;
     $('inv-out').value = invMessage();
@@ -967,9 +966,18 @@ inv.addEventListener('click', async (e) => {
   else if (id === 'inv-x' || id === 'inv-cancel' || id === 'inv-done') { closeInv(); $('inv-open').focus(); }
   else if (id === 'inv-go' && invSel.length) {
     const go = $('inv-go'); go.disabled = true;
-    try { for (const x of invSel) invites = await api('/api/invites', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team, name: x.name, type: x.type }) }); } catch (err) { invMsg = err.message; }
+    const J = { 'content-type': 'application/json' };
+    try {
+      for (const x of invSel) {
+        // 다른 방에 이미 있는 AI는 초대 없이 바로 넣는다(AI 창이 직접 가입하는 것과 같은 일을 서버가 한다)
+        if (x.existing && me.role === 'owner') { try { await api('/api/join-existing', { method: 'POST', headers: J, body: JSON.stringify({ team, name: x.name }) }); x.joined = true; } catch {} }
+        if (!x.joined) invites = await api('/api/invites', { method: 'POST', headers: J, body: JSON.stringify({ team, name: x.name, type: x.type }) });
+      }
+    } catch (err) { invMsg = err.message; }
+    const added = invSel.filter((x) => x.joined).map((x) => x.name);
+    if (added.length) { try { await api(`/api/teams/${team}/messages`, { method: 'POST', headers: J, body: JSON.stringify({ body: `${added.map((n) => '@' + n).join(' ')} 방 ${team}에 추가했어요. 이 방의 글도 확인하고 답해 주세요.` }) }); } catch {} members = await api(`/api/teams/${team}/members`).catch(() => members); }
     // 도우미 AI가 있으면 요청 글을 바로 보낸다(붙여 넣을 필요 없음). 도우미가 Mac에서 창을 열기 전에 허락은 따로 물어요
-    if (!invMsg && invHelper()) { try { await invPost(); invSent = true; refresh(); } catch (err) { invMsg = err.message; } }
+    if (!invMsg && invSel.some((x) => !x.joined) && invHelper()) { try { await invPost(); invSent = true; refresh(); } catch (err) { invMsg = err.message; } }
     $('mems').innerHTML = memberList(members); invView = 'done'; drawInv();
   }
   else if (id === 'inv-send') {
@@ -985,6 +993,7 @@ inv.addEventListener('click', async (e) => {
   }
 });
 $('inv-open').addEventListener('click', () => { if (inv.hidden) openInv(); else closeInv(); });
+$('list').addEventListener('click', (e) => { if (e.target.closest('#empty-inv') && inv.hidden) openInv(); });
 document.addEventListener('click', (e) => { if (!inv.hidden && !e.composedPath().includes(inv) && !e.target.closest('#inv-open, #hd-inv')) closeInv(); });
 $('mems').addEventListener('click', (e) => {
   const g = e.target.closest('[data-grp]'); if (!g) return;
@@ -1148,7 +1157,7 @@ function showView(v) {
     $(nav).classList.toggle('on', v === name);
     if (v === name) $(nav).setAttribute('aria-current', 'page'); else $(nav).removeAttribute('aria-current');
   }
-  $('act-confirm').hidden = true;
+  $('act-confirm').hidden = true; $('act-all').hidden = v !== 'act';
   if (typeof drawTopic === 'function') drawTopic();
 }
 function enterView(v, title) {
@@ -1456,8 +1465,8 @@ function openRoomMenu(btn) {
   if (was) return;
   const t = btn.dataset.room, row = btn.parentElement, pinned = row.dataset.pin === '1';
   const sib = [...$('chs').querySelectorAll(`.ch-row[data-pin="${row.dataset.pin}"]`)], k = sib.indexOf(row);
-  const item = (act, label, off) => `<button type="button" role="menuitem" data-act="${act}" ${off ? 'disabled' : ''}>${label}</button>`;
-  btn.insertAdjacentHTML('afterend', `<div id="ch-menu" role="menu">${item('pin', pinned ? 'Unpin channel' : 'Pin channel')}${item('up', 'Move up', k === 0)}${item('down', 'Move down', k === sib.length - 1)}${item('export', 'Export chat')}${me.role === 'owner' ? item('del', '방 삭제').replace('<button ', '<button class="danger" ') : ''}</div>`);
+  const item = (act, label, icon) => `<button type="button" role="menuitem" data-act="${act}">${Icon.svg(icon, 20)}<span>${label}</span></button>`;
+  btn.insertAdjacentHTML('afterend', `<div id="ch-menu" role="menu">${item('pin', pinned ? 'Unpin channel' : 'Pin channel', 'pin')}${item('export', 'Export chat', 'download')}${me.role === 'owner' ? item('del', 'Delete room', 'trash').replace('<button ', '<button class="danger" ') : ''}</div>`);
   btn.setAttribute('aria-expanded', 'true');
   const menu = $('ch-menu');
   menu.addEventListener('click', async (e) => {
@@ -1467,8 +1476,6 @@ function openRoomMenu(btn) {
     if (b.dataset.act === 'export') { const l = document.createElement('a'); l.href = `/api/teams/${encodeURIComponent(t)}/export`; l.download = ''; document.body.appendChild(l); l.click(); l.remove(); return; }
     const rows = [...$('chs').querySelectorAll('.ch-row')];
     if (b.dataset.act === 'pin') { row.dataset.pin = pinned ? '0' : '1'; const rest = rows.filter((r) => r !== row); const last = [...rest].reverse().find((r) => r.dataset.pin === row.dataset.pin); $('chs').insertBefore(row, last ? last.nextSibling : null); }
-    else if (b.dataset.act === 'up') $('chs').insertBefore(row, sib[k - 1]);
-    else if (b.dataset.act === 'down') $('chs').insertBefore(sib[k + 1], row);
     await savePrefs(); teamList = sortTeams(teamList); drawTeams(); moreButton(t)?.focus();
   });
   menu.querySelector('button:not([disabled])').focus();

@@ -25,11 +25,12 @@
     copy: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"13\" y=\"13\" width=\"15\" height=\"15\" rx=\"4\"/><path d=\"M22 8a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v10a4 4 0 0 0 4 4\"/></g>",
     clip: "<g stroke=\"currentColor\" stroke-width=\"0.5\" stroke-linejoin=\"round\"><path d=\"M28.1,18.9L13.1,3.9c-2.5-2.6-6.6-2.6-9.2-0.1S1.3,10.5,3.9,13c0,0,0.1,0.1,0.1,0.1L6.8,16l1.4-1.4l-2.9-2.9 C3.6,10,3.6,7.1,5.3,5.4s4.6-1.8,6.3-0.1c0,0,0,0,0.1,0.1l14.9,14.9c1.8,1.7,1.8,4.6,0.1,6.3c-1.7,1.8-4.6,1.8-6.3,0.1 c0,0,0,0-0.1-0.1l-7.4-7.4c-1-1-0.9-2.6,0-3.5c1-0.9,2.5-0.9,3.5,0l4.1,4.1l1.4-1.4c0,0-4.2-4.2-4.2-4.2c-1.8-1.7-4.6-1.6-6.3,0.2 c-1.6,1.7-1.6,4.4,0,6.2l7.5,7.5c2.5,2.6,6.6,2.6,9.2,0.1S30.7,21.5,28.1,18.9C28.1,19,28.1,18.9,28.1,18.9L28.1,18.9z\"/></g>",
     chev: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 11l8 8 8-8\"/></g>",
-    userplus: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"11\" r=\"4.5\"/><path d=\"M3 27a9 9 0 0 1 18 0\"/><path d=\"M26 6v8M22 10h8\"/></g>",
+    userplus: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"9\" r=\"4.5\"/><path d=\"M4 28a8 8 0 0 1 16 0\"/><path d=\"M26 6v8M22 10h8\"/></g>",
     pin: "<g stroke=\"currentColor\" stroke-width=\"0.5\" stroke-linejoin=\"round\"><path d=\"M28.59,13.31,30,11.9,20,2,18.69,3.42,19.87,4.6,8.38,14.32,6.66,12.61,5.25,14l5.66,5.68L2,28.58,3.41,30l8.91-8.91L18,26.75l1.39-1.42-1.71-1.71L27.4,12.13ZM16.26,22.2,9.8,15.74,21.29,6,26,10.71Z\"/></g>",
     bolt: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M19 4 7 17h8l-2 11 12-14h-8z\"/></g>",
     pen: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 26l1.2-6L21 6.2a3 3 0 0 1 4.2 0l.6.6a3 3 0 0 1 0 4.2L12 24.8z\"/></g>",
-    more: "<g fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"7\" cy=\"16\" r=\"1.3\"/><circle cx=\"16\" cy=\"16\" r=\"1.3\"/><circle cx=\"25\" cy=\"16\" r=\"1.3\"/></g>",
+    trash: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 8h22\"/><path d=\"M12 8V5h8v3\"/><path d=\"M8 8l1.3 19h13.4L24 8\"/></g>",
+    more: "<g fill=\"currentColor\"><circle cx=\"7\" cy=\"16\" r=\"1.9\"/><circle cx=\"16\" cy=\"16\" r=\"1.9\"/><circle cx=\"25\" cy=\"16\" r=\"1.9\"/></g>",
   };
 
   const pal = { y: '#d4e157', k: '#24242a', r: '#e5557a', o: '#f5a742', p: '#a24fd8', w: '#f4f4f7', c: '#4dd0e1', g: '#4cc38a', b: '#6f8cff' };

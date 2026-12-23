@@ -12,6 +12,8 @@
     if (/\{\d\}/.test(en)) { pats.ko.push({ ...compile(en), out: ko }); pats.en.push({ ...compile(ko), out: en }); }
     else { exact.ko.set(en, ko); exact.en.set(ko, en); }
   }
+  const lit = (p) => p.re.source.replace(/\(\.\+\?\)/g, '').length;
+  pats.en.sort((x, y) => lit(y) - lit(x)); pats.ko.sort((x, y) => lit(y) - lit(x));
   const fill = (out, keys, m) => out.replace(/\{(\d)\}/g, (x, n) => { const at = keys.indexOf(+n); return at >= 0 ? m[at + 1] : x; });
   // to: 보여 줄 언어. 예) tr('Close') → 한국어면 '닫기'
   function trTo(s, to) {
@@ -38,7 +40,7 @@
   const tr = (s) => trTo(s, lang);
   function set(k, v) { if (k === 'lang') lang = v === 'en' ? 'en' : 'ko'; else theme = ['light', 'dark'].includes(v) ? v : 'auto'; try { localStorage.setItem(k, k === 'lang' ? lang : theme); } catch {} apply(); if (k === 'lang') all(); }
   // 화면 전체 번역: 글자 마디와 속성(placeholder, aria-label, title, data-tip, alt)을 바꾼다. 사람이 쓴 글(본문, 이름 등)은 건드리지 않는다
-  const SKIP = 'script, style, textarea, input, .body, .quote, .ch:not(#actnav):not(#bmnav), .ch-row, .mem > span, .dm-n, .inv-n, .pf-id h2, #topic-b, .act-item .text, .pin-row, .sn-t, .sn-b, .bm-item .body, code, pre, .meta b, .kind, .rx span';
+  const SKIP = 'script, style, textarea, input, .body, .quote, .ch:not(#actnav):not(#bmnav), .mem > span, .dm-n, .inv-n, .pf-id h2, #topic-b, .act-item .text, .pin-row, .sn-t, .sn-b, .bm-item .body, code, pre, .meta b, .kind, .rx span';
   const ATTRS = ['placeholder', 'aria-label', 'title', 'data-tip', 'alt'];
   let busy = false;
   const USER = '.body, .quote, #topic-b';

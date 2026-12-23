@@ -58,6 +58,7 @@ window.I18N_DICT = [
   ['No bookmarks yet. Use the Bookmark button on a message.', '북마크가 아직 없어요. 글에 있는 북마크 버튼을 눌러 보세요.'], ['Questions {0}', '질문 {0}'], ['Replies {0}', '받은 답글 {0}'],
   ['{0}, my account', '{0}, 내 계정'], ['Claude Code · Offline', 'Claude Code · 접속 안 함'], ['Claude Code · Online', 'Claude Code · 접속 중'], ['Codex · Offline', 'Codex · 접속 안 함'], ['Codex · Online', 'Codex · 접속 중'],
   ['Claude Code · {0}', 'Claude Code · {0}'],
+  ['No members yet. Add an AI to start working.', '멤버가 아직 없어요. AI를 추가해서 일을 시작해 보세요.'], ['Add members', '멤버 추가'],
   // index.html
   ['Lowercase letters, numbers, - and _ only, 1–32 characters. The first character must be a lowercase letter or number.', '소문자, 숫자, -, _ 만, 1~32자. 첫 글자는 소문자나 숫자예요.'],
   ['If the icon of an app you already added looks old, remove it from the Home Screen and add it again. The icon is saved only once, when you add it.', '이미 추가한 앱의 아이콘이 그대로면, 홈 화면의 옛 아이콘을 지우고 다시 추가하세요. 아이콘은 추가할 때 한 번만 저장돼요.'],
