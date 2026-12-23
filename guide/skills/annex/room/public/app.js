@@ -192,7 +192,8 @@ function render() {
   const stick = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
   const top = list.scrollTop;
   const had = list.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
-  list.innerHTML = shown.map((g) => msgHtml(g, { names, human, inList: true })).join('') || `<div class="empty">${query ? 'No results' : dm ? 'No messages with ' + esc(dm.name) + ' yet' : 'No messages yet'}</div>`;
+  const firstNew = shown.findIndex((r) => unread(r));
+  list.innerHTML = shown.map((g, i) => (i === firstNew ? '<div class="new-line" role="separator" aria-label="New messages"><span>New</span></div>' : '') + msgHtml(g, { names, human, inList: true })).join('') || `<div class="empty">${query ? 'No results' : dm ? 'No messages with ' + esc(dm.name) + ' yet' : 'No messages yet'}</div>`;
   list.scrollTop = stick ? list.scrollHeight : top;
   if (had?.act) focusInList(had.gid, had.act);
   else if (had?.mid) list.querySelector(`[data-mid="${had.mid}"]`)?.focus({ preventScroll: true });
@@ -344,7 +345,8 @@ const pick = $('pick'), atBtn = $('at');
 let pickMode = null, pickIdx = 0, pickSig = '';
 const NAME_AT = /@([A-Za-z0-9][A-Za-z0-9_-]*)/g; // 서버(server.mjs)가 받는 사람을 읽는 규칙과 같다
 const mentioned = () => new Set([...ta.value.matchAll(NAME_AT)].map((m) => m[1]));
-const others = () => members.filter((x) => !me || x.name !== me.name);
+const isMe = (n) => !!me && String(n).toLowerCase() === String(me.name).toLowerCase();
+const others = () => members.filter((x) => !isMe(x.name));
 const typedPart = () => /(?:^|\s)@([A-Za-z0-9_-]*)$/.exec(ta.value.slice(0, ta.selectionStart));
 const statusText = (x) => (x.online === true ? 'Online' : x.online === false ? 'Offline' : 'Unknown');
 
@@ -1346,7 +1348,7 @@ function openMeMenu() {
     <button type="button" role="menuitem" id="mm-phone">Open on phone</button><hr>
     <div class="mm-row"><span>Theme</span><span class="seg" data-set="theme">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${I18n.theme === v}">${l}</button>`).join('')}</span></div>
     <div class="mm-row"><span>Language</span><span class="seg" data-set="lang">${[['ko', '한국어'], ['en', 'English']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${I18n.lang === v}">${l}</button>`).join('')}</span></div><hr>
-    <div class="mm-info">${live ? 'Connected live' : 'Offline'}</div><div class="mm-info" id="mm-ver">${appVersion ? `Version ${esc(appVersion)}` : ''}</div>`;
+    <div class="mm-info"><i class="live-dot ${live ? 'on' : 'off'}"></i>${live ? 'Connected live' : 'Offline'}</div><div class="mm-info" id="mm-ver">${appVersion ? `Version ${esc(appVersion)}` : ''}</div>`;
   $('me-menu').hidden = false; $('who').setAttribute('aria-expanded', 'true');
   if (!appVersion) api('/api/version').then((v) => { appVersion = v.current || ''; if ($('mm-ver') && appVersion) $('mm-ver').textContent = 'Version ' + appVersion; }).catch(() => {});
   $('mm-phone').focus();

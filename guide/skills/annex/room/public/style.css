@@ -704,3 +704,20 @@ form.compose button,form.compose a,form.compose input{cursor:pointer}
 .inv-det{margin:0 var(--s4) var(--s2)}
 .inv-det summary{font-size:var(--fs-2);color:var(--dim);cursor:pointer;min-height:36px;display:flex;align-items:center}
 .inv-det textarea{width:100%;box-sizing:border-box;font-size:var(--fs-1);border-radius:var(--r-md)}
+
+/* 안 읽음: 첫 안 읽은 글 앞에 가로선과 오른쪽 끝 "New" 글자(납작한 선과 글자만) */
+.new-line{display:flex;align-items:center;gap:var(--s2);margin:var(--s2) var(--s4) var(--s1);height:20px;position:relative}
+.new-line::before{content:"";flex:1;height:1px;background:var(--new)}
+.new-line span{order:2;font-size:var(--fs-1);font-weight:var(--fw-2);color:var(--new);letter-spacing:var(--ls-small)}
+.tag.new{background:none;border:0;padding:0;color:var(--new);font-weight:var(--fw-2)}
+.act-item.unread{box-shadow:inset 2px 0 0 var(--new)}
+/* 내 메뉴 접속 상태: 아바타의 초록 점과 같은 색 */
+.live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:var(--s2);vertical-align:middle;background:#2bac76}
+.live-dot.off{background:#9aa0aa}
+#me-menu .mm-info{display:flex;align-items:center}
+/* 가장자리 여백: 왼쪽 안쪽 여백과 오른쪽 끝에 붙는 요소의 여백을 같게(16px) */
+.msg{padding:var(--s3) var(--s4);margin:var(--s1) var(--s2)}
+.grp-t .chev{margin-right:var(--s2)}
+.brand #collapse,header #hd-tools button:last-child,header #hd-tools .ch-more,.me-foot #phone{margin-right:-8px}
+.tools{right:8px}
+.bundle .new{background:none;padding:0;color:var(--new)}

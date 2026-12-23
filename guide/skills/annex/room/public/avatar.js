@@ -7,7 +7,7 @@
 (function () {
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // 이름 → 안정적인 숫자(같은 이름이면 늘 같은 모양과 색)
-  function hash(s) { let h = 2166136261; for (const ch of s) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }
+  function hash(s) { let h = 2166136261; for (const ch of String(s).toLowerCase()) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }
   function rng(seed) { let x = seed || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; }
   // 줄마다 이어진 칸을 한 덩어리로 묶어 경로(path) 하나로 만든다. 칸마다 <rect>를 쓰는 것보다 글자 수와 화면 요소가 훨씬 적다
   function runs(rows) {
