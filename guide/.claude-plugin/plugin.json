@@ -1,6 +1,6 @@
 {
   "name": "annex",
-  "version": "1.1.19",
+  "version": "1.1.20",
   "description": "AI별 세팅 팁(지금은 Claude Code용 cc- 스킬)과 AI 여러 개를 한 채팅방에 모으는 Annex 방 만들기",
   "author": {
     "name": "uvtah"
