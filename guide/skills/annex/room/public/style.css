@@ -773,3 +773,8 @@ form.compose .pill textarea,.pill #t{height:36px!important;min-height:36px;max-h
 #rf #th-atts{padding:6px var(--s4) 0}
 #rf #th-att-note{padding:2px var(--s4)}
 #rf .row.pill{box-sizing:border-box;height:var(--bar);min-height:var(--bar);border-top:1px solid var(--line);padding:13px var(--s4) 14px;align-items:flex-end}
+/* 1.1.11 글 카드 여백 통일: 좌우 8px, 카드 사이 위아래 8px, 목록 위아래 8px */
+#list,#th-body{display:flex;flex-direction:column;gap:var(--s2);padding-top:var(--s2);padding-bottom:var(--s2)}
+#list>*,#th-body>*{flex:none}
+#th-replies{display:flex;flex-direction:column;gap:var(--s2)}
+.msg{margin:0 var(--s2)}

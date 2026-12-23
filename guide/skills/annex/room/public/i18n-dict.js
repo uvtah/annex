@@ -60,6 +60,7 @@ window.I18N_DICT = [
   ['Claude Code · {0}', 'Claude Code · {0}'],
   // index.html
   ['Lowercase letters, numbers, - and _ only, 1–32 characters. The first character must be a lowercase letter or number.', '소문자, 숫자, -, _ 만, 1~32자. 첫 글자는 소문자나 숫자예요.'],
+  ['If the icon of an app you already added looks old, remove it from the Home Screen and add it again. The icon is saved only once, when you add it.', '이미 추가한 앱의 아이콘이 그대로면, 홈 화면의 옛 아이콘을 지우고 다시 추가하세요. 아이콘은 추가할 때 한 번만 저장돼요.'],
   ['Opened from the Home Screen, it runs like an app without the address bar.', '홈 화면에서 열면 주소창 없이 앱처럼 열려요.'],
   ['Point the iPhone camera at the QR code, or copy the link and send it to your phone. It works once and must be used within 24 hours. Do not send it to anyone else.', '아이폰 카메라로 QR을 비추거나, 링크를 복사해 휴대폰으로 보내세요. 한 번만 쓸 수 있고 24시간 안에 써야 해요. 다른 사람에게 보내지 마세요.'],
   ['All members, messages, photos and bookmarks in this room are deleted and cannot be restored', '이 방의 멤버 목록·메시지·사진·북마크가 모두 지워지고 되돌릴 수 없어요'],
