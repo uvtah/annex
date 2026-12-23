@@ -10,6 +10,9 @@
 #   start-room.sh status set <AI 이름> "<지금 하는 일>"   작업 상태를 한 줄로 알린다(30분 뒤 사라짐). status clear <이름>
 #   start-room.sh react <방> <글 번호> <👍|✅|👀|❤️|🎉|🙏> --as <AI 이름>   글에 반응을 단다
 #   start-room.sh check-name <방 이름>   방 이름 검사(소문자 영문, 숫자, -, _ 만). 방을 만들기 전에 부른다
+#   start-room.sh store show|own|agmsg      어느 저장소를 쓸지(own = agmsg 없이 Annex 자체 저장소). import-agmsg 로 기록 옮기기
+#   start-room.sh agent-setup <AI 이름>    그 AI의 접속 정보(토큰) 만들기. agent-revoke <이름>으로 끊기
+#   start-room.sh agent <내 이름> watch|inbox [--new]|send <방> <받는 이|all> "<글>"   AI 창에서 방 글을 받고 보내기(자체 저장소용)
 #   start-room.sh restart [--tailscale|--https]   켜져 있는 방 서버를 끄고 최신 코드로 다시 켜기
 #   start-room.sh update [--tailscale|--https]    플러그인을 최신으로 받고 이 파일도 새로 고친 뒤 서버를 다시 켜기
 #   (restart, update, 처음 켜기 어디에나 --background 를 붙이면 터미널 창 없이 뒤에서 계속 돈다. 기록은 ~/.config/annex/room.log)
@@ -38,7 +41,11 @@ fi
 SRV=$(ls -d "$BASE"/*/skills/annex/room/server.mjs 2>/dev/null | sort -V | tail -1 || true)
 [ -n "$SRV" ] || { echo "Annex 방 코드를 찾지 못했습니다. Annex 플러그인이 설치되어 있는지 확인하세요." >&2; exit 1; }
 case "${1:-}" in
-  link|revoke|sessions|check-name|profile|react|status) exec node "$SRV" "$@" ;;
+  link|revoke|sessions|check-name|profile|react|status|store|import-agmsg|agent-setup|agent-token|agent-revoke) exec node "$SRV" "$@" ;;
+  agent)
+    # AI 창에서 쓰는 도우미: start-room.sh agent <내 이름> watch | inbox [--new] | send <방> <받는 이|all> "<글>"
+    shift; AN="${1:-}"; [ -n "$AN" ] || { echo "사용법: start-room.sh agent <내 이름> watch|inbox|send ..." >&2; exit 2; }; shift
+    exec node "$(dirname "$SRV")/agent.mjs" --name "$AN" "$@" ;;
 esac
 PIDFILE="${ANNEX_PID_FILE:-$HOME/.config/annex/room.pid}"
 LOGFILE="${ANNEX_LOG_FILE:-$HOME/.config/annex/room.log}"

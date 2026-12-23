@@ -74,7 +74,8 @@ function makeLink(name, role) {
 // 저장소 선택: 기본은 agmsg 스크립트, ANNEX_STORE=own 이면 자체 저장소(store.mjs, node:sqlite)
 let OWN = null;
 async function ownStore() { if (!OWN) { const { openStore } = await import('./store.mjs'); OWN = openStore(process.env.ANNEX_STORE_FILE || path.join(CONF, 'store.db')); } return OWN; }
-const wantOwn = () => process.env.ANNEX_STORE === 'own';
+// 켜는 방법 둘: 환경변수 ANNEX_STORE=own(우선), 또는 `store own` 명령이 만드는 표시 파일. ANNEX_STORE=agmsg 면 표시 파일이 있어도 agmsg
+const wantOwn = () => (process.env.ANNEX_STORE ? process.env.ANNEX_STORE === 'own' : fs.existsSync(path.join(CONF, 'store-own')));
 const J1 = (rows) => rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : '');
 // agmsg 스크립트 호출을 자체 저장소 호출로 바꿔 주는 어댑터(결과 모양은 같게)
 async function runOwn(file, args, stdin) {
@@ -901,6 +902,21 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     // AI 이름 하나에 연결 토큰을 새로 만든다(전에 만든 토큰은 무효가 된다). 토큰은 한 번만 보여 준다.
     const n = rest[0];
     issueAgentToken(n).then((t) => { console.log(t); console.error(`${n} 의 토큰입니다. 이 AI의 전용 폴더 밖에 두지 말고, 채팅창에 붙여 넣지 마세요.`); }, (e) => { console.error(e.message); process.exit(2); });
+  } else if (cmd === 'store') {
+    // 어느 저장소를 쓸지: store show | own | agmsg. 바꾼 뒤에는 방 서버를 다시 켠다. own 으로 바꾸기 전에 import-agmsg 로 기록을 옮긴다.
+    const flagFile = path.join(CONF, 'store-own');
+    if (rest[0] === 'own') { fs.mkdirSync(CONF, { recursive: true, mode: 0o700 }); fs.writeFileSync(flagFile, 'own\n'); console.log('이제 자체 저장소를 써요(방 서버를 다시 켜면 적용). 전에 쓰던 agmsg 기록은 import-agmsg 로 옮기세요.'); }
+    else if (rest[0] === 'agmsg') { try { fs.unlinkSync(flagFile); } catch {} console.log('이제 agmsg를 써요(방 서버를 다시 켜면 적용).'); }
+    else console.log(wantOwn() ? '자체 저장소' : 'agmsg');
+  } else if (cmd === 'agent-setup') {
+    // 한 번에: 토큰을 만들고 그 AI가 읽을 접속 정보 파일(~/.config/annex/agents/<이름>.json, 권한 600)에 적는다. 전 토큰은 무효가 된다.
+    const n = rest[0], dir = process.env.ANNEX_AGENT_DIR || path.join(os.homedir(), '.config', 'annex', 'agents');
+    issueAgentToken(n).then((t) => {
+      // AI는 방 서버와 같은 컴퓨터에서 돌므로 안쪽 주소로 붙는다(공개 주소를 거치지 않는다)
+      const url = `http://127.0.0.1:${arg(rest, '--port', '8800')}`;
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); fs.writeFileSync(path.join(dir, n + '.json'), JSON.stringify({ url, token: t }), { mode: 0o600 });
+      console.log(`${n} 의 접속 정보를 ${path.join(dir, n + '.json')} 에 적었어요(토큰은 화면에 안 보여요).`);
+    }, (e) => { console.error(e.message); process.exit(2); });
   } else if (cmd === 'agent-revoke') {
     console.log(revokeAgentToken(rest[0]) ? `${rest[0]} 의 토큰을 지웠어요` : '그 이름의 토큰이 없어요');
   } else if (cmd === 'sessions') {

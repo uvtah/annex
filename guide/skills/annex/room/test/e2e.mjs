@@ -275,6 +275,47 @@ try {
   r = await fetch(base + '/api/agent/send', { method: 'POST', headers: { ...AH(tokA), 'content-type': 'application/json' }, body: JSON.stringify({ team: 'nope', to: [BGX], body: 'x' }) }); assert.equal(r.status, 404); pass('속하지 않은 방으로는 못 보낸다');
   r = await fetch(base + '/api/agents/token', { method: 'DELETE', ...J(a.cookie), body: JSON.stringify({ name: AGX }) }); assert.equal((await r.json()).revoked, true);
   assert.equal((await fetch(base + '/api/agent/rooms', { headers: AH(tokA) })).status, 401); pass('토큰을 끊으면 즉시 무효');
+  // ---- AI 창 쪽 도우미: agent-setup, start-room.sh agent, 감시기 이어받기, 규칙 파일, 저장소 스위치 ----
+  const adir = path.join(conf, 'agents'); const aenv = { ...env, ANNEX_AGENT_DIR: adir };
+  const NM = 'wk' + team.slice(-5); sh('join.sh', team, NM, 'claude-code', conf);
+  const setupOut = execFileSync('node', [SRV, 'agent-setup', NM, '--port', String(port)], { env: aenv, encoding: 'utf8' });
+  const cfgRaw = JSON.parse(fs.readFileSync(path.join(adir, NM + '.json'), 'utf8'));
+  assert.ok(cfgRaw.token.startsWith('an_') && !setupOut.includes(cfgRaw.token)); pass('agent-setup: 접속 정보 파일을 만들고 토큰은 화면에 안 보인다');
+  assert.equal(fs.statSync(path.join(adir, NM + '.json')).mode & 0o777, 0o600); pass('접속 정보 파일 권한 600');
+  const cache = path.join(conf, 'plugcache'); fs.mkdirSync(cache); fs.symlinkSync(path.join(path.dirname(SRV), '..', '..', '..'), path.join(cache, '9.9.9'));
+  const SR = path.join(path.dirname(SRV), '..', 'start-room.sh');
+  const A = (...x) => spawnSync('bash', [SR, 'agent', NM, ...x], { env: { ...aenv, ANNEX_PLUGIN_CACHE: cache }, encoding: 'utf8' });
+  assert.equal(A('inbox', '--new').stdout, ''); pass('받은 글이 없으면 inbox --new 는 비어 있다');
+  await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: `@${NM} 도우미 시험 하나` }) });
+  let o1 = A('inbox', '--new').stdout; assert.match(o1, new RegExp(`\\[annex #${team}\\] liam → ${NM}: .*도우미 시험 하나`)); pass('start-room.sh agent inbox --new 가 새 글을 한 줄로 보여 준다');
+  assert.equal(A('inbox', '--new').stdout, ''); pass('같은 글을 두 번 보여 주지 않는다(받은 자리 기억)');
+  const sres = A('send', team, 'liam', '답장 시험 ⏎ 둘째 줄'); assert.match(sres.stdout, /보냈어요: liam/); pass('start-room.sh agent send 로 보낸다');
+  assert.ok((await (await fetch(`${base}/api/teams/${team}/messages`, J(a.cookie))).json()).some((m) => m.from === NM && m.to === 'liam' && m.body.includes('답장 시험'))); pass('보낸 글이 방에 보인다');
+  // 감시기: 꺼져 있던 동안 온 글을 켜질 때 먼저 내보내고, 켜진 뒤 온 글도 받는다
+  await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: `@${NM} 꺼진 동안 온 글` }) });
+  const w = spawn('bash', [SR, 'agent', NM, 'watch'], { env: { ...aenv, ANNEX_PLUGIN_CACHE: cache }, stdio: ['ignore', 'pipe', 'ignore'] });
+  let wout = ''; w.stdout.on('data', (d) => (wout += d));
+  const wuntil = async (re, ms = 15000) => { const end = Date.now() + ms; while (Date.now() < end) { if (re.test(wout)) return true; await new Promise((x) => setTimeout(x, 200)); } return false; };
+  assert.ok(await wuntil(/꺼진 동안 온 글/)); pass('감시기를 켜면 놓친 글부터 내보낸다');
+  await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: `@${NM} 켠 뒤에 온 글` }) });
+  assert.ok(await wuntil(/켠 뒤에 온 글/)); pass('감시기가 켜진 뒤 온 글도 한 줄로 받는다');
+  assert.equal((wout.match(/꺼진 동안 온 글/g) || []).length, 1); pass('같은 글이 두 번 나오지 않는다');
+  w.kill();
+  const noCfg = spawnSync('bash', [SR, 'agent', 'nobody', 'inbox'], { env: { ...aenv, ANNEX_PLUGIN_CACHE: cache }, encoding: 'utf8' }); assert.notEqual(noCfg.status, 0); assert.match(noCfg.stderr, /agent-setup nobody/); pass('접속 정보가 없으면 방 주인이 할 일을 알려 준다');
+  // 규칙 파일(자체 저장소용)
+  const rdir = path.join(conf, 'rules-own'); const MR = path.join(path.dirname(SRV), 'rules', 'make-rules.sh');
+  execFileSync('bash', [MR, '기본', rdir, 'boram', 'own'], { encoding: 'utf8' });
+  const rtxt = fs.readFileSync(path.join(rdir, 'CLAUDE.md'), 'utf8');
+  assert.ok(/start-room\.sh agent <내 이름> watch/.test(rtxt) && /agent <내 이름> send/.test(rtxt) && !/agmsg|monitor/.test(rtxt)); pass('own 규칙 파일: agent watch/send 를 쓰고 agmsg, monitor 는 안 나온다');
+  assert.equal(fs.readFileSync(path.join(rdir, 'AGENTS.md'), 'utf8'), rtxt); pass('own 규칙 파일: CLAUDE.md 와 AGENTS.md 가 같다');
+  const rold = path.join(conf, 'rules-old'); execFileSync('bash', [MR, '기본', rold, 'boram'], { encoding: 'utf8' });
+  assert.match(fs.readFileSync(path.join(rold, 'CLAUDE.md'), 'utf8'), /agmsg send/); pass('기본 규칙 파일은 그대로(agmsg send)');
+  // 저장소 스위치
+  const senv = { ...env }; delete senv.ANNEX_STORE;
+  const sw = (x) => execFileSync('node', [SRV, 'store', x], { env: senv, encoding: 'utf8' }).trim();
+  const storeBefore = sw('show'); sw('own'); assert.equal(sw('show'), '자체 저장소'); assert.ok(fs.existsSync(path.join(conf, 'store-own')));
+  sw('agmsg'); assert.equal(sw('show'), 'agmsg'); assert.ok(!fs.existsSync(path.join(conf, 'store-own'))); pass('store own/agmsg 스위치(표시 파일)가 동작한다');
+  assert.equal(storeBefore, 'agmsg'); pass('표시 파일이 없으면 store show 는 agmsg 라고 말한다');
   execFileSync('node', [SRV, 'revoke', 'liam'], { env, stdio: 'ignore' });
   assert.equal((await fetch(base + '/api/me', J(a.cookie))).status, 401); pass('revoke 후 즉시 로그아웃');
   console.log(`\n통과 ${ok}건`);

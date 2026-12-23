@@ -241,3 +241,14 @@
 - 옮기기: `node server.mjs import-agmsg`가 agmsg의 방, 멤버, 글을 읽어 자체 저장소에 담는다. agmsg는 읽기만 하고, 두 번 돌려도 이미 옮긴 글은 건너뛴다.
 - 시험: 같은 e2e 135건을 `ANNEX_STORE=own`으로도 돌린다. agmsg가 아예 없는 HOME에서도 135건 통과, 기본 모드도 135건 통과.
 - 아직 안 한 것: AI 쪽 전달은 `agent.mjs watch`(1.1.26)로만 된다. agmsg의 monitor, Stop 훅, Codex `actas`를 대체하는 AI 창 설치 절차와 규칙 파일, `annex` 스킬의 설치 단순화(agmsg 설치 단계 빼기), 실제 AI 창 시험, agmsg에서 갈아타는 날짜 정하기, 사람 멤버의 `agmsg-app` 이름 정리.
+
+## 1.1.28
+- AI 창 쪽 준비(자체 저장소용). 기본은 여전히 agmsg라서 켜기 전에는 달라지는 게 없다.
+- `start-room.sh agent <이름> watch|inbox [--new]|send <방> <받는 이|all> "<글>"`: 플러그인에서 최신 `agent.mjs`를 찾아 실행하는 한 줄 도우미. 규칙 파일이 이 한 줄만 알면 되고, 플러그인이 업데이트돼도 경로가 안 바뀐다.
+- `agent-setup <이름>`: 토큰을 만들고 `~/.config/annex/agents/<이름>.json`(권한 600, 주소는 안쪽 `127.0.0.1`)에 적는다. 토큰은 화면이나 규칙 파일에 나오지 않는다. `agent-revoke`로 끊는다.
+- 감시기는 받은 자리(`<이름>.cursor`: 마지막 글 시각과 최근 글 번호 50개)를 기억한다. 다시 켜면 꺼져 있던 동안 온 글을 먼저 내보내고 중복은 거른다. `inbox --new`도 같은 기록을 쓴다.
+- 저장소 스위치: `store show|own|agmsg`가 방 설정 폴더에 표시 파일(`store-own`)을 만들거나 지운다. 환경변수 `ANNEX_STORE`가 있으면 그것이 우선. 켜기 전 `import-agmsg`로 기록을 옮긴다.
+- 규칙 파일: `make-rules.sh <모드> <폴더> <사람 이름> own`. 받기는 감시기, 답하기는 `agent … send`, agmsg와 monitor 얘기는 빠진다. 방 이름은 글 줄(`[annex #방] 보낸이 → 받는이: …`)에서 읽는다.
+- 설치 절차: `SKILL.md`의 "agmsg 없이 쓰기" 표(8단계, 되돌리기 포함).
+- 시험: 같은 e2e가 151건(기존 135 + 16). 도우미(접속 정보 권한 600, inbox 중복 없음, send, 감시기 이어받기와 새 글 수신), 규칙 파일, 스위치까지. agmsg가 없는 HOME에서도 통과.
+- 아직 안 한 것: 실제 Claude Code Monitor와 Codex에서 `watch`를 오래 켜 두는 시험(Mac), agmsg 설치 단계(`SKILL.md` 3~4)를 기본 절차에서 빼는 일, 방 화면의 토큰 버튼.
