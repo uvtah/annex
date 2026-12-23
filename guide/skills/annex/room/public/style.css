@@ -873,3 +873,7 @@ form.compose{height:calc(var(--bar) + env(safe-area-inset-bottom,0px));min-heigh
 /* 내 정보 줄: 아바타 왼쪽을 사이드바 글자 왼쪽(20px)에 맞추고 아바타 크기도 24px로 */
 .me-foot{padding-left:calc(8px + var(--pad))}
 #who .avatar{transform:none}
+
+/* 1.1.24 모바일: 메뉴가 열려 있으면 말풍선은 숨긴다(메뉴 위에 뜨지 않게). 핀 아이콘은 글자 줄 가운데 */
+body:has(#side.open) #to{display:none}
+.ch .ch-pin{margin-top:-6px;margin-bottom:-6px;vertical-align:middle}

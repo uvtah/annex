@@ -82,4 +82,5 @@ window.I18N_DICT = [
   ['The channel list is not valid', '채널 목록이 올바르지 않아요'], ['Up to 10 invitations at a time', '초대는 10명까지 걸어 둘 수 있어요'], ['Only the room owner can edit profiles', '프로필은 방 주인만 고칠 수 있어요'],
   ['The room name does not match', '확인용 방 이름이 맞지 않아요'],
   ['Accept', '수락'],
+  ["Added to the room. We sent a note to the room the AI was already listening to, asking it to listen to this room too. It can take 1-2 minutes. You do not need a new terminal. If no greeting arrives, type `/agmsg actas name` (Codex: `$agmsg actas name`) in that AI window.", "방에 추가했어요. AI가 원래 받던 방으로 \"새 방도 받아 줘\"라는 알림을 보냈어요. AI가 확인하는 데 1~2분 걸려요. 새 터미널은 필요 없어요. 인사가 안 오면 그 AI 창에 `/agmsg actas 이름`(Codex는 `$agmsg actas 이름`)을 입력해 주세요."],
 ];
