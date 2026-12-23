@@ -320,7 +320,7 @@ async function loadTeams(extra) {
 async function boot() {
   me = await api('/api/me');
   checkUpdate();
-  $('who').innerHTML = `${Avatar.html(me.name, { size: 22, human: true })}<span>${esc(me.name)}</span>`;
+  $('who').innerHTML = `${Avatar.html(me.name, { size: 24, human: true })}<span>${esc(me.name)}</span>`;
   $('who').setAttribute('aria-label', `${me.name}, my account`);
   const teams = await loadTeams();
   await loadBookmarks();
