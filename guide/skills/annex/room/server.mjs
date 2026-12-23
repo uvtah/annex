@@ -71,7 +71,30 @@ function makeLink(name, role) {
 }
 
 // ---------- agmsg 호출(셸 없이 execFile) ----------
+// 저장소 선택: 기본은 agmsg 스크립트, ANNEX_STORE=own 이면 자체 저장소(store.mjs, node:sqlite)
+let OWN = null;
+async function ownStore() { if (!OWN) { const { openStore } = await import('./store.mjs'); OWN = openStore(process.env.ANNEX_STORE_FILE || path.join(CONF, 'store.db')); } return OWN; }
+const wantOwn = () => process.env.ANNEX_STORE === 'own';
+const J1 = (rows) => rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : '');
+// agmsg 스크립트 호출을 자체 저장소 호출로 바꿔 주는 어댑터(결과 모양은 같게)
+async function runOwn(file, args, stdin) {
+  const st = await ownStore();
+  const bad = (m) => { throw Object.assign(new Error(m), { se: m }); };
+  if (file === 'api.sh' && args[0] === 'get' && args[1] === 'teams') {
+    if (args.length === 2) return J1(st.teams().map((name) => ({ name })));
+    if (args[3] === 'members') return J1(st.members(args[2]));
+    if (args[3] === 'messages') { const i = args.indexOf('--limit'); return J1(st.messages(args[2], i > 0 ? parseInt(args[i + 1], 10) : 100)); }
+  }
+  if (file === 'join.sh') { st.join(args[0], args[1], args[2], args[3] || ''); return ''; }
+  if (file === 'send.sh') { st.send(args[0], args[1], args[2], String(stdin ?? '')); return ''; }
+  if (file === 'team.sh' && args.includes('--delete')) { st.deleteTeam(args[0]); return ''; }
+  return bad('지원하지 않는 호출: ' + file);
+}
 function run(file, args, stdin) {
+  if (wantOwn()) return runOwn(file, args, stdin);
+  return runAgmsg(file, args, stdin);
+}
+function runAgmsg(file, args, stdin) {
   return new Promise((resolve, reject) => {
     const cp = execFile('bash', [path.join(SCRIPTS, file), ...args],
       { timeout: 15000, maxBuffer: 8e6, env: process.env },
@@ -81,6 +104,7 @@ function run(file, args, stdin) {
 }
 // 다른 방 설정 파일에서 AI 이름의 등록(종류, 작업 폴더)을 찾는다. Claude Code와 Codex만, 폴더가 실제로 있을 때만
 function registrationOf(name) {
+  if (wantOwn()) return OWN ? OWN.registrationOf(name) : null;
   const dir = path.join(SCRIPTS, '..', 'teams');
   let teams = []; try { teams = fs.readdirSync(dir); } catch { return null; }
   for (const t of teams) {
@@ -309,6 +333,7 @@ function agentOf(req) {
 }
 // 방 설정 파일에서 이 AI가 속한 방을 읽는다(방마다 스크립트를 부르지 않아서 가볍다)
 const roomsOf = (name) => cached('r:' + name, 1000, async () => {
+  if (wantOwn()) return (await ownStore()).roomsOf(name);
   const dir = path.join(SCRIPTS, '..', 'teams'); const out = [];
   let teams = []; try { teams = fs.readdirSync(dir); } catch { return out; }
   for (const t of teams) {
@@ -864,6 +889,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (sub === 'set' && NAME_RE.test(n || '') && txt.join(' ').trim()) { setStatus(n, txt.join(' ')); console.log(`${n}: ${cleanText(txt.join(' '))}`); }
     else if (sub === 'clear' && NAME_RE.test(n || '')) { setStatus(n, ''); console.log(`${n} 상태를 지웠어요`); }
     else { console.error('사용법: node server.mjs status set <이름> "<하는 일>" | status clear <이름>'); process.exit(2); }
+  } else if (cmd === 'import-agmsg') {
+    // agmsg에 있는 방, 멤버, 글을 자체 저장소로 한 번 옮겨 담는다(이미 옮긴 글은 건너뜀). agmsg 쪽은 읽기만 하고 바꾸지 않는다.
+    (async () => {
+      const st = await ownStore(); const teams = jsonl(await runAgmsg('api.sh', ['get', 'teams'])).map((x) => x.name), members = {}, messages = {};
+      for (const t of teams) { members[t] = jsonl(await runAgmsg('api.sh', ['get', 'teams', t, 'members'])); messages[t] = jsonl(await runAgmsg('api.sh', ['get', 'teams', t, 'messages', '--limit', '100000'])); }
+      const n = st.importRows({ teams, members, messages });
+      console.log(`방 ${teams.length}개, 새로 옮긴 글 ${n}개 (저장소: ${process.env.ANNEX_STORE_FILE || path.join(CONF, 'store.db')})`);
+    })().catch((e) => { console.error(e.se || e.message); process.exit(2); });
   } else if (cmd === 'agent-token') {
     // AI 이름 하나에 연결 토큰을 새로 만든다(전에 만든 토큰은 무효가 된다). 토큰은 한 번만 보여 준다.
     const n = rest[0];

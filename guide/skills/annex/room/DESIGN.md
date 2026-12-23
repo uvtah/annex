@@ -234,3 +234,10 @@
 - 한계(1단계): 확인 주기는 1.5초 폴링이고, 방이 10개를 넘으면 한 번에 10개씩 돌아가며 본다. 글을 agmsg 저장소에서 읽으므로 방이 아주 많으면 느려진다. 자체 저장소로 바꾸면 사라진다.
 - 시험: 연결, 새 방 합류 후 같은 연결로 수신, 보내기, 권한(멤버는 토큰 못 만듦, 속하지 않은 방 거부), 토큰 끊기까지 18건(전체 135건). 시험 환경에 방이 수백 개 쌓이면 목록 조회가 느려져 3초 중복 방지 시험이 깨지니, 깨끗한 HOME으로 돌린다.
 - 아직 안 한 것: 실제 AI 창(Claude Code Monitor, Codex)에서 `watch`를 받아 보는 시험(Mac에서만 가능), 화면의 토큰 만들기 버튼.
+
+## 1.1.27
+- 자체 저장소 `store.mjs`(Node 22 내장 `node:sqlite`): 표는 teams, members, messages 셋. 글 번호는 시각순 UUID(v7 모양, 끝 12자리 무작위)라 화면의 묶음 번호(gid)가 그대로 동작한다. 파일 권한 600, WAL.
+- 서버는 `ANNEX_STORE=own`일 때만 이 저장소를 쓴다(기본은 agmsg 그대로). `run()` 앞에 어댑터를 두어 agmsg 스크립트 호출(api.sh, join.sh, send.sh, team.sh)을 저장소 호출로 바꾸고 결과 모양은 같게 돌려준다. 그래서 화면과 나머지 서버 코드는 손대지 않았다. 저장 파일은 `ANNEX_STORE_FILE` 또는 방 설정 폴더의 `store.db`.
+- 옮기기: `node server.mjs import-agmsg`가 agmsg의 방, 멤버, 글을 읽어 자체 저장소에 담는다. agmsg는 읽기만 하고, 두 번 돌려도 이미 옮긴 글은 건너뛴다.
+- 시험: 같은 e2e 135건을 `ANNEX_STORE=own`으로도 돌린다. agmsg가 아예 없는 HOME에서도 135건 통과, 기본 모드도 135건 통과.
+- 아직 안 한 것: AI 쪽 전달은 `agent.mjs watch`(1.1.26)로만 된다. agmsg의 monitor, Stop 훅, Codex `actas`를 대체하는 AI 창 설치 절차와 규칙 파일, `annex` 스킬의 설치 단순화(agmsg 설치 단계 빼기), 실제 AI 창 시험, agmsg에서 갈아타는 날짜 정하기, 사람 멤버의 `agmsg-app` 이름 정리.

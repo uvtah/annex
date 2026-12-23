@@ -11,7 +11,18 @@ const SRV = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'serve
 const S = path.join(os.homedir(), '.agents/skills/agmsg/scripts');
 const conf = fs.mkdtempSync(path.join(os.tmpdir(), 'annex-room-'));
 const env = { ...process.env, ANNEX_ROOM_HOME: conf, ANNEX_NO_UPDATE_CHECK: '1' };
-const sh = (f, ...a) => execFileSync('bash', [path.join(S, f), ...a], { encoding: 'utf8' });
+// ANNEX_STORE=own 이면 agmsg 대신 자체 저장소(store.mjs)로 같은 시험을 돌린다
+const OWNMODE = process.env.ANNEX_STORE === 'own';
+const ownDb = OWNMODE ? (await import('../store.mjs')).openStore(path.join(conf, 'store.db')) : null;
+if (OWNMODE) env.ANNEX_STORE_FILE = path.join(conf, 'store.db');
+const sh = OWNMODE
+  ? (f, ...a) => {
+      if (f === 'join.sh') { ownDb.join(a[0], a[1], a[2], a[3]); return ''; }
+      if (f === 'send.sh') { ownDb.send(a[0], a[1], a[2], a[3] === '--body-file' ? fs.readFileSync(a[4], 'utf8') : a[4]); return ''; }
+      if (f === 'inbox.sh') return ownDb.messages(a[0], 300).filter((m) => m.to === a[1]).map((m) => `${m.from}: ${m.body}`).join('\n');
+      throw new Error('own 시험에서 지원 안 함: ' + f);
+    }
+  : (f, ...a) => execFileSync('bash', [path.join(S, f), ...a], { encoding: 'utf8' });
 const team = 'e2e' + Date.now().toString(36);
 sh('join.sh', team, 'alice', 'claude-code', conf); sh('join.sh', team, 'bob', 'codex', conf);
 
