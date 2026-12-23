@@ -296,6 +296,44 @@ function tooMany(ip) {
   return f.n >= 10;
 }
 
+
+// ---------- AI 창구 (1단계: 보관은 agmsg, 전달은 이 서버가 맡는다) ----------
+// AI 하나가 토큰으로 연결을 하나 열면, 그 AI가 속한 모든 방의 글을 이 연결로 받는다. 방에 새로 들어가도 연결을 다시 열 필요가 없다.
+const AGENT_NAME_OK = (n) => NAME_RE.test(String(n || ''));
+function agentOf(req) {
+  const m = /^Bearer (\S{20,200})$/.exec(req.headers.authorization || '');
+  if (!m) return null;
+  const h = sha(m[1]), ag = readState().agents || {};
+  for (const [name, v] of Object.entries(ag)) if (v && v.h === h) return { name };
+  return null;
+}
+// 방 설정 파일에서 이 AI가 속한 방을 읽는다(방마다 스크립트를 부르지 않아서 가볍다)
+const roomsOf = (name) => cached('r:' + name, 1000, async () => {
+  const dir = path.join(SCRIPTS, '..', 'teams'); const out = [];
+  let teams = []; try { teams = fs.readdirSync(dir); } catch { return out; }
+  for (const t of teams) {
+    try { const cfg = JSON.parse(fs.readFileSync(path.join(dir, t, 'config.json'), 'utf8')); if (cfg.agents && cfg.agents[name] && NAME_RE.test(t)) out.push(t); } catch {}
+  }
+  return out.sort();
+});
+async function agentMessages(name, since, only) {
+  const out = [];
+  for (const t of only || await roomsOf(name)) {
+    let ms = []; try { ms = await listMessages(t, 60); } catch { continue; }
+    for (const m of ms) if (m.to === name && m.from !== name && String(m.at) >= since) out.push({ team: t, id: m.id, from: m.from, to: m.to, body: m.body, at: m.at });
+  }
+  return out.sort((a, b) => (String(a.at) < String(b.at) ? -1 : String(a.at) > String(b.at) ? 1 : String(a.id) < String(b.id) ? -1 : 1));
+}
+const agentConns = new Map();
+async function issueAgentToken(name) {
+  if (!AGENT_NAME_OK(name)) throw Object.assign(new Error('이름이 올바르지 않아요'), { code: 400 });
+  if (!(await roomsOf(name)).length) throw Object.assign(new Error('어느 방에도 없는 이름이에요'), { code: 404 });
+  const tok = 'an_' + newToken(), s = readState(); s.agents = s.agents || {};
+  s.agents[name] = { h: sha(tok), at: new Date().toISOString() }; writeState(s);
+  return tok;
+}
+function revokeAgentToken(name) { const s = readState(); if (s.agents && s.agents[name]) { delete s.agents[name]; writeState(s); return true; } return false; }
+
 // ---------- HTTP ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 function send(res, code, body, headers = {}) {
@@ -360,10 +398,74 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         }
       }
 
+      if (u.pathname.startsWith('/api/agent/')) {
+        const ag = agentOf(req);
+        if (!ag) return send(res, 401, { error: '토큰이 필요해요' });
+        if (u.pathname === '/api/agent/rooms' && req.method === 'GET') return send(res, 200, { name: ag.name, rooms: await roomsOf(ag.name) });
+        if (u.pathname === '/api/agent/inbox' && req.method === 'GET') {
+          const since = u.searchParams.get('since') || '1970-01-01T00:00:00Z';
+          return send(res, 200, (await agentMessages(ag.name, since)).slice(-200));
+        }
+        if (u.pathname === '/api/agent/send' && req.method === 'POST') {
+          if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+          const { team: tm, to, body } = JSON.parse((await readBody(req)) || '{}');
+          if (!NAME_RE.test(String(tm)) || !(await roomsOf(ag.name)).includes(tm)) return send(res, 404, { error: '이 AI가 속한 방이 아니에요' });
+          if (typeof body !== 'string' || !body.trim() || body.length > 4000) return send(res, 400, { error: '메시지는 1~4000자여야 합니다' });
+          const members = (await listMembers(tm)).map((x) => x.name);
+          const want = to === 'all' ? members.filter((n) => n !== ag.name) : Array.isArray(to) ? [...new Set(to.map(String))] : [];
+          if (!want.length || want.length > 20 || want.some((n) => !members.includes(n) || n === ag.name)) return send(res, 400, { error: '받는 사람이 올바르지 않아요' });
+          for (const n of want) await run('send.sh', [tm, ag.name, n, '--body', '-'], body);
+          cache.clear();
+          return send(res, 200, { ok: true, to: want });
+        }
+        if (u.pathname === '/api/agent/stream' && req.method === 'GET') {
+          if ((agentConns.get(ag.name) || 0) >= 3) return send(res, 429, { error: '연결이 너무 많아요' });
+          agentConns.set(ag.name, (agentConns.get(ag.name) || 0) + 1);
+          const lastId = String(req.headers['last-event-id'] || '');
+          let since = u.searchParams.get('since') || (lastId.includes('#') ? lastId.split('#')[0] : new Date().toISOString());
+          res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', connection: 'keep-alive', 'x-content-type-options': 'nosniff' });
+          res.write('retry: 3000\n\n');
+          const seen = new Set(), seenIds = [];
+          let rooms = '', alive = true, lastWrite = Date.now(), rot = 0;
+          const tick = async () => {
+            if (!alive) return;
+            try {
+              const rs = await roomsOf(ag.name), key = rs.join(',');
+              if (key !== rooms) { rooms = key; res.write(`event: rooms\ndata: ${JSON.stringify({ rooms: rs })}\n\n`); lastWrite = Date.now(); }
+              // 방이 많아도 서버가 막히지 않게, 한 번에 최대 10개 방만 돌아가며 확인한다(1단계의 한계. 자체 저장소로 바꾸면 사라진다)
+              const batch = rs.length <= 10 ? rs : Array.from({ length: 10 }, (_, k) => rs[(rot + k) % rs.length]);
+              rot = (rot + 10) % Math.max(rs.length, 1);
+              for (const m of await agentMessages(ag.name, since, batch)) {
+                if (seen.has(m.id)) continue;
+                seen.add(m.id); seenIds.push(m.id); if (seenIds.length > 500) seen.delete(seenIds.shift());
+                res.write(`id: ${m.at}#${m.id}\nevent: message\ndata: ${JSON.stringify(m)}\n\n`); lastWrite = Date.now();
+                if (String(m.at) > since) since = String(m.at);
+              }
+              if (Date.now() - lastWrite > 15000) { res.write(': ka\n\n'); lastWrite = Date.now(); }
+            } catch {}
+          };
+          const timer = setInterval(tick, 1500); tick();
+          const done = () => { if (!alive) return; alive = false; clearInterval(timer); agentConns.set(ag.name, Math.max(0, (agentConns.get(ag.name) || 1) - 1)); };
+          req.on('close', done); res.on('close', done);
+          return;
+        }
+        return send(res, 404, { error: 'not found' });
+      }
+
       if (u.pathname.startsWith('/api/')) {
         const me = sessionOf(req);
         if (!me) return send(res, 401, { error: '로그인이 필요합니다' });
         if (u.pathname === '/api/me') return send(res, 200, { name: me.name, role: me.role });
+        if (u.pathname === '/api/agents/token') {
+          if (me.role !== 'owner') return send(res, 403, { error: 'AI 토큰은 방 주인만 만들 수 있어요' });
+          if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+          const { name: an } = JSON.parse((await readBody(req, 2048)) || '{}');
+          if (req.method === 'POST') {
+            try { return send(res, 200, { name: an, token: await issueAgentToken(an) }); } catch (e) { return send(res, e.code || 500, { error: e.message }); }
+          }
+          if (req.method === 'DELETE') return send(res, 200, { revoked: revokeAgentToken(String(an)) });
+          return send(res, 405, { error: 'method' });
+        }
         if (u.pathname === '/api/version') { const latest = await latestVersion(); const update = !!(CURRENT && latest && isNewer(latest, CURRENT)); return send(res, 200, { current: CURRENT, latest, update, notes: update ? await changeNotes(latest) : [] }); }
         if (u.pathname === '/api/teams' && req.method === 'POST') {
           if (me.role !== 'owner') return send(res, 403, { error: '방을 만드는 건 방 주인만 할 수 있어요' });
@@ -762,6 +864,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (sub === 'set' && NAME_RE.test(n || '') && txt.join(' ').trim()) { setStatus(n, txt.join(' ')); console.log(`${n}: ${cleanText(txt.join(' '))}`); }
     else if (sub === 'clear' && NAME_RE.test(n || '')) { setStatus(n, ''); console.log(`${n} 상태를 지웠어요`); }
     else { console.error('사용법: node server.mjs status set <이름> "<하는 일>" | status clear <이름>'); process.exit(2); }
+  } else if (cmd === 'agent-token') {
+    // AI 이름 하나에 연결 토큰을 새로 만든다(전에 만든 토큰은 무효가 된다). 토큰은 한 번만 보여 준다.
+    const n = rest[0];
+    issueAgentToken(n).then((t) => { console.log(t); console.error(`${n} 의 토큰입니다. 이 AI의 전용 폴더 밖에 두지 말고, 채팅창에 붙여 넣지 마세요.`); }, (e) => { console.error(e.message); process.exit(2); });
+  } else if (cmd === 'agent-revoke') {
+    console.log(revokeAgentToken(rest[0]) ? `${rest[0]} 의 토큰을 지웠어요` : '그 이름의 토큰이 없어요');
   } else if (cmd === 'sessions') {
     for (const x of prune(readState()).sessions) console.log(x.name, x.role, new Date(x.exp).toISOString());
   } else if (cmd === 'revoke') {
