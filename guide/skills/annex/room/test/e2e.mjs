@@ -1,5 +1,5 @@
 // 격리된 가짜 HOME + 설치된 agmsg 로 서버를 시험한다. 실행: HOME=<agmsg 설치된 홈> node test/e2e.mjs
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import os from 'node:os';
@@ -186,6 +186,7 @@ try {
   r = await fetch(base + '/api/invites', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, name: 'x1', type: 'gemini' }) }); assert.equal(r.status, 400); pass('엉뚱한 이름·종류 초대 거부');
   r = await fetch(base + '/api/invites', { method: 'DELETE', ...J(a.cookie), body: JSON.stringify({ team, name: 'newbot' }) });
   assert.equal((await r.json()).length, 0); pass('초대 취소');
+  assert.equal(spawnSync('node', [SRV, 'check-name', 'myroom'], { env }).status, 0); assert.equal(spawnSync('node', [SRV, 'check-name', 'MyRoom'], { env }).status, 2); assert.equal(spawnSync('node', [SRV, 'check-name', '한글'], { env }).status, 2); pass('방 이름 검사 명령');
   r = await fetch(`${base}/..%2fserver.mjs`, J(a.cookie)); assert.notEqual(r.status, 200); pass('정적 파일 경로 탈출 거부');
   execFileSync('node', [SRV, 'revoke', 'liam'], { env, stdio: 'ignore' });
   assert.equal((await fetch(base + '/api/me', J(a.cookie))).status, 401); pass('revoke 후 즉시 로그아웃');

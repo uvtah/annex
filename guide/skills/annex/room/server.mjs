@@ -591,6 +591,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const base = (readState().url || `http://localhost:${arg(rest, '--port', '8800')}`).replace(/\/$/, '');
     console.log(`${base}/login?t=${t}`);
     console.error('이 링크는 한 번만 쓸 수 있고 24시간 안에 써야 해요. 받은 사람이 이 이름으로 방에 들어옵니다. 채팅창이나 AI에게 붙여 넣지 마세요.');
+  } else if (cmd === 'check-name') {
+    // 방 이름 검사: 방을 만들기 전에(AI가 처음 가입하기 전에) 부른다. 통과하면 0, 아니면 2
+    const n = rest[0] || '';
+    if (TEAM_RE.test(n)) console.log('방 이름으로 쓸 수 있어요');
+    else { console.error('방 이름은 소문자 영문, 숫자, -, _ 만 쓰고 1~32자로 적어 주세요(대문자와 한글은 안 돼요)' + (n && /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(n) ? `. 소문자로 바꾸면 ${n.toLowerCase()} 예요` : '')); process.exit(2); }
   } else if (cmd === 'sessions') {
     for (const x of prune(readState()).sessions) console.log(x.name, x.role, new Date(x.exp).toISOString());
   } else if (cmd === 'revoke') {
