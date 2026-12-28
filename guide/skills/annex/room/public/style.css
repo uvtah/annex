@@ -1041,3 +1041,11 @@ body:has(#side.open) #to{display:none}
   .msg .tools button{width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border:0;border-radius:var(--r-box)}
   .msg .tools .lbl{display:none}
 }
+
+/* 쓰다 만 글 표시 */
+.ch.has-draft{position:relative}
+.ch .ch-draft{position:absolute;right:var(--s3);top:50%;transform:translateY(-50%);display:flex;opacity:.7}
+.ch.dm.has-draft{padding-right:40px}
+aside #chs .ch-row .ch.has-draft{padding-right:68px}
+#chs .ch-row .ch .ch-draft{right:40px}
+.bundle.draft{color:var(--dim)}

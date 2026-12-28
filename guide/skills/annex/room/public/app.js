@@ -159,9 +159,10 @@ function msgHtml(g, { human, names, inList }) {
   const who = [...new Set(g.replies.map((r) => r.from))].slice(0, 3);
   const bundle = inList && n ? `<button type="button" class="bundle" data-act="bundle" data-gid="${g.gid}" aria-haspopup="true"><span class="avs">${who.map((w) => Avatar.html(w, { size: 22, human: human.has(w) })).join('')}</span><b>${n} ${n === 1 ? 'reply' : 'replies'}</b><span>· ${hm(g.replies[n - 1].at)}</span>${unread(g) ? '<span class="new">New</span>' : ''}</button>` : '';
   const on = marked(g.gid);
+  const draft = inList && g.gid !== openGid && draftAll()[team + '#' + g.gid] ? `<button type="button" class="bundle draft" data-act="reply" data-gid="${g.gid}" aria-haspopup="true">${Icon.svg('pen', 16)}<span>Draft</span></button>` : '';
   const tools = `<div class="tools"><button type="button" data-act="rxpick" data-gid="${g.gid}" aria-haspopup="true" aria-label="React" data-tip="React">${Icon.svg('smile', 20)}<span class="lbl">React</span></button>${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}" aria-label="Reply" data-tip="Reply">${Icon.svg('reply', 20)}<span class="lbl">Reply</span></button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}" aria-label="Bookmark" data-tip="Bookmark">${Icon.svg(on ? 'bookmarked' : 'bookmark', 20)}<span class="lbl">Bookmark</span></button>${inList ? `<button type="button" data-act="pin" data-gid="${g.gid}" aria-pressed="${isPinned(g.gid)}" aria-label="Pin" data-tip="Pin">${Icon.svg('pin', 20)}<span class="lbl">Pin</span></button>` : ''}</div>`;
   return `<div class="msg ${g.from === me.name ? 'me' : ''} ${on ? 'marked' : ''}" data-mid="${g.gid}" tabindex="-1"><button type="button" class="av" data-prof="${esc(g.from)}" aria-label="Profile">${Avatar.html(g.from, { size: 28, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</button>
-      <div class="main"><div class="meta"><b data-prof="${esc(g.from)}">${esc(disp(g.from))}</b>${roleTag(roleOfName(g.from))}${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? `<span class="human" role="img" aria-label="Person">${Icon.svg('check', 16)}</span>` : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${rxHtml(g.gid)}${bundle}</div>${tools}</div>`;
+      <div class="main"><div class="meta"><b data-prof="${esc(g.from)}">${esc(disp(g.from))}</b>${roleTag(roleOfName(g.from))}${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? `<span class="human" role="img" aria-label="Person">${Icon.svg('check', 16)}</span>` : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${rxHtml(g.gid)}${bundle}${draft}</div>${tools}</div>`;
 }
 const people = () => ({ names: new Set(members.map((x) => x.name)), human: new Set(members.filter((x) => x.types.includes('human')).map((x) => x.name)) });
 
@@ -351,12 +352,14 @@ async function refresh() {
 }
 
 async function pickTeam(t) {
+  saveMain();
   dm = null; $('dm-bar').hidden = true;
   closeThread(false);
   showView(null);
   team = t; pins = []; invites = []; reacts = {}; lastSig = ''; members = []; roots = []; seen = null; known = null; $('announce').textContent = ''; closePick(); MAIN.over = false; drawAtts(); $('err').textContent = ''; showTo();
   $('title').textContent = '#' + t; $('side').classList.remove('open'); syncHead();
   document.querySelectorAll('.ch').forEach((c) => c.classList.toggle('on', c.dataset.t === t));
+  loadMain(); showTo();
   localStorage.setItem('team', t);
   await refresh();
 }
@@ -376,7 +379,7 @@ function drawTeams() {
   $('chs').innerHTML = (base.join('') + (pn.length ? `<div class="sec sec-cat"><span>Pinned</span><span class="n">${pn.length}</span></div><div class="pin-grp">${pn.join('')}</div>` : '') + un.join('')) || '<div class="meta" style="padding:6px 16px">No channels yet</div>';
   $('chs').querySelectorAll('.ch').forEach((c) => c.onclick = (e) => { if (justDragged) return; const u = e.target.closest('[data-unpin]'); if (u) { e.stopPropagation(); toggleChPin(u.dataset.unpin); return; } pickTeam(c.dataset.t); });
   $('chs').querySelectorAll('[data-unpin]').forEach((u) => u.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggleChPin(u.dataset.unpin); } });
-  syncHead();
+  syncHead(); markDrafts();
 }
 // 제목줄 오른쪽 도구: 지금 보는 채널이 있을 때만 보인다
 function syncHead() {
@@ -431,7 +434,7 @@ document.addEventListener('click', (e) => {
   e.preventDefault(); e.stopPropagation(); $('side').classList.remove('open');
 }, true);
 const ta = $('t');
-ta.addEventListener('input', () => { mention(); showTo(); }); // 입력줄 높이는 늘 같다. 긴 글은 입력창 안에서 스크롤한다
+ta.addEventListener('input', () => { mention(); showTo(); saveMain(); }); // 입력줄 높이는 늘 같다. 긴 글은 입력창 안에서 스크롤한다
 // 받는 사람 목록. 'typed'는 @ 뒤에 글자를 치는 중, 'button'은 @ 버튼으로 연 전체 목록
 const pick = $('pick'), atBtn = $('at');
 let pickMode = null, pickIdx = 0, pickSig = '';
@@ -638,7 +641,7 @@ document.addEventListener('keydown', (e) => {
 let sending = false;
 $('f').onsubmit = async (e) => {
   e.preventDefault();
-  const body = ta.value.trim(), t = team;
+  const body = ta.value.trim(), t = team, k = composing;
   if (!t || sending) return;
   const list = attsOf(t);
   if (list.some((x) => x.status !== 'done')) { showAttNote(); return; }
@@ -653,7 +656,9 @@ $('f').onsubmit = async (e) => {
     const r = await api(`/api/teams/${t}/messages`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ body, ...(sent.length ? { images: sent.map((x) => x.name) } : {}) }) });
     attachments.set(t, attsOf(t).filter((x) => !sent.includes(x)));
     MAIN.over = false;
-    ta.value = dm ? '@' + disp(dm.name) + ' ' : ''; ta.style.height = 'auto'; drawAtts(); showTo(); await refresh();
+    if (composing === k) { ta.value = dm ? '@' + disp(dm.name) + ' ' : ''; ta.style.height = 'auto'; setDraft(k, ''); }
+    else if ((draftAll()[k] || '').trim() === body) setDraft(k, '');
+    markDrafts(); drawAtts(); showTo(); await refresh();
     $('list').scrollTop = $('list').scrollHeight;
     const skipped = r.images?.skipped || [];
     if (skipped.length) $('err').textContent = `${skipped.map(disp).join(', ')}에게는 사진 파일이 안 갔어요(글만 갔어요)`;
@@ -796,7 +801,44 @@ ta.addEventListener('keydown', (e) => {
 // ---------- 스레드 패널 ----------
 const thread = $('thread'), rt = $('rt');
 const narrow = matchMedia('(max-width:760px)');
-const drafts = new Map();
+// 쓰다 만 글: 채널, 개인 채팅, 스레드마다 따로 이 기기에 둔다. 다른 곳으로 옮기면 목록에 연필 표시가 뜬다
+// 열쇠: '채널', '채널/@이름'(개인 채팅), '채널#글'(스레드). composing 은 지금 입력칸의 글이 속한 곳
+let composing = '';
+const draftKey = () => 'annex-drafts:' + (me ? me.name : '');
+const draftAll = () => { try { return JSON.parse(localStorage.getItem(draftKey())) || {}; } catch { return {}; } };
+function setDraft(k, text) {
+  if (!k) return;
+  const all = draftAll(), who = k.split('/@')[1];
+  if (!text.trim() || (who && text.trim() === '@' + disp(who))) delete all[k]; else all[k] = text;
+  try { localStorage.setItem(draftKey(), JSON.stringify(all)); } catch {}
+}
+function purgeDrafts(t) {
+  const all = draftAll();
+  for (const k of Object.keys(all)) if (k === t || k.startsWith(t + '/') || k.startsWith(t + '#')) delete all[k];
+  try { localStorage.setItem(draftKey(), JSON.stringify(all)); } catch {}
+}
+const mainKey = () => (team ? (dm ? team + '/@' + dm.name : team) : '');
+const saveMain = () => setDraft(composing, $('t').value);
+function loadMain() {
+  composing = mainKey();
+  $('t').value = draftAll()[composing] || (dm ? '@' + disp(dm.name) + ' ' : '');
+  markDrafts();
+}
+// 목록의 연필 표시. 지금 쓰고 있는 곳에는 띄우지 않는다
+function markDrafts() {
+  const keys = Object.keys(draftAll()), here = view ? '' : composing, open = openGid ? team + '#' + openGid : '';
+  const set = (el, on) => {
+    el.classList.toggle('has-draft', on);
+    const mark = el.querySelector('.ch-draft');
+    if (on && !mark) el.insertAdjacentHTML('beforeend', `<span class="ch-draft" role="img" aria-label="Draft">${Icon.svg('pen', 16)}</span>`);
+    if (!on && mark) mark.remove();
+  };
+  document.querySelectorAll('#chs .ch[data-t]').forEach((el) => {
+    const t = el.dataset.t;
+    set(el, keys.some((k) => k !== here && k !== open && (k === t || k.startsWith(t + '#') || (t !== team && k.startsWith(t + '/')))));
+  });
+  document.querySelectorAll('#dms .ch[data-dm]').forEach((el) => { const k = team + '/@' + el.dataset.dm; set(el, k !== here && keys.includes(k)); });
+}
 let openGid = null, opener = null, excluded = new Set(), rootSig = '', repSig = '', chipSig = '', replying = false;
 const openRoot = () => roots.find((r) => r.gid === openGid);
 const participants = (root) => {
@@ -891,11 +933,11 @@ function drawThread() {
 
 function openThread(gid, act) {
   if (!roots.some((r) => r.gid === gid)) return;
-  if (openGid) drafts.set(openGid, rt.value);
+  if (openGid) setDraft(team + '#' + openGid, rt.value);
   closePick();
   openGid = gid; opener = { gid, act };
   excluded = new Set(); rootSig = repSig = chipSig = '';
-  rt.value = drafts.get(gid) || ''; rt.style.height = 'auto';
+  rt.value = draftAll()[team + '#' + gid] || ''; rt.style.height = 'auto';
   $('th-err').textContent = ''; TH.over = false; drawAtts(TH);
   thread.hidden = false;
   drawThread(); coverMain();
@@ -906,9 +948,9 @@ function openThread(gid, act) {
 
 function closeThread(back) {
   if (!openGid) return;
-  drafts.set(openGid, rt.value);
+  setDraft(team + '#' + openGid, rt.value);
   openGid = null; thread.hidden = true; coverMain();
-  lastSig = ''; render();
+  lastSig = ''; render(); markDrafts();
   if (back && opener) focusInList(opener.gid, opener.act);
 }
 
@@ -1171,7 +1213,7 @@ rt.addEventListener('paste', (e) => {
   if (!e.clipboardData.getData('text/plain')) e.preventDefault();
   addPhotos(files, TH);
 });
-rt.addEventListener('input', () => { showHead(); });
+rt.addEventListener('input', () => { showHead(); if (openGid) setDraft(team + '#' + openGid, rt.value); });
 rt.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('rf').requestSubmit(); } });
 $('rf').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -1189,7 +1231,7 @@ $('rf').addEventListener('submit', async (e) => {
     if (openGid === gid) drawAtts(TH);
     const skipped = r.images?.skipped || [];
     if (skipped.length && openGid === gid) $('th-err').textContent = `${skipped.map(disp).join(', ')}에게는 사진 파일이 안 갔어요(글만 갔어요)`;
-    drafts.delete(gid);
+    setDraft(t + '#' + gid, '');
     // 기다리는 동안 새로 친 글은 지우지 않는다
     if (openGid === gid && team === t && rt.value === sent) { rt.value = ''; rt.style.height = 'auto'; }
     await refresh();
@@ -1300,6 +1342,7 @@ function drawBookmarks() {
 
 let view = null; // null = 대화, 'bm' = 북마크, 'act' = 활동
 function showView(v) {
+  if (v) saveMain();
   view = v;
   if (v) { dm = null; $('dm-bar').hidden = true; }
   $('list').hidden = !!v; $('f').hidden = !!v;
@@ -1695,7 +1738,7 @@ function closeDelete() {
 }
 function showNoRooms() {
   closeThread(false); showView(null);
-  team = null; members = []; roots = []; lastSig = '';
+  team = null; composing = ''; members = []; roots = []; lastSig = '';
   localStorage.removeItem('team');
   $('title').textContent = 'Channels'; syncHead(); $('mems').innerHTML = ''; $('f').hidden = true;
   $('list').innerHTML = '<div class="empty">No channels yet. Create one with +</div>';
@@ -1703,7 +1746,7 @@ function showNoRooms() {
 async function afterDelete(t) {
   closeThread(false);
   if (team === t) team = null; // 지운 방은 더 읽지 않는다
-  attachments.delete(t);
+  attachments.delete(t); purgeDrafts(t); if (composing === t || composing.startsWith(t + '/')) composing = '';
   localStorage.removeItem('seen:' + t);
   bookmarks = bookmarks.filter((b) => b.team !== t);
   if (activity) activity = { ...activity, items: activity.items.filter((x) => x.team !== t) };
@@ -1890,16 +1933,19 @@ function drawDms() {
     const human = x.types.includes('human'), on = dm && dm.name === x.name;
     return `<button type="button" class="ch dm ${on ? 'on' : ''}" data-dm="${esc(x.name)}">${Avatar.html(x.name, { size: 24, human, status: x.online === true ? 'on' : x.online === false ? 'off' : undefined })}<span class="dm-n">${esc(disp(x.name))}</span></button>`;
   }).join('');
+  markDrafts();
 }
 function openDm(name) {
   if (!team) return;
+  saveMain();
   closeThread(false); closePick(); showView(null);
   dm = { name, tab: 'all' }; lastSig = '';
   document.querySelectorAll('#chs .ch').forEach((c) => c.classList.remove('on'));
   $('title').textContent = '@' + disp(name); $('err').textContent = ''; $('side').classList.remove('open'); syncHead();
+  loadMain();
   if (!new RegExp('@' + name + '(?![A-Za-z0-9_-])').test(toI(ta.value))) ta.value = '@' + disp(name) + ' ' + ta.value;
   $('t').placeholder = 'Message @' + disp(name);
-  drawDms(); drawDmBar(); render(); showTo(); drawTopic();
+  drawDms(); markDrafts(); drawDmBar(); render(); showTo(); drawTopic();
   ta.focus();
 }
 function drawDmBar() {
