@@ -1113,3 +1113,10 @@ aside #chs .ch-row .ch.has-unread.has-draft{padding-right:100px}
 #pull-read{position:fixed;z-index:8;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--dim);font-size:var(--fs-1);box-shadow:var(--shadow)}
 #pull-read[hidden]{display:none}
 #pull-read.ready{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:var(--fw-2)}
+
+/* 받는 사람 말풍선은 첨부가 있어도 내 아바타 바로 오른쪽 위에 둔다 */
+.compose .pill{position:relative}
+.compose .pill #to{left:28px;bottom:34px;margin:0}
+/* 첨부 사진이 있으면 입력줄 높이 고정을 풀어 사진과 입력칸이 화면 안에 보이게 */
+form.compose:has(#atts:not([hidden])){height:auto;max-height:none}
+.compose:has(#to:not(:empty)) #atts:not([hidden]){margin-bottom:22px} /* 말풍선이 삭제 X 를 덮지 않게 */

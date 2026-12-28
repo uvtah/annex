@@ -1488,6 +1488,19 @@ function readMsg(e) {
   markRead(item).catch((er) => { readHere.delete(key); drawActivity(); $('err').textContent = `읽음 처리를 못 했어요. ${er.message}`; });
 }
 for (const id of ['list', 'th-body']) for (const type of ['focusin', 'click']) $(id).addEventListener(type, readMsg);
+// 글 영역을 누르면 쓴 사람을 입력칸에 부른다. 단추·링크·사진·코드를 누르거나 글자를 고르는 중이면 그대로 둔다
+for (const [id, input] of [['list', 't'], ['th-body', 'rt']]) $(id).addEventListener('click', (e) => {
+  const m = e.target.closest('.msg');
+  if (!m || m.classList.contains('me') || e.target.closest('button, a, input, textarea, img, pre, code, [data-prof], [data-act]') || String(getSelection())) return;
+  const from = m.querySelector('.meta b[data-prof]')?.dataset.prof, box = $(input);
+  if (!from || box.disabled) return;
+  const call = '@' + disp(from);
+  if (!(box.value + ' ').includes(call + ' ')) {
+    box.value = (box.value && !/\s$/.test(box.value) ? box.value + ' ' : box.value) + call + ' ';
+    box.dispatchEvent(new Event('input'));
+  }
+  box.focus(); box.setSelectionRange(box.value.length, box.value.length);
+});
 // 맨 아래에서 더 당겼다 놓으면 모두 읽음(손가락, 휠, 트랙패드). 살살 내려 읽는 것과 화면이 저절로 내려가는 것은 세지 않는다
 const atEnd = (box) => box.scrollHeight - box.scrollTop - box.clientHeight <= 8;
 const hasUnread = (box) => (box.id === 'list' && !dm ? !!activity?.items.some((x) => x.team === team && isUnread(x)) || roots.some(unread) : !!box.querySelector('.msg.is-unread'));
@@ -1501,7 +1514,7 @@ const PULL = 80; // 이만큼 당겼다 놓으면 읽음
 const pullHint = document.createElement('div'); pullHint.id = 'pull-read'; pullHint.hidden = true; pullHint.setAttribute('aria-hidden', 'true'); document.body.appendChild(pullHint);
 for (const id of ['list', 'th-body']) {
   const box = $(id);
-  let sum = 0, last = 0, fromEnd = false, settle = null, y = null, pulled = 0, floor = 0, mid = 0;
+  let sum = 0, last = 0, endAt = null, settle = null, y = null, pulled = 0, floor = 0, mid = 0;
   const reset = () => { y = null; pulled = 0; sum = 0; clearTimeout(settle); box.style.transform = ''; pullHint.hidden = true; };
   // 올리기 전 바닥을 적어 둔다
   const hold = () => { const r = box.getBoundingClientRect(); floor = r.bottom; mid = r.left + r.width / 2; };
@@ -1515,15 +1528,18 @@ for (const id of ['list', 'th-body']) {
     pullHint.style.top = `${floor - shift / 2}px`; // 당겨서 생긴 빈 영역 가운데
   };
   const release = () => { const go = pulled >= PULL; reset(); if (!go) return; readByPush(box); toast('Marked all read'); };
-  // 휠과 트랙패드: 맨 아래에서 새로 내리기 시작한 것만 센다. 위에서 내려오던 미끄러짐은 세지 않는다. 멈추면 놓은 것으로 본다
+  // 휠과 트랙패드: 맨 아래에 서 있다가 내리면 바로 세고, 내려오다 닿았으면 0.3초 뒤부터 센다(미끄러짐 제외). 0.45초 멈추면 놓은 것으로 본다
   box.addEventListener('wheel', (e) => {
-    const fresh = e.timeStamp - last > 200;
+    const fresh = e.timeStamp - last > 450;
     last = e.timeStamp;
-    if (fresh) { reset(); fromEnd = atEnd(box) && !query; if (fromEnd) hold(); }
-    if (!fromEnd) return;
+    if (fresh) { reset(); endAt = atEnd(box) ? -Infinity : null; }
+    if (!atEnd(box) || query) { endAt = null; if (sum) reset(); return; }
+    if (endAt === null) endAt = e.timeStamp;
+    if (e.timeStamp - endAt < 300) return;
+    if (!sum) hold();
     sum = Math.max(0, sum + e.deltaY * (e.deltaMode === 1 ? 16 : 1));
     pulled = sum / 4; draw();
-    clearTimeout(settle); settle = setTimeout(release, 220);
+    clearTimeout(settle); settle = setTimeout(release, 450);
   }, { passive: true });
   box.addEventListener('touchstart', (e) => {
     reset();
