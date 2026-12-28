@@ -4,7 +4,7 @@ import http from 'node:http';
 import { execFile } from 'node:child_process';
 import { detectProfile, accountEmail } from './detect.mjs';
 import { renameState, renameInRules } from './rename.mjs';
-import { readTerminal } from './terminal.mjs';
+import { readTerminal, terminalStates } from './terminal.mjs';
 import { allowSend, dropSend } from './codexrules.mjs';
 import './public/labels.js';
 import crypto from 'node:crypto';
@@ -354,13 +354,33 @@ const ROLES = {
   oppose: '반대, 파일은 고치지 않고 반론 내기',
 };
 const roleOf = (st, team, name) => st.roles?.[team]?.[name] || '';
-// 일하는 중: 사람 글을 AI 에게 전달하면 켜고, 그 AI 가 그 채널에 답하면 끈다([진행 중] 글은 계속). 답이 없어도 10분 뒤 끈다
-const working = new Map(), WORK_TTL = 10 * 60 * 1000;
+// 일하는 중: 터미널을 읽을 수 있으면 실제 화면 상태를 쓰고, 못 읽으면 글 전달을 기준으로 짐작한다.
+// 짐작은 사람 글이나 @이름으로 부른 AI 글이 전달되면 켜고, 그 AI 가 답하면 끈다([진행 중] 글은 계속, 길어도 10분)
+const working = new Map(), lastTeam = new Map(), WORK_TTL = 10 * 60 * 1000, JUST = 8000;
 const workKey = (team, name) => team + '/' + name;
 function markWorking(name, m) {
-  if (Date.now() - Date.parse(m.at) < WORK_TTL && readState().sessions.some((x) => x.name === m.from)) working.set(workKey(m.team, name), Date.now());
+  const called = String(m.body).includes('@' + name);
+  if (Date.now() - Date.parse(m.at) >= WORK_TTL || !(called || readState().sessions.some((x) => x.name === m.from))) return;
+  working.set(workKey(m.team, name), Date.now()); lastTeam.set(name, m.team);
 }
-const workingIn = (team) => [...working].filter(([k, at]) => k.startsWith(team + '/') && Date.now() - at < WORK_TTL).map(([k]) => k.slice(team.length + 1)).filter((n) => agentConns.get(n) > 0);
+let screens = { at: 0, got: Promise.resolve(new Map()) };
+async function screenStates() {
+  if (Date.now() - screens.at > 2000) screens = { at: Date.now(), got: terminalStates(Object.keys(readState().agents || {}).map((n) => path.join(AI_ROOT(), n))).catch(() => new Map()) };
+  return screens.got;
+}
+async function workingIn(team) {
+  const seen = await screenStates(), out = [];
+  for (const { name, types } of await listMembers(team)) {
+    if (types.includes('human')) continue;
+    const at = working.get(workKey(team, name)) || 0, fresh = Date.now() - at < WORK_TTL, state = seen.get(path.join(AI_ROOT(), name));
+    // 마지막으로 글을 받은 채널에만 보여 준다
+    const here = (lastTeam.get(name) || team) === team;
+    if (state === 'working' || state === 'permission') { if (here) out.push({ name, state }); continue; }
+    if (state === 'idle' && Date.now() - at >= JUST) { working.delete(workKey(team, name)); continue; }
+    if (fresh && agentConns.get(name) > 0) out.push({ name, state: 'working' });
+  }
+  return out;
+}
 // 이 AI가 속한 방
 const roomsOf = (name) => cached('r:' + name, 1000, async () => (await ownStore()).roomsOf(name));
 async function agentMessages(name, since, only) {
@@ -831,7 +851,10 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           // 로그인하지 않고 남은 폴더는 보여 주지 않는다
           return send(res, 200, { here, saved: accountIds(kind).map((id, i) => ({ id, email: saved[i] })).filter((x) => x.email) }, { 'cache-control': 'no-store' });
         }
-        if (u.pathname === '/api/working' && req.method === 'GET') return send(res, 200, workingIn(String(u.searchParams.get('team') || '')));
+        if (u.pathname === '/api/working' && req.method === 'GET') {
+          const wt = String(u.searchParams.get('team') || '');
+          return send(res, 200, NAME_RE.test(wt) && (await listTeams()).includes(wt) ? await workingIn(wt) : []);
+        }
         // AI 터미널 보기: 방 주인만, 방에서 만든 AI 의 창만, 글자를 읽기만 한다
         if (u.pathname === '/api/terminal' && req.method === 'GET') {
           if (me.role !== 'owner') return send(res, 403, { error: '터미널은 방 주인만 볼 수 있어요' });

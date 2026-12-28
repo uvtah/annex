@@ -989,10 +989,12 @@ body:has(#side.open) #to{display:none}
 .pill textarea.hl,.pill #t.hl,.pill #rt.hl{color:transparent;caret-color:var(--ink);position:relative}
 
 /* 일하는 중 */
-#working{padding:var(--s1) var(--s4) 0;display:grid;gap:var(--s1);font-size:var(--fs-2)}
-#working[hidden]{display:none}
-#working .wk{display:flex;align-items:center;gap:var(--s2);min-width:0}
-#working .dm-n{font-weight:var(--fw-2)}
+.working{padding:var(--s1) var(--s4) 0;display:grid;justify-items:start;gap:var(--s1);font-size:var(--fs-2)}
+.working[hidden]{display:none}
+.working .wk{display:flex;align-items:center;gap:var(--s2);min-width:0;min-height:28px;padding:0;border:0;background:none;color:var(--ink);font:inherit}
+.working button.wk{cursor:pointer}
+.working .dm-n{font-weight:var(--fw-2)}
+.wk-dot{width:8px;height:8px;border-radius:50%;background:#e8912d;flex:none}
 .shimmer{background:linear-gradient(90deg,var(--dim) 40%,var(--ink) 50%,var(--dim) 60%) 0 0/300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 1.8s linear infinite}
 @keyframes shimmer{from{background-position:100% 0}to{background-position:0 0}}
 @media(prefers-reduced-motion:reduce){.shimmer{animation:none;background:none;color:var(--dim)}}

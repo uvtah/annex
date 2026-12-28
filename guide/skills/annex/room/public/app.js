@@ -256,13 +256,23 @@ function setLabels(next) {
   delete $('pins').dataset.sig;
   drawWho();
 }
-// 일하는 중인 AI 를 입력칸 위에 보여 준다. 내용이 바뀔 때만 다시 그려 움직임이 끊기지 않게 한다
-function drawWorking(names) {
-  const box = $('working'), key = dm || !names.length ? '' : names.join() + JSON.stringify(Avatar.seeds);
-  if (box.dataset.key === key) return;
-  box.dataset.key = key; box.hidden = !key;
-  box.innerHTML = key ? names.map((n) => `<div class="wk">${Avatar.html(n, { size: 20 })}<span class="dm-n">${esc(disp(n))}</span><span class="shimmer">Working…</span></div>`).join('') : '';
+// 일하는 중인 AI 를 입력칸 위(글타래를 열면 거기에도)에 보여 준다. 내용이 바뀔 때만 다시 그려 움직임이 끊기지 않게 한다
+function drawWorking(list) {
+  const mine = dm ? list.filter((x) => x.name === dm.name) : list;
+  const row = (x) => {
+    const who = `${Avatar.html(x.name, { size: 20 })}<span class="dm-n">${esc(disp(x.name))}</span>`;
+    if (x.state !== 'permission') return `<div class="wk">${who}<span class="shimmer">Working…</span></div>`;
+    const wait = `${who}<i class="wk-dot"></i><span>Waiting for permission</span>`;
+    return me.role === 'owner' ? `<button type="button" class="wk" data-view="${esc(x.name)}">${wait}</button>` : `<div class="wk">${wait}</div>`;
+  };
+  const key = mine.length ? mine.map((x) => x.name + x.state).join() + JSON.stringify(Avatar.seeds) : '';
+  for (const id of ['working', 'rworking']) {
+    const box = $(id);
+    if (box.dataset.key === key) continue;
+    box.dataset.key = key; box.hidden = !key; box.innerHTML = mine.map(row).join('');
+  }
 }
+for (const id of ['working', 'rworking']) $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) { e.stopPropagation(); openTerm(b.dataset.view); } });
 // ---------- AI 터미널 보기(읽기만) ----------
 const term = document.createElement('div'); term.id = 'term'; term.hidden = true; term.setAttribute('role', 'dialog'); term.setAttribute('aria-modal', 'true'); term.setAttribute('aria-label', 'Terminal'); document.body.appendChild(term);
 let termName = '', termTimer = 0;
