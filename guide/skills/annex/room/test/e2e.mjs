@@ -404,6 +404,7 @@ try {
       const work = fs.realpathSync(fs.mkdtempSync(path.join(c2, 'cx-'))), chome = path.join(c2, 'codex-home'), out = path.join(c2, 'queued.log'), fake = path.join(c2, 'codex');
       fs.writeFileSync(fake, `#!/usr/bin/env node
 const fs=require('fs'),path=require('path');const a=process.argv.slice(2);
+if(a[0]==='app-server'){process.stdin.on('data',d=>{for(const l of String(d).split('\\n').filter(Boolean)){const o=JSON.parse(l);if(o.method==='thread/name/set')fs.writeFileSync(${JSON.stringify(out)}+'.name',o.params.threadId+' '+o.params.name);if(o.id)process.stdout.write(JSON.stringify({id:o.id,result:{}})+'\\n')}});return}
 if(a[0]==='queue'){const f=${JSON.stringify(out)}+'.tried';if(!fs.existsSync(f)){fs.writeFileSync(f,'');process.exit(1)}fs.appendFileSync(${JSON.stringify(out)},a[2]+' '+a[4]+'\\n');process.exit(0)}
 const d=path.join(process.env.CODEX_HOME,'sessions','2026');fs.mkdirSync(d,{recursive:true});
 fs.writeFileSync(path.join(d,'rollout-x.jsonl'),JSON.stringify({type:'session_meta',payload:{id:'thread-1',cwd:process.cwd(),source:'vscode',originator:'codex-tui',thread_source:'user'}})+'\\n');
@@ -416,6 +417,7 @@ setTimeout(()=>process.exit(0),9000);
       await new Promise((x) => br.on('exit', x));
       const q = fs.readFileSync(out, 'utf8').trim().split('\n');
       assert.equal(q.length, 2); assert.ok(q[0].startsWith('thread-1 [annex #general] boss') && q[0].includes('꺼진 동안') && q[1].includes('켠 뒤')); pass('Codex 전달기: 실패하면 다시 넣고, 순서대로 한 번씩 넣는다'); pass('agent-add 로도 새 AI를 넣는다');
+      assert.equal(fs.readFileSync(out + '.name', 'utf8'), 'thread-1 annex 대기'); pass('Codex 대화 제목을 annex 대기 로 붙인다');
       assert.notEqual(spawnSync('node', [SRV, 'agent-add', 'general', 'boss', 'codex'], { env: e2 }).status, 0); pass('사람 이름은 AI 이름으로 못 쓴다');
       const before = fs.readFileSync(path.join(c2, 'agents', 'fresh.json'), 'utf8');
       for (const n of ['Fresh', 'BOSS']) assert.notEqual(spawnSync('node', [SRV, 'agent-add', 'general', n, 'codex'], { env: e2 }).status, 0);
