@@ -1,4 +1,4 @@
-// 설치된 agmsg 를 임시 HOME 에 복사해 서버를 시험한다(실제 방과 기록은 건드리지 않는다). 실행: node test/e2e.mjs
+// 임시 HOME 과 임시 저장소로 서버를 시험한다(실제 방과 기록은 건드리지 않는다). 실행: node test/e2e.mjs
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -8,34 +8,21 @@ import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 const SRV = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs');
 
-// 실제 agmsg 저장소를 절대 쓰지 않는다: 방, 글(teams, db, run)은 빼고 프로그램만 임시 HOME 으로 옮긴 뒤 HOME 을 바꾼다
-const realAgmsg = path.join(os.homedir(), '.agents/skills/agmsg');
+// 실제 방을 절대 쓰지 않는다: HOME 과 방 폴더를 임시로 바꾼다
 const fakeHome = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'annex-home-')));
-const fakeAgmsg = path.join(fakeHome, '.agents/skills/agmsg');
-if (process.env.ANNEX_STORE !== 'own') {
-  const src = fs.realpathSync(realAgmsg), skip = ['teams', 'db', 'run'].map((d) => path.join(src, d));
-  fs.cpSync(src, fakeAgmsg, { recursive: true, filter: (p) => !skip.includes(p) });
-}
-// agmsg 가 있는 컴퓨터처럼 보이게 한다(자체 저장소 시험의 store show 확인용)
-if (process.env.ANNEX_STORE === 'own') { fs.mkdirSync(path.join(fakeAgmsg, 'scripts'), { recursive: true }); fs.writeFileSync(path.join(fakeAgmsg, 'scripts', 'send.sh'), ''); }
-for (const k of Object.keys(process.env)) if (k.startsWith('AGMSG_') || (k.startsWith('ANNEX_') && k !== 'ANNEX_STORE')) delete process.env[k];
+for (const k of Object.keys(process.env)) if (k.startsWith('ANNEX_')) delete process.env[k];
 process.env.HOME = fakeHome;
 process.on('exit', () => fs.rmSync(fakeHome, { recursive: true, force: true }));
-const S = path.join(fakeAgmsg, 'scripts');
 const conf = fs.mkdtempSync(path.join(os.tmpdir(), 'annex-room-'));
 const env = { ...process.env, ANNEX_ROOM_HOME: conf, ANNEX_NO_UPDATE_CHECK: '1' };
-// ANNEX_STORE=own 이면 agmsg 대신 자체 저장소(store.mjs)로 같은 시험을 돌린다
-const OWNMODE = process.env.ANNEX_STORE === 'own';
-const ownDb = OWNMODE ? (await import('../store.mjs')).openStore(path.join(conf, 'store.db')) : null;
-if (OWNMODE) env.ANNEX_STORE_FILE = path.join(conf, 'store.db');
-const sh = OWNMODE
-  ? (f, ...a) => {
+const ownDb = (await import('../store.mjs')).openStore(path.join(conf, 'store.db'));
+env.ANNEX_STORE_FILE = path.join(conf, 'store.db');
+const sh = (f, ...a) => {
       if (f === 'join.sh') { ownDb.join(a[0], a[1], a[2], a[3]); return ''; }
       if (f === 'send.sh') { ownDb.send(a[0], a[1], a[2], a[3] === '--body-file' ? fs.readFileSync(a[4], 'utf8') : a[4]); return ''; }
       if (f === 'inbox.sh') return ownDb.messages(a[0], 300).filter((m) => m.to === a[1]).map((m) => `${m.from}: ${m.body}`).join('\n');
-      throw new Error('own 시험에서 지원 안 함: ' + f);
-    }
-  : (f, ...a) => execFileSync('bash', [path.join(S, f), ...a], { encoding: 'utf8' });
+      throw new Error('지원 안 함: ' + f);
+};
 const team = 'e2e' + Date.now().toString(36);
 sh('join.sh', team, 'alice', 'claude-code', conf); sh('join.sh', team, 'bob', 'codex', conf);
 
@@ -89,7 +76,7 @@ try {
   const msgs = await (await fetch(`${base}/api/teams/${team}/messages?limit=50`, J(a.cookie))).json();
   assert.equal(msgs.length, 3); assert.ok(msgs.every((m) => m.from === 'liam')); pass('메시지 조회 3건');
   const mem = await (await fetch(`${base}/api/teams/${team}/members`, J(a.cookie))).json();
-  assert.ok(mem.find((x) => x.name === 'liam').types.includes('agmsg-app')); pass('사람 멤버가 agmsg-app 으로 등록');
+  assert.ok(mem.find((x) => x.name === 'liam').types.includes('human')); pass('사람 멤버가 사람으로 등록');
 
   const b = await login(link('alice')); assert.equal(b.status, 303);
   r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(b.cookie), body: JSON.stringify({ body: '@bob 사칭' }) });
@@ -316,7 +303,7 @@ try {
   w.kill();
   const noCfg = spawnSync('bash', [SR, 'agent', 'nobody', 'inbox'], { env: { ...aenv, ANNEX_PLUGIN_CACHE: cache }, encoding: 'utf8' }); assert.notEqual(noCfg.status, 0); assert.match(noCfg.stderr, /agent-setup nobody/); pass('접속 정보가 없으면 방 주인이 할 일을 알려 준다');
   // 새 AI 가입과 general (자체 저장소만)
-  if (OWNMODE) {
+  {
     const c2 = fs.mkdtempSync(path.join(os.tmpdir(), 'annex-new-')), p2 = port + 600, b2 = `http://127.0.0.1:${p2}`;
     const e2 = { ...process.env, ANNEX_ROOM_HOME: c2, ANNEX_STORE: 'own', ANNEX_AI_DIR: path.join(c2, 'ai'), ANNEX_AGENT_DIR: path.join(c2, 'agents'), ANNEX_NO_UPDATE_CHECK: '1', ANNEX_OSASCRIPT: 'true', ANNEX_CLAUDE_BIN: path.join(c2, 'fake-claude'), ANNEX_ACCOUNTS_DIR: path.join(c2, 'accounts'), CLAUDE_CONFIG_DIR: path.join(c2, 'cc') };
     fs.writeFileSync(e2.ANNEX_CLAUDE_BIN, `#!/bin/sh\necho '{"email":"a@example.com"}'\n`, { mode: 0o755 });
@@ -407,7 +394,6 @@ try {
       await post('/api/invites', { team: 'general', name: 'gone', type: 'codex' });
       assert.ok((await (await post('/api/join-existing', { team: 'general', name: 'gone' })).json()).joined); pass('삭제한 이름으로 다시 만들 수 있다');
       assert.ok((await (await post('/api/join-existing', { team: 'review', name: 'fresh' })).json()).joined);
-      assert.ok(!(await get('/api/teams/general/messages')).some((m) => m.body.includes('agmsg actas'))); pass('다른 방에 넣을 때 agmsg 안내를 보내지 않는다');
       const add = execFileSync('node', [SRV, 'agent-add', 'general', 'cli-ai', 'codex'], { env: e2, encoding: 'utf8' });
       assert.match(add, /start-room\.sh agent cli-ai codex/);
       // Codex 전달기: 가짜 codex 가 첫 queue 를 실패해도 글을 잃지 않고 한 번만 넣는다
@@ -439,17 +425,14 @@ setTimeout(()=>process.exit(0),9000);
   const rdir = path.join(conf, 'rules-own'); const MR = path.join(path.dirname(SRV), 'rules', 'make-rules.sh');
   execFileSync('bash', [MR, '기본', rdir, 'boram', 'own'], { encoding: 'utf8' });
   const rtxt = fs.readFileSync(path.join(rdir, 'CLAUDE.md'), 'utf8');
-  assert.ok(/start-room\.sh agent <내 이름> watch/.test(rtxt) && /agent <내 이름> send/.test(rtxt) && !/agmsg|monitor/.test(rtxt)); pass('own 규칙 파일: agent watch/send 를 쓰고 agmsg, monitor 는 안 나온다');
+  assert.ok(/start-room\.sh agent <내 이름> watch/.test(rtxt) && /agent <내 이름> send/.test(rtxt) && !/monitor/.test(rtxt)); pass('규칙 파일: agent watch/send 를 쓴다');
   const atxt = fs.readFileSync(path.join(rdir, 'AGENTS.md'), 'utf8');
-  assert.ok(/자동으로 입력된다/.test(atxt) && !/agent <내 이름> watch|Monitor/.test(atxt) && /agent <내 이름> send/.test(atxt)); pass('own 규칙 파일: Codex 용은 대기를 켜지 않고 send 로 답한다');
-  const rold = path.join(conf, 'rules-old'); execFileSync('bash', [MR, '기본', rold, 'boram'], { encoding: 'utf8' });
-  assert.match(fs.readFileSync(path.join(rold, 'CLAUDE.md'), 'utf8'), /agmsg send/); pass('기본 규칙 파일은 그대로(agmsg send)');
-  // 저장소 스위치
-  const senv = { ...env }; delete senv.ANNEX_STORE;
-  const sw = (x) => execFileSync('node', [SRV, 'store', x], { env: senv, encoding: 'utf8' }).trim();
-  const storeBefore = sw('show'); sw('own'); assert.equal(sw('show'), '자체 저장소'); assert.ok(fs.existsSync(path.join(conf, 'store-own')));
-  sw('agmsg'); assert.equal(sw('show'), 'agmsg'); assert.ok(!fs.existsSync(path.join(conf, 'store-own'))); pass('store own/agmsg 스위치(표시 파일)가 동작한다');
-  assert.equal(storeBefore, 'agmsg'); pass('표시 파일이 없으면 store show 는 agmsg 라고 말한다');
+  assert.ok(/자동으로 입력된다/.test(atxt) && !/agent <내 이름> watch|Monitor/.test(atxt) && /agent <내 이름> send/.test(atxt)); pass('규칙 파일: Codex 용은 대기를 켜지 않고 send 로 답한다');
+  // 옛 저장소의 사람 종류 이름을 바꾼다
+  const { openStore } = await import('../store.mjs'); const { DatabaseSync } = await import('node:sqlite');
+  const oldFile = path.join(conf, 'old.db'); openStore(oldFile).close();
+  const raw = new DatabaseSync(oldFile); raw.exec("INSERT INTO teams VALUES('general','x'); INSERT INTO members VALUES('general','kim','agmsg-app','','x')"); raw.close();
+  const moved = openStore(oldFile); assert.deepEqual(moved.members('general').map((m) => m.types), [['human']]); moved.close(); pass('옛 저장소의 사람 멤버는 사람 종류로 바뀐다');
   execFileSync('node', [SRV, 'revoke', 'liam'], { env, stdio: 'ignore' });
   assert.equal((await fetch(base + '/api/me', J(a.cookie))).status, 401); pass('revoke 후 즉시 로그아웃');
   console.log(`\n통과 ${ok}건`);

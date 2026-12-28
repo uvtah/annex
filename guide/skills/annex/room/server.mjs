@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// Annex 방 — agmsg 위에 얹는 웹 채팅방. 외부 패키지 없음(Node 22+).
-// agmsg는 scripts/ 를 통해서만 읽고 쓴다(docs/building-on-agmsg.md 규칙).
+// Annex 방 — AI와 사람이 함께 쓰는 웹 채팅방. 외부 패키지 없음(Node 22+).
 import http from 'node:http';
 import { execFile } from 'node:child_process';
 import { detectProfile, accountEmail } from './detect.mjs';
@@ -14,7 +13,6 @@ import { fileURLToPath } from 'node:url';
 const HOME = os.homedir();
 const CONF = process.env.ANNEX_ROOM_HOME || path.join(HOME, '.config', 'annex', 'room');
 const STATE = path.join(CONF, 'state.json');
-const SCRIPTS = process.env.AGMSG_SCRIPTS || path.join(HOME, '.agents', 'skills', 'agmsg', 'scripts');
 const PUB = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/;
 const DAY = 86400e3;
@@ -72,55 +70,27 @@ function makeLink(name, role) {
   return t;
 }
 
-// ---------- agmsg 호출(셸 없이 execFile) ----------
-// 저장소 선택: 기본은 agmsg 스크립트, ANNEX_STORE=own 이면 자체 저장소(store.mjs, node:sqlite)
+// ---------- 저장소: 자체 sqlite 파일(store.mjs) ----------
 let OWN = null;
 async function ownStore() { if (!OWN) { const { openStore } = await import('./store.mjs'); OWN = openStore(process.env.ANNEX_STORE_FILE || path.join(CONF, 'store.db')); } return OWN; }
-// 켜는 방법 둘: 환경변수 ANNEX_STORE=own(우선), 또는 `store own` 명령이 만드는 표시 파일. ANNEX_STORE=agmsg 면 표시 파일이 있어도 agmsg
-// 둘 다 없고 agmsg 도 설치돼 있지 않으면 자체 저장소를 쓴다(새 사용자의 기본)
-const wantOwn = () => (process.env.ANNEX_STORE ? process.env.ANNEX_STORE === 'own' : fs.existsSync(path.join(CONF, 'store-own')) || !fs.existsSync(path.join(SCRIPTS, 'send.sh')));
 const J1 = (rows) => rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : '');
-// agmsg 스크립트 호출을 자체 저장소 호출로 바꿔 주는 어댑터(결과 모양은 같게)
-async function runOwn(file, args, stdin) {
+// 저장소를 부르는 한 곳. 읽기 결과는 JSON 줄들이다
+async function run(file, args, stdin) {
   const st = await ownStore();
   const bad = (m) => { throw Object.assign(new Error(m), { se: m }); };
-  if (file === 'api.sh' && args[0] === 'get' && args[1] === 'teams') {
+  if (file === 'api' && args[0] === 'get' && args[1] === 'teams') {
     if (args.length === 2) return J1(st.teams().map((name) => ({ name })));
     if (args[3] === 'members') return J1(st.members(args[2]));
     if (args[3] === 'messages') { const i = args.indexOf('--limit'); return J1(st.messages(args[2], i > 0 ? parseInt(args[i + 1], 10) : 100)); }
   }
-  if (file === 'join.sh') { st.join(args[0], args[1], args[2], args[3] || ''); return ''; }
-  if (file === 'send.sh') { st.send(args[0], args[1], args[2], String(stdin ?? '')); return ''; }
-  if (file === 'remove.sh') { st.removeMember(args[0], args[1]); return ''; }
-  if (file === 'team.sh' && args.includes('--delete')) { st.deleteTeam(args[0]); return ''; }
+  if (file === 'join') { st.join(args[0], args[1], args[2], args[3] || ''); return ''; }
+  if (file === 'send') { st.send(args[0], args[1], args[2], String(stdin ?? '')); return ''; }
+  if (file === 'remove') { st.removeMember(args[0], args[1]); return ''; }
+  if (file === 'team' && args.includes('--delete')) { st.deleteTeam(args[0]); return ''; }
   return bad('지원하지 않는 호출: ' + file);
 }
-function run(file, args, stdin) {
-  if (wantOwn()) return runOwn(file, args, stdin);
-  return runAgmsg(file, args, stdin);
-}
-function runAgmsg(file, args, stdin) {
-  return new Promise((resolve, reject) => {
-    const cp = execFile('bash', [path.join(SCRIPTS, file), ...args],
-      { timeout: 15000, maxBuffer: 8e6, env: process.env },
-      (e, so, se) => (e ? reject(Object.assign(e, { se })) : resolve(so)));
-    if (stdin !== undefined) cp.stdin.end(stdin);
-  });
-}
-// 다른 방 설정 파일에서 AI 이름의 등록(종류, 작업 폴더)을 찾는다. Claude Code와 Codex만, 폴더가 실제로 있을 때만
-function registrationOf(name) {
-  if (wantOwn()) return OWN ? OWN.registrationOf(name) : null;
-  const dir = path.join(SCRIPTS, '..', 'teams');
-  let teams = []; try { teams = fs.readdirSync(dir); } catch { return null; }
-  for (const t of teams) {
-    let cfg; try { cfg = JSON.parse(fs.readFileSync(path.join(dir, t, 'config.json'), 'utf8')); } catch { continue; }
-    for (const r of cfg.agents?.[name]?.registrations || []) {
-      if (!['claude-code', 'codex'].includes(r.type) || typeof r.project !== 'string' || !path.isAbsolute(r.project)) continue;
-      try { if (fs.statSync(r.project).isDirectory()) return { type: r.type, project: r.project, team: t }; } catch {}
-    }
-  }
-  return null;
-}
+// 다른 방에 등록된 AI 이름의 종류와 작업 폴더. 폴더가 실제로 있을 때만
+const registrationOf = (name) => (OWN ? OWN.registrationOf(name) : null);
 const jsonl = (t) => t.split('\n').filter(Boolean).map((l) => JSON.parse(l));
 const cache = new Map();
 async function cached(key, ttl, fn) {
@@ -130,9 +100,9 @@ async function cached(key, ttl, fn) {
   cache.set(key, { at: Date.now(), v });
   return v;
 }
-const listTeams = () => cached('teams', 1000, async () => jsonl(await run('api.sh', ['get', 'teams'])).map((x) => x.name));
+const listTeams = () => cached('teams', 1000, async () => jsonl(await run('api', ['get', 'teams'])).map((x) => x.name));
 // ---------- 접속 상태: 멤버 작업 폴더에서 AI 프로그램이 실제로 돌고 있는지 본다 ----------
-// agmsg 내부 파일(토큰이 들어 있음)은 읽지 않는다. 프로세스 이름과 작업 폴더만 본다.
+// 프로세스 이름과 작업 폴더만 본다.
 const PROC = { 'claude-code': ['claude'], codex: ['codex'], copilot: ['copilot'], opencode: ['opencode'] };
 const exec = (cmd, args) => new Promise((resolve) => execFile(cmd, args, { timeout: 4000, maxBuffer: 4e6 }, (e, so) => resolve(e && !so ? null : so)));
 const procScan = () => cached('procs', 4000, async () => {
@@ -158,7 +128,7 @@ const procScan = () => cached('procs', 4000, async () => {
 async function withPresence(members) {
   const sc = await procScan();
   // 이 방에서 만든 AI 는 실제로 방에 붙어 대기 중일 때만 온라인이다. 프로그램만 떠 있는 것(예: Codex 백그라운드 서버)은 세지 않는다
-  const own = wantOwn() ? readState().agents || {} : {};
+  const own = readState().agents || {};
   return members.map((m) => {
     const acct = readState().accounts?.[m.name];
     if (own[m.name]) return { ...m, online: (agentConns.get(m.name) || 0) > 0, ...(acct ? { env: accountPrefix(acct) } : {}) };
@@ -224,9 +194,9 @@ function liveStatus() {
   for (const [n, v] of Object.entries(readState().status || {})) if (v && now - v.at < STATUS_TTL) out[n] = v;
   return out;
 }
-const listMembers = (t) => cached('m:' + t, 1000, async () => withPresence(jsonl(await run('api.sh', ['get', 'teams', t, 'members']))));
+const listMembers = (t) => cached('m:' + t, 1000, async () => withPresence(jsonl(await run('api', ['get', 'teams', t, 'members']))));
 const listMessages = (t, limit) => cached(`msg:${t}:${limit}`, 700, async () =>
-  jsonl(await run('api.sh', ['get', 'teams', t, 'messages', '--limit', String(limit)])));
+  jsonl(await run('api', ['get', 'teams', t, 'messages', '--limit', String(limit)])));
 
 // 같은 사람이 같은 글을 여러 명에게 보낸 줄은 한 묶음이다(화면과 같은 규칙). 묶음 번호(gid)는 그중 가장 이른 글 번호의 끝 12자리.
 const gidOf = (id) => String(id).replace(/-/g, '').slice(-12);
@@ -275,7 +245,7 @@ function deliverImages(team, names, members, targets) {
   const copied = [], skipped = [];
   for (const t of targets) {
     const m = members.find((x) => x.name === t);
-    if (!m || m.types.includes('agmsg-app')) continue;
+    if (!m || m.types.includes('human')) continue;
     try {
       if (!m.project || !path.isAbsolute(m.project)) throw new Error('no project');
       const real = fs.realpathSync(m.project);
@@ -339,7 +309,7 @@ function tooMany(ip) {
 }
 
 
-// ---------- AI 창구 (1단계: 보관은 agmsg, 전달은 이 서버가 맡는다) ----------
+// ---------- AI 창구 ----------
 // AI 하나가 토큰으로 연결을 하나 열면, 그 AI가 속한 모든 방의 글을 이 연결로 받는다. 방에 새로 들어가도 연결을 다시 열 필요가 없다.
 const AGENT_NAME_OK = (n) => NAME_RE.test(String(n || ''));
 function agentOf(req) {
@@ -349,16 +319,8 @@ function agentOf(req) {
   for (const [name, v] of Object.entries(ag)) if (v && v.h === h) return { name };
   return null;
 }
-// 방 설정 파일에서 이 AI가 속한 방을 읽는다(방마다 스크립트를 부르지 않아서 가볍다)
-const roomsOf = (name) => cached('r:' + name, 1000, async () => {
-  if (wantOwn()) return (await ownStore()).roomsOf(name);
-  const dir = path.join(SCRIPTS, '..', 'teams'); const out = [];
-  let teams = []; try { teams = fs.readdirSync(dir); } catch { return out; }
-  for (const t of teams) {
-    try { const cfg = JSON.parse(fs.readFileSync(path.join(dir, t, 'config.json'), 'utf8')); if (cfg.agents && cfg.agents[name] && NAME_RE.test(t)) out.push(t); } catch {}
-  }
-  return out.sort();
-});
+// 이 AI가 속한 방
+const roomsOf = (name) => cached('r:' + name, 1000, async () => (await ownStore()).roomsOf(name));
 async function agentMessages(name, since, only) {
   const out = [];
   for (const t of only || await roomsOf(name)) {
@@ -378,7 +340,7 @@ async function issueAgentToken(name) {
 function revokeAgentToken(name) { const s = readState(); if (s.agents && s.agents[name]) { delete s.agents[name]; writeState(s); return true; } return false; }
 
 // ---------- 새 AI 가입 (자체 저장소) ----------
-// agmsg 없이 쓸 때는 AI 창이 스스로 가입하는 길이 없어서, 방 서버가 폴더, 규칙 파일, 접속 정보를 만들고 방에 넣는다
+// AI 창은 스스로 가입하지 않아서, 방 서버가 폴더, 규칙 파일, 접속 정보를 만들고 방에 넣는다
 const AI_ROOT = () => process.env.ANNEX_AI_DIR || path.join(HOME, 'ai-room');
 const AGENT_DIR = () => process.env.ANNEX_AGENT_DIR || path.join(HOME, '.config', 'annex', 'agents');
 const MAKE_RULES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'rules', 'make-rules.sh');
@@ -398,7 +360,6 @@ function makeAccount(kind) {
 const accountPrefix = (id) => { if (!accountDir(id)) return ''; const d = accountDir(id); return `${ACCOUNT_ENV[id.split('-')[0]]}=${d.startsWith(HOME + path.sep) ? '~' + d.slice(HOME.length) : d} `; };
 async function addAgent(team, name, type, human, url, account = '') {
   const fail = (m, code = 400) => { throw Object.assign(new Error(m), { code }); };
-  if (!wantOwn()) fail('agmsg를 쓰는 방에서는 AI 창에서 직접 가입해요');
   if (!AGENT_NAME_OK(name)) fail('이름이 올바르지 않아요');
   if (!AI_CMD[type]) fail('Claude Code나 Codex만 고를 수 있어요');
   if (!(await listTeams()).includes(team)) fail('없는 채널이에요', 404);
@@ -418,9 +379,9 @@ async function addAgent(team, name, type, human, url, account = '') {
   const stamp = Date.now();
   for (const f of ['CLAUDE.md', 'AGENTS.md']) { const p = path.join(folder, f); if (fs.existsSync(p)) fs.renameSync(p, `${p}.${stamp}.bak`); }
   await new Promise((resolve, reject) => execFile('bash', [MAKE_RULES, '기본', folder, human, 'own', name], { timeout: 15000 }, (e) => (e ? reject(e) : resolve())));
-  await run('join.sh', [team, name, type, folder]);
+  await run('join', [team, name, type, folder]);
   // general 은 전체 명단이다. 다른 채널에서 만든 AI 도 함께 넣는다(general 이 아직 없으면 건너뛴다)
-  if (team !== 'general' && (await ownStore()).teams().includes('general')) await run('join.sh', ['general', name, type, folder]);
+  if (team !== 'general' && (await ownStore()).teams().includes('general')) await run('join', ['general', name, type, folder]);
   cache.clear();
   const token = await issueAgentToken(name);
   const acct = account === 'new' ? makeAccount(AI_CMD[type]) : account;
@@ -438,7 +399,6 @@ const OPEN_WINDOW = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'
 const opened = new Map(), opening = new Set();
 async function openAgentWindow(name) {
   const fail = (m, code = 400) => { throw Object.assign(new Error(m), { code }); };
-  if (!wantOwn()) fail('agmsg를 쓰는 방에서는 터미널에서 직접 열어 주세요');
   if (process.platform !== 'darwin' && !process.env.ANNEX_OSASCRIPT) fail('방을 연 컴퓨터가 Mac일 때만 열 수 있어요');
   const folder = path.join(AI_ROOT(), name);
   let found = null;
@@ -455,7 +415,6 @@ async function openAgentWindow(name) {
 // 이름 바꾸기(방 주인만): 내 이름, 또는 이 방에서 만든 AI 의 닉네임. 채널마다 따로 두지 않고 모든 채널에서 같이 바뀐다
 async function renameMember(from, to, me) {
   const fail = (m, code = 400) => { throw Object.assign(new Error(m), { code }); };
-  if (!wantOwn()) fail('agmsg를 쓰는 방에서는 이름을 바꿀 수 없어요');
   const human = from === me;
   if (!AGENT_NAME_OK(to)) fail(`${human ? '이름은' : '닉네임은'} 영문, 숫자, -, _ 만 1~32자로 입력해주세요`);
   cache.clear();
@@ -489,13 +448,12 @@ async function renameMember(from, to, me) {
 // AI 를 채널에서 내보내거나(all=false) 아예 지운다(all=true). 사람은 지우지 않고, 폴더와 지난 글은 남긴다
 async function removeAgent(team, name, all) {
   const fail = (m, code = 400) => { throw Object.assign(new Error(m), { code }); };
-  if (!wantOwn()) fail('agmsg를 쓰는 방에서는 AI 창에서 직접 나가요');
   cache.clear();
   const rooms = [];
-  for (const t of await listTeams()) if ((await listMembers(t)).some((m) => m.name === name && !m.types.includes('agmsg-app'))) rooms.push(t);
+  for (const t of await listTeams()) if ((await listMembers(t)).some((m) => m.name === name && !m.types.includes('human'))) rooms.push(t);
   if (!rooms.includes(team)) fail('이 채널의 AI가 아니에요', 404);
   if (!all && rooms.length === 1) fail('이 채널에만 있는 AI예요. 내보내려면 AI 삭제를 눌러 주세요', 409);
-  for (const t of all ? rooms : [team]) await run('remove.sh', [t, name]);
+  for (const t of all ? rooms : [team]) await run('remove', [t, name]);
   cache.clear();
   if (!all) return;
   revokeAgentToken(name);
@@ -510,7 +468,7 @@ async function removeAgent(team, name, all) {
 async function ensureGeneral(owner) {
   cache.delete('teams');
   if ((await listTeams()).includes('general')) return;
-  await run('join.sh', ['general', owner, 'agmsg-app', CONF]);
+  await run('join', ['general', owner, 'human', CONF]);
   cache.clear();
 }
 
@@ -597,7 +555,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           const members = (await listMembers(tm)).map((x) => x.name);
           const want = to === 'all' ? members.filter((n) => n !== ag.name) : Array.isArray(to) ? [...new Set(to.map(String))] : [];
           if (!want.length || want.length > 20 || want.some((n) => !members.includes(n) || n === ag.name)) return send(res, 400, { error: '받는 사람이 올바르지 않아요' });
-          for (const n of want) await run('send.sh', [tm, ag.name, n, '--body', '-'], body);
+          for (const n of want) await run('send', [tm, ag.name, n], body);
           cache.clear();
           return send(res, 200, { ok: true, to: want });
         }
@@ -666,7 +624,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           if (typeof name !== 'string' || !TEAM_RE.test(name)) return send(res, 400, { error: '이름은 소문자, 숫자, -, _ 만 쓰고 1~32자로 입력해주세요' });
           cache.clear();
           if ((await listTeams()).includes(name)) return send(res, 409, { error: '이미 있는 채널이에요' });
-          await run('join.sh', [name, me.name, 'agmsg-app', CONF]);
+          await run('join', [name, me.name, 'human', CONF]);
           cache.clear();
           return send(res, 200, { ok: true, name });
         }
@@ -681,7 +639,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           if (body.confirm !== t) return send(res, 400, { error: '확인용 채널 이름이 맞지 않아요' });
           cache.clear();
           if (!(await listTeams()).includes(t)) return send(res, 404, { error: '없는 채널이에요' });
-          try { await run('team.sh', [t, '--delete', '--force', '--purge-messages', '--yes']); } catch (e) { return send(res, 500, { error: '채널을 지우지 못했어요' }); }
+          try { await run('team', [t, '--delete', '--force', '--purge-messages', '--yes']); } catch (e) { return send(res, 500, { error: '채널을 지우지 못했어요' }); }
           cache.clear();
           if ((await listTeams()).includes(t)) return send(res, 500, { error: '채널을 지우지 못했어요' });
           try { fs.rmSync(path.join(UPLOADS, t), { recursive: true, force: true }); } catch {}
@@ -797,12 +755,12 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           const { team: jt, name: jn, account: ja } = JSON.parse((await readBody(req, 4096)) || '{}');
           if (!NAME_RE.test(String(jt)) || !NAME_RE.test(String(jn))) return send(res, 400, { error: '채널이나 이름이 올바르지 않아요' });
           if (!(await listTeams()).includes(jt)) return send(res, 404, { error: '없는 채널이에요' });
-          const half = wantOwn() && !readState().agents?.[jn] && (readState().invites?.[jt] || []).some((x) => x.name === jn);
+          const half = !readState().agents?.[jn] && (readState().invites?.[jt] || []).some((x) => x.name === jn);
           if (!half && (await listMembers(jt)).some((m) => m.name === jn)) return send(res, 200, { joined: true, already: true });
           const reg = half ? null : registrationOf(jn);
           if (!reg) {
-            // 자체 저장소: 이 방에 초대해 둔 새 AI는 서버가 바로 가입시킨다
-            const inv = wantOwn() && (readState().invites?.[jt] || []).find((x) => x.name === jn);
+            // 이 방에 초대해 둔 새 AI는 서버가 바로 가입시킨다
+            const inv = (readState().invites?.[jt] || []).find((x) => x.name === jn);
             if (!inv) return send(res, 404, { error: '다른 방에 등록된 AI를 찾지 못했어요' });
             const host = req.socket.localAddress.includes(':') ? `[${req.socket.localAddress}]` : req.socket.localAddress;
             let made;
@@ -811,18 +769,10 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
             const f = readState(); if (f.invites?.[jt]) { f.invites[jt] = f.invites[jt].filter((x) => x.name !== jn); writeState(f); }
             return send(res, 200, { joined: true, ...made });
           }
-          try { await run('join.sh', [jt, jn, reg.type, reg.project]); } catch (e) { return send(res, 500, { error: 'AI를 넣지 못했어요' }); }
+          try { await run('join', [jt, jn, reg.type, reg.project]); } catch (e) { return send(res, 500, { error: 'AI를 넣지 못했어요' }); }
           cache.clear();
-          // 이미 열려 있는 AI 창은 자기가 받던 방의 글만 본다. 그 방(reg.team)으로 새 방을 알려 줘서 새 방도 받게 한다
-          let told = false;
-          // 자체 저장소는 같은 연결로 새 방의 글이 오므로 다시 켜라는 안내가 필요 없다
-          if (!wantOwn() && reg.team && reg.team !== jt) {
-            const how = reg.type === 'codex' ? '`$agmsg actas ' + jn + '`' : '`/agmsg actas ' + jn + '`';
-            const note = `방 ${jt}에 추가됐어요. 그 방의 글도 받도록 ${how}를 다시 실행하거나, 수신 장치를 켜는 방식이면 방 ${jt}도 같이 받게 켜 주세요. 켠 뒤 방 ${jt}에 짧게 인사해 주세요.`;
-            try { await run('send.sh', [reg.team, me.name, jn, '--body', '-'], note); told = true; } catch {}
-          }
           const f = readState(); if (f.invites?.[jt]) { f.invites[jt] = f.invites[jt].filter((x) => x.name !== jn); writeState(f); }
-          return send(res, 200, { joined: true, told });
+          return send(res, 200, { joined: true });
         }
         // 고정한 글: 방마다 공용(최대 5개). 고정할 때의 글을 같이 저장해서 오래돼도 보인다
         if (u.pathname === '/api/status' && req.method === 'GET') return send(res, 200, liveStatus());
@@ -999,9 +949,9 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           const { body: raw, reply_to, images } = JSON.parse((await readBody(req)) || '{}');
           const body = raw;
           if (typeof body !== 'string' || !body.trim() || body.length > 4000) return send(res, 400, { error: '메시지는 1~4000자여야 합니다' });
-          const members = await run('api.sh', ['get', 'teams', team, 'members']).then(jsonl);
+          const members = await run('api', ['get', 'teams', team, 'members']).then(jsonl);
           const mine = members.find((x) => x.name === me.name);
-          if (mine && !mine.types.includes('agmsg-app')) return send(res, 409, { error: '이 닉네임은 이미 AI가 쓰고 있어요' });
+          if (mine && !mine.types.includes('human')) return send(res, 409, { error: '이 닉네임은 이미 AI가 쓰고 있어요' });
           const names = new Set();
           for (const x of body.matchAll(/@([A-Za-z0-9][A-Za-z0-9_-]*)/g)) names.add(x[1]);
           let parent = null;
@@ -1029,7 +979,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           if ((recent.get(dkey) || 0) > nowMs - 3000) return send(res, 200, { ok: true, dup: true, to: [] });
           recent.set(dkey, nowMs);
           if (recent.size > 200) for (const [k, t] of recent) if (t < nowMs - 3000) recent.delete(k);
-          if (!mine) { await run('join.sh', [team, me.name, 'agmsg-app', CONF]); cache.clear(); }
+          if (!mine) { await run('join', [team, me.name, 'human', CONF]); cache.clear(); }
           // 답글은 첫 줄에 원글 표시를 붙인다. AI도 맥락을 읽고, 화면은 이 줄로 묶음을 만든다
           let out = body;
           if (parent) {
@@ -1039,7 +989,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           // 사진 줄은 모든 받는 사람에게 똑같이 붙인다(같은 글로 묶이도록). 경로는 각 AI 프로젝트 폴더 기준이다
           if (imgs.length) out += '\n' + imgs.map((n) => `[이미지 ${n} · .annex-images/${n}]`).join('\n');
           const delivered = imgs.length ? deliverImages(team, imgs, members, targets) : null;
-          for (const to of targets) await run('send.sh', [team, me.name, to, '--body', '-'], out);
+          for (const to of targets) await run('send', [team, me.name, to], out);
           cache.clear();
           return send(res, 200, { ok: true, to: targets, ...(delivered ? { images: delivered } : {}) });
         }
@@ -1072,11 +1022,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (url) { const uu = new URL(url); allow.push(uu.hostname); secure = uu.protocol === 'https:'; }
     const s = readState(); if (url) { s.url = url; writeState(s); }
     createServer({ allowHosts: allow, secure }).listen(port, bind, () => {
-      // 자체 저장소로 시작했으면 표시를 남긴다. 나중에 agmsg 를 설치해도 저장소가 바뀌지 않는다
-      if (!process.env.ANNEX_STORE && wantOwn()) { fs.mkdirSync(CONF, { recursive: true, mode: 0o700 }); fs.writeFileSync(path.join(CONF, 'store-own'), 'own\n'); }
       // 같은 컴퓨터의 AI가 붙을 주소를 적어 둔다 (--tailscale 로 켜면 127.0.0.1 로는 붙을 수 없다)
       const st = readState(); st.local = `http://${bind === '0.0.0.0' ? '127.0.0.1' : bind.includes(':') ? `[${bind}]` : bind}:${port}`; writeState(st);
-      console.log(`Annex 방 실행 중: http://${bind}:${port}  (${wantOwn() ? '자체 저장소' : 'agmsg: ' + SCRIPTS})`);
+      console.log(`Annex 방 실행 중: http://${bind}:${port}`);
       if (!prune(readState()).sessions.length) console.log('아직 로그인한 사람이 없어요. 다른 터미널에서: ' + (process.env.ANNEX_LAUNCHER || 'node server.mjs') + ' link <내이름(영문)> --owner');
     });
   } else if (cmd === 'link') {
@@ -1114,24 +1062,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (sub === 'set' && NAME_RE.test(n || '') && txt.join(' ').trim()) { setStatus(n, txt.join(' ')); console.log(`${n}: ${cleanText(txt.join(' '))}`); }
     else if (sub === 'clear' && NAME_RE.test(n || '')) { setStatus(n, ''); console.log(`${n} 상태를 지웠어요`); }
     else { console.error('사용법: node server.mjs status set <이름> "<하는 일>" | status clear <이름>'); process.exit(2); }
-  } else if (cmd === 'import-agmsg') {
-    // agmsg에 있는 방, 멤버, 글을 자체 저장소로 한 번 옮겨 담는다(이미 옮긴 글은 건너뜀). agmsg 쪽은 읽기만 하고 바꾸지 않는다.
-    (async () => {
-      const st = await ownStore(); const teams = jsonl(await runAgmsg('api.sh', ['get', 'teams'])).map((x) => x.name), members = {}, messages = {};
-      for (const t of teams) { members[t] = jsonl(await runAgmsg('api.sh', ['get', 'teams', t, 'members'])); messages[t] = jsonl(await runAgmsg('api.sh', ['get', 'teams', t, 'messages', '--limit', '100000'])); }
-      const n = st.importRows({ teams, members, messages });
-      console.log(`방 ${teams.length}개, 새로 옮긴 글 ${n}개 (저장소: ${process.env.ANNEX_STORE_FILE || path.join(CONF, 'store.db')})`);
-    })().catch((e) => { console.error(e.se || e.message); process.exit(2); });
   } else if (cmd === 'agent-token') {
     // AI 이름 하나에 연결 토큰을 새로 만든다(전에 만든 토큰은 무효가 된다). 토큰은 한 번만 보여 준다.
     const n = rest[0];
     issueAgentToken(n).then((t) => { console.log(t); console.error(`${n} 의 토큰입니다. 이 AI의 전용 폴더 밖에 두지 말고, 채팅창에 붙여 넣지 마세요.`); }, (e) => { console.error(e.message); process.exit(2); });
-  } else if (cmd === 'store') {
-    // 어느 저장소를 쓸지: store show | own | agmsg. 바꾼 뒤에는 방 서버를 다시 켠다. own 으로 바꾸기 전에 import-agmsg 로 기록을 옮긴다.
-    const flagFile = path.join(CONF, 'store-own');
-    if (rest[0] === 'own') { fs.mkdirSync(CONF, { recursive: true, mode: 0o700 }); fs.writeFileSync(flagFile, 'own\n'); console.log('이제 자체 저장소를 써요(방 서버를 다시 켜면 적용). 전에 쓰던 agmsg 기록은 import-agmsg 로 옮기세요.'); }
-    else if (rest[0] === 'agmsg') { try { fs.unlinkSync(flagFile); } catch {} console.log('이제 agmsg를 써요(방 서버를 다시 켜면 적용).'); }
-    else console.log(wantOwn() ? '자체 저장소' : 'agmsg');
   } else if (cmd === 'agent-setup') {
     // 한 번에: 토큰을 만들고 그 AI가 읽을 접속 정보 파일(~/.config/annex/agents/<이름>.json, 권한 600)에 적는다. 전 토큰은 무효가 된다.
     const n = rest[0], dir = process.env.ANNEX_AGENT_DIR || path.join(os.homedir(), '.config', 'annex', 'agents');

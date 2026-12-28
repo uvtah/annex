@@ -961,3 +961,8 @@ body:has(#side.open) #to{display:none}
 #me-menu .seg button,#me-menu .rn-btns button{border-radius:var(--r-box)}
 /* 대화창의 버튼은 폭 전체(둘이면 반씩) */
 #dlg .actions button,#ah .actions button,#ph .actions button,#del .actions button,.sn-btns button,.rn-btns button,.pf-actions button,#inv .inv-foot button,#lk-pop button{flex:1;justify-content:center;min-height:var(--ctl);border-radius:var(--r-box)}
+/* 아이콘만 있는 버튼은 어디서나 원. 내 메뉴의 공통 버튼 모양보다 앞선다 */
+.rn-btn,#me-menu button.rn-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;padding:0;border-radius:50%}
+#me-menu .rn-btns button{display:inline-flex;align-items:center;justify-content:center;text-align:center;border:1px solid var(--line)}
+#me-menu .rn-btns button.primary{border-color:var(--acc);background:var(--acc);color:var(--accink);font-weight:var(--fw-2)}
+#me-menu .rn-btns button.primary:hover{background:var(--acc);opacity:.88}

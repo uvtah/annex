@@ -1,12 +1,12 @@
-// Annex 자체 저장소: 방, 멤버, 글을 한 개의 sqlite 파일(node:sqlite, Node 22 내장)에 둔다. agmsg 없이 방이 돈다.
-// 서버는 ANNEX_STORE=own 일 때만 이 저장소를 쓴다(기본은 agmsg). 표는 작게: teams, members, messages.
+// Annex 자체 저장소: 방, 멤버, 글을 한 개의 sqlite 파일(node:sqlite, Node 22 내장)에 둔다. 
+// 표는 작게: teams, members, messages.
 import { createRequire } from 'node:module';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
 const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/;
-const TYPES = new Set(['claude-code', 'codex', 'copilot', 'opencode', 'agmsg-app']);
+const TYPES = new Set(['claude-code', 'codex', 'copilot', 'opencode', 'human']);
 const fail = (msg) => Object.assign(new Error(msg), { se: msg });
 
 // 시각순으로 정렬되는 UUID(v7 모양). 끝 12자리가 무작위라 화면의 묶음 번호(gid)로 쓰기 좋다.
@@ -29,6 +29,8 @@ export function openStore(file) {
     CREATE TABLE IF NOT EXISTS messages (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, team TEXT NOT NULL REFERENCES teams(name) ON DELETE CASCADE, from_agent TEXT NOT NULL, to_agent TEXT NOT NULL, body TEXT NOT NULL, at TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS idx_msg_team ON messages(team, seq);
     CREATE INDEX IF NOT EXISTS idx_msg_to ON messages(to_agent, seq);`);
+  // 1.1.55 전에 저장한 사람 멤버의 옛 종류 이름을 바꾼다
+  db.exec("UPDATE OR IGNORE members SET type='human' WHERE type='agmsg-app'; DELETE FROM members WHERE type='agmsg-app'");
   if (file !== ':memory:') try { fs.chmodSync(file, 0o600); } catch {}
   const q = (sql) => db.prepare(sql);
   const s = {
@@ -41,7 +43,7 @@ export function openStore(file) {
     addMsg: q('INSERT INTO messages(id,team,from_agent,to_agent,body,at) VALUES(?,?,?,?,?,?)'),
     last: q('SELECT id,team,from_agent,to_agent,body,at FROM (SELECT * FROM messages WHERE team=? ORDER BY seq DESC LIMIT ?) ORDER BY seq'),
     delTeam: q('DELETE FROM teams WHERE name=?'),
-    delMember: q("DELETE FROM members WHERE team=? AND name=? AND type<>'agmsg-app'"),
+    delMember: q("DELETE FROM members WHERE team=? AND name=? AND type<>'human'"),
     roomsOf: q('SELECT DISTINCT team FROM members WHERE name=? ORDER BY team'),
     regs: q("SELECT team,type,project FROM members WHERE name=? AND type IN ('claude-code','codex') AND project<>'' ORDER BY team"),
     inboxOf: q('SELECT id,team,from_agent,to_agent,body,at FROM messages WHERE to_agent=? AND from_agent<>? AND at>=? ORDER BY at, seq LIMIT ?'),
@@ -85,18 +87,6 @@ export function openStore(file) {
     roomsOf: (name) => s.roomsOf.all(name).map((x) => x.team),
     registrationOf: (name) => { for (const r of s.regs.all(name)) { try { if (path.isAbsolute(r.project) && fs.statSync(r.project).isDirectory()) return { type: r.type, project: r.project, team: r.team }; } catch {} } return null; },
     inbox: (name, since, limit = 200) => s.inboxOf.all(name, name, since, limit).map(msg),
-    // agmsg 기록을 한 번 옮겨 담는다(이미 있는 글은 건너뜀). 입력은 api.sh가 내는 JSON 줄들.
-    importRows({ teams = [], members = {}, messages = {} }) {
-      let n = 0;
-      tx(() => {
-        for (const t of teams) {
-          if (!NAME_RE.test(t)) continue; s.addTeam.run(t, nowIso());
-          for (const m of members[t] || []) for (const ty of (m.types?.length ? m.types : ['agmsg-app'])) if (NAME_RE.test(m.name) && TYPES.has(ty)) s.addMember.run(t, m.name, ty, String(m.project || ''), nowIso());
-          for (const m of messages[t] || []) { if (db.prepare('SELECT 1 FROM messages WHERE id=?').get(m.id)) continue; s.addMsg.run(m.id, t, m.from, m.to, m.body, m.at); n++; }
-        }
-      });
-      return n;
-    },
     close: () => db.close(),
   };
 }

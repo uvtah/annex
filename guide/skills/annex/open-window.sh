@@ -27,12 +27,12 @@ case "${1:-}" in
       PRE="${VAR}=$(printf '%q' "$ROOT/$ACCT") "
     fi
     CMD="cd ${DIR} && ${PRE}${KIND}"; TITLE="Annex ${KIND} ${NAME}"
-    # agmsg 없이 쓰는 방의 Claude 는 켜자마자 대기를 켜게 한다
-    if [ "$KIND" = claude ] && [ -f "$HOME/.config/annex/room/store-own" ] && [ -f "$HOME/.config/annex/agents/${NAME}.json" ]; then
+    # 방에서 만든 Claude 는 켜자마자 대기를 켜게 한다
+    if [ "$KIND" = claude ] && [ -f "$HOME/.config/annex/agents/${NAME}.json" ]; then
       CMD="cd ${DIR} && ${PRE}claude \"출근해 줘\""
     fi
-    # agmsg 없이 쓰는 방의 Codex 는 전달기와 함께 켠다
-    if [ "$KIND" = codex ] && [ -f "$HOME/.config/annex/room/store-own" ] && [ -f "$HOME/.config/annex/agents/${NAME}.json" ]; then
+    # 방에서 만든 Codex 는 전달기와 함께 켠다
+    if [ "$KIND" = codex ] && [ -f "$HOME/.config/annex/agents/${NAME}.json" ]; then
       CMD="cd ${DIR} && ${PRE}~/.config/annex/start-room.sh agent ${NAME} codex"
     fi ;;
   *) echo "사용법: open-window.sh server [--tailscale] | ai <claude|codex> <이름>" >&2; exit 2 ;;

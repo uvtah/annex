@@ -12,13 +12,9 @@ item() {
 }
 has() { command -v "$1" >/dev/null 2>&1; }
 
-SCRIPTS="${AGMSG_SCRIPTS:-$HOME/.agents/skills/agmsg/scripts}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOMDIR=""
 [ -f "$HERE/room/server.mjs" ] && ROOMDIR="$HERE/room"
-
-# agmsg 없이 쓰는 방(자체 저장소)인지
-OWN=0; [ -f "${ANNEX_ROOM_HOME:-$HOME/.config/annex/room}/store-own" ] || [ "${ANNEX_STORE:-}" = "own" ] && OWN=1
 
 echo "| 항목 | 상태 | 다음에 할 일 |"
 echo "|---|---|---|"
@@ -31,13 +27,8 @@ if has node; then
 else
   item "Node 22 이상" 1 "" "없음" "Node 22 이상을 설치합니다. 설치는 사용자가 정한 뒤에 합니다"
 fi
-if [ "$OWN" = 0 ]; then has sqlite3; item "sqlite3" $? "확인됨" "없음" "sqlite3가 필요합니다. 맥에는 보통 들어 있습니다"; fi
 has git; item "git" $? "확인됨" "없음" "git을 설치합니다"
 
-if [ "$OWN" = 1 ]; then row "저장 방식" "자체 저장소 (agmsg 필요 없음)" "-"
-elif [ -f "$SCRIPTS/send.sh" ]; then row "저장 방식" "agmsg (전에 쓰던 방식)" "새 방이면 server.mjs store own"
-else row "저장 방식" "자체 저장소 (agmsg 필요 없음)" "-"; OWN=1
-fi
 [ -n "$ROOMDIR" ]; item "Annex 방 코드" $? "확인됨 ($ROOMDIR)" "없음" "Annex 플러그인을 다시 설치합니다(방 코드는 스킬 안에 들어 있습니다)"
 
 TS=""
@@ -52,11 +43,6 @@ else
 fi
 
 pgrep -f "room/server.mjs" >/dev/null 2>&1; item "방 서버" $? "돌고 있음" "꺼져 있음" "방 서버를 켭니다"
-
-if [ "$OWN" = 0 ] && [ -f "$SCRIPTS/api.sh" ] && has sqlite3; then
-  teams=$(bash "$SCRIPTS/api.sh" get teams 2>/dev/null | wc -l | tr -d ' ')
-  [ "${teams:-0}" -gt 0 ]; item "방(팀)" $? "${teams}개" "없음" "AI를 처음 가입시키면 방이 만들어집니다"
-fi
 
 if has pmset; then
   mins=$(pmset -g 2>/dev/null | awk '$1=="sleep"{print $2; exit}')
