@@ -160,8 +160,8 @@ function msgHtml(g, { human, names, inList }) {
   const bundle = inList && n ? `<button type="button" class="bundle" data-act="bundle" data-gid="${g.gid}" aria-haspopup="true"><span class="avs">${who.map((w) => Avatar.html(w, { size: 22, human: human.has(w) })).join('')}</span><b>${n} ${n === 1 ? 'reply' : 'replies'}</b><span>· ${hm(g.replies[n - 1].at)}</span>${unread(g) ? '<span class="new">New</span>' : ''}</button>` : '';
   const on = marked(g.gid);
   const tools = `<div class="tools"><button type="button" data-act="rxpick" data-gid="${g.gid}" aria-haspopup="true" aria-label="React" data-tip="React">${Icon.svg('smile', 20)}<span class="lbl">React</span></button>${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}" aria-label="Reply" data-tip="Reply">${Icon.svg('reply', 20)}<span class="lbl">Reply</span></button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}" aria-label="Bookmark" data-tip="Bookmark">${Icon.svg(on ? 'bookmarked' : 'bookmark', 20)}<span class="lbl">Bookmark</span></button>${inList ? `<button type="button" data-act="pin" data-gid="${g.gid}" aria-pressed="${isPinned(g.gid)}" aria-label="Pin" data-tip="Pin">${Icon.svg('pin', 20)}<span class="lbl">Pin</span></button>` : ''}</div>`;
-  return `<div class="msg ${g.from === me.name ? 'me' : ''} ${on ? 'marked' : ''}" data-mid="${g.gid}" tabindex="-1"><div class="av">${Avatar.html(g.from, { size: 42, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</div>
-      <div class="main"><div class="meta"><b>${esc(disp(g.from))}</b>${roleTag(roleOfName(g.from))}${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? `<span class="human" role="img" aria-label="Person">${Icon.svg('check', 16)}</span>` : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${rxHtml(g.gid)}${bundle}</div>${tools}</div>`;
+  return `<div class="msg ${g.from === me.name ? 'me' : ''} ${on ? 'marked' : ''}" data-mid="${g.gid}" tabindex="-1"><button type="button" class="av" data-prof="${esc(g.from)}" aria-label="Profile">${Avatar.html(g.from, { size: 42, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</button>
+      <div class="main"><div class="meta"><b data-prof="${esc(g.from)}">${esc(disp(g.from))}</b>${roleTag(roleOfName(g.from))}${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? `<span class="human" role="img" aria-label="Person">${Icon.svg('check', 16)}</span>` : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${rxHtml(g.gid)}${bundle}</div>${tools}</div>`;
 }
 const people = () => ({ names: new Set(members.map((x) => x.name)), human: new Set(members.filter((x) => x.types.includes('human')).map((x) => x.name)) });
 
@@ -291,7 +291,7 @@ let termName = '', termTimer = 0;
 function closeTerm() { term.hidden = true; termName = ''; clearTimeout(termTimer); }
 function openTerm(name) {
   termName = name; clearTimeout(termTimer);
-  term.innerHTML = `<div class="term-head"><b class="dm-n">${esc(disp(name))}</b><small>Choices only</small><button type="button" class="term-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div><p class="term-err" role="alert"></p><pre tabindex="0"></pre><div class="term-ask" hidden></div>`;
+  term.innerHTML = `<div class="term-box"><div class="term-head"><b class="dm-n">${esc(disp(name))}</b><small>Choices only</small><button type="button" class="term-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div><p class="term-err" role="alert"></p><pre tabindex="0"></pre><div class="term-ask" hidden></div></div>`;
   term.hidden = false; term.querySelector('.term-x').focus(); pollTerm(name);
 }
 async function pollTerm(name) {
@@ -314,7 +314,7 @@ function drawTermAsk(ask) {
 }
 term.addEventListener('click', async (e) => {
   e.stopPropagation();
-  if (e.target.closest('.term-x')) return closeTerm();
+  if (e.target === term || e.target.closest('.term-x')) return closeTerm();
   const b = e.target.closest('.term-ask button'); if (!b) return;
   if (b.hasAttribute('data-twice') && !b.dataset.sure) { b.dataset.sure = '1'; b.insertAdjacentHTML('beforeend', '<em>Click again to choose</em>'); return; }
   const box = b.parentElement, btns = [...box.children];
@@ -1880,7 +1880,9 @@ prof.addEventListener('click', async (e) => {
 prof.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeProfile(true); } });
 $('mems').addEventListener('click', (e) => { const r = e.target.closest('.mem[data-prof]'); if (r && !e.target.closest('button')) openProfile(r.dataset.prof, r); });
 $('mems').addEventListener('keydown', (e) => { if (e.target.closest('button')) return; const r = e.target.closest('.mem[data-prof]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openProfile(r.dataset.prof, r); } });
-document.addEventListener('click', (e) => { if (!prof.hidden && !e.composedPath().includes(prof) && !e.target.closest('.mem[data-prof]')) closeProfile(false); });
+document.addEventListener('click', (e) => { if (!prof.hidden && !e.composedPath().includes(prof) && !e.target.closest('[data-prof]')) closeProfile(false); });
+// 글의 아바타나 이름을 누르면 프로필을 연다(채널과 스레드 모두)
+for (const id of ['list', 'th-body']) $(id).addEventListener('click', (e) => { const r = e.target.closest('.msg [data-prof]'); if (r) openProfile(r.dataset.prof, r.closest('.msg').querySelector('.av')); });
 
 // ---------- 개인 채팅 ----------
 function drawDms() {
