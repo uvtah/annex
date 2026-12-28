@@ -1553,17 +1553,24 @@ let appVersion = '';
 function closeMeMenu(focus) { $('me-menu').hidden = true; $('who').setAttribute('aria-expanded', 'false'); if (focus) $('who').focus(); }
 function openMeMenu() {
   const live = $('live').className !== 'off';
-  $('me-menu').innerHTML = `<div class="mm-head">@${esc(disp(me.name))}${me.role === 'owner' ? renameBtn(me.name, 'Edit my name') : '<span class="mm-badge">member</span>'}</div><hr>
-    <button type="button" role="menuitem" id="mm-prof">Profile</button>
+  $('me-menu').innerHTML = `<div class="mm-head"><div class="pf-av mm-av">${Avatar.html(me.name, { size: 40, human: true })}<button type="button" class="av-shuffle" id="mm-shuffle" aria-label="Random avatar" data-tip="Random avatar">${Icon.svg('shuffle', 20)}</button></div><div class="mm-name"><span>@${esc(disp(me.name))}</span>${me.role === 'owner' ? renameBtn(me.name, 'Edit my name') : '<span class="mm-badge">member</span>'}</div></div><hr>
     <button type="button" role="menuitem" id="mm-phone">Open on another device</button><hr>
     <div class="mm-row"><span>Theme</span><span class="seg" data-set="theme">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${I18n.theme === v}">${l}</button>`).join('')}</span></div>
     <div class="mm-row"><span>Language</span><span class="seg" data-set="lang">${[['ko', '한국어'], ['en', 'English']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${I18n.lang === v}">${l}</button>`).join('')}</span></div><hr>
     <div class="mm-info"><i class="live-dot ${live ? 'on' : 'off'}"></i>${live ? 'Connected live' : 'Offline'}</div><div class="mm-info" id="mm-ver">${appVersion ? `Version ${esc(appVersion)}` : ''}</div>`;
   $('me-menu').hidden = false; $('who').setAttribute('aria-expanded', 'true');
-  $('me-menu').querySelector('[data-rename]')?.addEventListener('click', (e) => { e.stopPropagation(); const head = $('me-menu').querySelector('.mm-head'); editName(head, me.name, 'Name'); });
+  $('me-menu').querySelector('[data-rename]')?.addEventListener('click', (e) => { e.stopPropagation(); const head = $('me-menu').querySelector('.mm-name'); editName(head, me.name, 'Name'); });
+  $('mm-shuffle').addEventListener('click', async (e) => {
+    e.stopPropagation(); const b = e.currentTarget; b.disabled = true;
+    try {
+      applySeeds(await api('/api/avatars', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: me.name }) }));
+      b.parentElement.querySelector('.avatar').replaceWith(document.createRange().createContextualFragment(Avatar.html(me.name, { size: 40, human: true })));
+      lastSig = ''; await refresh();
+    } catch (er) { $('err').textContent = er.message; }
+    b.disabled = false; b.focus();
+  });
   if (!appVersion) api('/api/version').then((v) => { appVersion = v.current || ''; if ($('mm-ver') && appVersion) $('mm-ver').textContent = 'Version ' + appVersion; }).catch(() => {});
-  $('mm-prof').focus();
-  $('mm-prof').addEventListener('click', (e) => { e.stopPropagation(); closeMeMenu(false); openProfile(me.name, $('who')); });
+  $('mm-phone').focus();
   $('mm-phone').addEventListener('click', () => { closeMeMenu(false); openPhone(); });
   $('me-menu').querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
     I18n.set(b.parentNode.dataset.set, b.dataset.v);
@@ -1833,7 +1840,7 @@ function drawProfile() {
     if (owner && m.project) rows += `<div class="pf-r"><dt>Work folder</dt><dd class="mono"><span>${esc(m.project)}</span></dd></div>`;
   }
   const mine = profName === me.name;
-  const shuffle = owner || mine ? `<button type="button" id="pf-shuffle" aria-label="Random avatar" data-tip="Random avatar">${Icon.svg('shuffle', 24)}</button>` : '';
+  const shuffle = owner || mine ? `<button type="button" class="av-shuffle" id="pf-shuffle" aria-label="Random avatar" data-tip="Random avatar">${Icon.svg('shuffle', 24)}</button>` : '';
   if (!human && owner && m.types.length) rows = `<div class="pf-r"><dt>Role in this channel</dt><dd><div class="inv-kinds inv-roles pf-roles" role="group" aria-label="Role in this channel">${ROLE_NAMES.map(([v, l]) => `<button type="button" data-pf-role="${v}" aria-pressed="${(m.role || '') === v}">${l}</button>`).join('')}</div></dd></div>` + rows;
   prof.innerHTML = `<div class="dlg-head"><h2>Profile</h2><button type="button" class="pf-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div><div class="pf-head"><div class="pf-av">${Avatar.html(profName, { size: 56, human, status: m.online === true ? 'on' : m.online === false ? 'off' : undefined })}${shuffle}</div><div class="pf-id"><div class="pf-name"><h3>${esc(disp(profName))}</h3>${roleTag(m.role)}${owner && (profName === me.name || (!human && m.project)) ? renameBtn(profName, human ? 'Edit my name' : 'Edit nickname') : ''}</div><div class="pf-sub"><span>${esc(kind)}</span><span class="pf-st ${state[0]}">${state[1]}</span></div></div></div>
     <dl class="pf-rows">${rows}</dl>

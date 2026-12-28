@@ -699,10 +699,11 @@ form.compose button,form.compose a,form.compose input{cursor:pointer}
 .role-tag{flex:none;display:inline-block;padding:0 var(--s2);border-radius:var(--r-box);background:var(--chip);color:var(--ink);font-size:var(--fs-1);font-weight:var(--fw-2);line-height:1.6;white-space:nowrap}
 .meta .role-tag{margin-left:var(--s1)}
 .pf-av{position:relative;flex:none;display:grid;place-items:center;width:80px;height:80px;border:1px solid var(--line);border-radius:50%}
-#pf-shuffle{position:absolute;inset:-1px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;opacity:0;cursor:pointer}
-.pf-av:hover #pf-shuffle,#pf-shuffle:focus-visible{opacity:1}
-#pf-shuffle:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-@media (hover:none){#pf-shuffle{inset:auto -2px -2px auto;width:32px;height:32px;opacity:1}#pf-shuffle svg{width:18px;height:18px}.pf-av .avatar-s{right:auto;left:-1px}}
+/* 아바타 랜덤 버튼 */
+.pf-av .av-shuffle{position:absolute;inset:-1px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;opacity:0;cursor:pointer}
+.pf-av:hover .av-shuffle,.pf-av .av-shuffle:focus-visible{opacity:1}
+.pf-av .av-shuffle:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (hover:none){.pf-av .av-shuffle{inset:auto -2px -2px auto;width:32px;height:32px;opacity:1}.pf-av .av-shuffle svg{width:18px;height:18px}.pf-av .avatar-s{right:auto;left:-1px}}
 .inv-kinds.pf-roles{margin:var(--s1) 0 0}
 .pf-roles button{display:flex;align-items:center;justify-content:center;height:var(--ctl);padding:0;border:1px solid var(--line);border-radius:var(--r-box);background:none;color:var(--ink);font-size:var(--fs-1);cursor:pointer}
 .pf-roles button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:var(--fw-2)}
@@ -1005,3 +1006,14 @@ body:has(#side.open) #to{display:none}
 
 /* 글 도구 버튼: 글을 가리지 않게 윗선에 걸쳐 둔다 */
 @media(hover:hover) and (min-width:761px){.msg .tools{top:-18px;z-index:2}#list>:first-child .tools,#list>:first-child+.msg .tools,#th-root .tools{top:-8px}}
+
+/* 내 메뉴 머리: 아바타와 이름. 이름과 연필은 붙여 둔다 */
+#me-menu .mm-head{gap:var(--s3)}
+.pf-av.mm-av{width:56px;height:56px}
+#me-menu .pf-av .av-shuffle{position:absolute;display:grid;place-items:center;width:auto;padding:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff}
+@media (hover:none){#me-menu .pf-av .av-shuffle{inset:auto -6px -6px auto;width:28px;height:28px}}
+.mm-name{display:flex;align-items:center;min-width:0;flex:1}
+.mm-name>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mm-name .mm-badge{margin-left:var(--s2)}
+#me-menu .mm-name .rn-btn{margin-left:-6px}
+#me-menu .mm-name .rn{flex:1;min-width:0}
