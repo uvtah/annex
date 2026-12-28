@@ -121,7 +121,7 @@ function inlineRich(raw, names) {
     else if (m[4]) out += `<b>${Icon.emojify(m[4])}</b>`;
     else if (m[5]) out += `<code>${m[5]}</code>`;
     else if (m[6]) out += `<span class="st t-${TAGS[m[6]]}">${m[6]}</span>`;
-    else out += (names.has(m[7]) || m[7] === 'all') ? `<span class="chip">@${esc(disp(m[7]))}</span>` : m[0];
+    else out += (names.has(m[7]) || m[7] === 'all') ? `<span class="chip">@${esc(disp(m[7]))}</span>` : '@' + esc(disp(m[7]));
   }
   return out + Icon.emojify(t.slice(last));
 }
@@ -154,7 +154,7 @@ function msgHtml(g, { human, names, inList }) {
   const to = /(^|\s)@all(\s|$)/.test(g.body) ? '@all' : g.to.map((x) => '@' + disp(x)).join(' ');
   const body = rich(g.body, names);
   // 원글을 못 찾은 답글은 인용 줄을 남겨 무엇에 대한 답인지 보인다
-  const quote = inList && g.quote ? `<div class="quote">${esc(toL(g.quote.replace(/^([^:\s]+)/, (n) => disp(n))))}</div>` : '';
+  const quote = inList && g.quote ? `<div class="quote">${esc(toL(g.quote.replace(/^(↩ #[0-9a-f]{12} )([^\s:]+)/, (m, head, n) => head + disp(n))))}</div>` : '';
   const n = g.replies.length;
   const who = [...new Set(g.replies.map((r) => r.from))].slice(0, 3);
   const bundle = inList && n ? `<button type="button" class="bundle" data-act="bundle" data-gid="${g.gid}" aria-haspopup="true"><span class="avs">${who.map((w) => Avatar.html(w, { size: 22, human: human.has(w) })).join('')}</span><b>${n} ${n === 1 ? 'reply' : 'replies'}</b><span>· ${hm(g.replies[n - 1].at)}</span>${unread(g) ? '<span class="new">New</span>' : ''}</button>` : '';
@@ -245,13 +245,26 @@ function memberList(ms) {
   if (invites.length) h += grp('Invited', 'Invited', invites.length, invites.map((x) => `<div class="mem pend">${Avatar.html(x.name, { size: 24, status: 'off' })}<span>${esc(disp(x.name))}</span><small class="stt">${esc(KIND_LABEL[x.type] || x.type)}</small>${me.role === 'owner' ? `<button type="button" class="unin acc" data-accept="${esc(x.name)}" aria-label="Accept" data-tip="Accept">${Icon.svg('check', 20)}</button>` : ''}<button type="button" class="unin" data-uninvite="${esc(x.name)}" aria-label="Cancel invite" data-tip="Cancel invite">${Icon.svg('close', 20)}</button></div>`).join(''));
   return h || '<div class="empty">No members</div>';
 }
+function drawWho() {
+  $('who').innerHTML = `${Avatar.html(me.name, { size: 24, human: true })}<span>${esc(disp(me.name))}</span>`;
+  $('who').setAttribute('aria-label', `${disp(me.name)}, my account`);
+}
+function setLabels(next) {
+  if (JSON.stringify(next) === JSON.stringify(LABELS)) return;
+  LABELS = next;
+  lastSig = rootSig = repSig = chipSig = pickSig = '';
+  delete $('pins').dataset.sig;
+  drawWho();
+}
 async function refresh() {
   if (!team) return;
   const t = team;
   try {
     // 서버가 답글의 원글을 찾는 범위(300개)와 맞춘다
     const [ms, msgs, pn, iv, rx, stt, tp] = await Promise.all([api(`/api/teams/${t}/members`), api(`/api/teams/${t}/messages?limit=300`), api(`/api/pins?team=${t}`).catch(() => pins), api(`/api/invites?team=${t}`).catch(() => invites), api(`/api/reactions?team=${t}`).catch(() => reacts), api('/api/status').catch(() => statusOf), api('/api/topics').catch(() => topics)]);
+    const who = await api('/api/me').catch(() => null);
     if (t !== team) return;
+    if (who) setLabels(who.labels || {});
     members = ms; $('t').placeholder = dm ? 'Message @' + disp(dm.name) : 'Message #' + t; pins = pn; invites = iv; reacts = rx; statusOf = stt; topics = tp; drawPins(); drawTopic();
     $('mems').innerHTML = memberList(ms);
     drawDms(); drawDmBar(); drawUpd(); if (!inv.hidden && invView === 'done') drawInv();
@@ -328,8 +341,7 @@ async function boot() {
   me = await api('/api/me');
   LABELS = me.labels || {};
   checkUpdate();
-  $('who').innerHTML = `${Avatar.html(me.name, { size: 24, human: true })}<span>${esc(disp(me.name))}</span>`;
-  $('who').setAttribute('aria-label', `${disp(me.name)}, my account`);
+  drawWho();
   const teams = await loadTeams();
   await loadBookmarks();
   loadActivity();
@@ -677,7 +689,8 @@ ta.addEventListener('keydown', (e) => {
   if (pickMode && !e.shiftKey && (e.key === 'Enter' || (e.key === 'Tab' && pickMode === 'typed'))) {
     const name = pick.children[pickIdx]?.dataset.n;
     // 이름을 끝까지 친 상태의 Enter는 바로 보낸다
-    const typedFull = pickMode === 'typed' && typedPart()?.[1] === name;
+    const typed = typedPart()?.[1].normalize('NFC');
+    const typedFull = pickMode === 'typed' && (typed === name || typed === disp(name));
     if (name && !typedFull) { e.preventDefault(); choose(name); return; }
   }
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('f').requestSubmit(); }
@@ -1877,7 +1890,7 @@ function drawUpd() {
   const notes = v.notes?.length ? `<ul class="upd-notes">${v.notes.map((n) => `<li><b>${esc(n.v)}</b> ${esc(n.text)}</li>`).join('')}</ul>` : '';
   let body;
   if (updStep === 'confirm') {
-    body = `<span><span>서버를 다시 켜면 AI가 하던 일이 잠깐 끊길 수 있어요.</span>${busy.length ? `<span> 지금 작업 중: ${esc(busy.join(', '))}.</span>` : ''} <span>${esc(disp(helper))}에게 업데이트를 요청할까요?</span></span><span class="upd-btns"><button type="button" data-u="cancel">Cancel</button><button type="button" data-u="send" class="primary">Send request</button></span>`;
+    body = `<span><span>서버를 다시 켜면 AI가 하던 일이 잠깐 끊길 수 있어요.</span>${busy.length ? `<span> 지금 작업 중: ${esc(busy.map(disp).join(', '))}.</span>` : ''} <span>${esc(disp(helper))}에게 업데이트를 요청할까요?</span></span><span class="upd-btns"><button type="button" data-u="cancel">Cancel</button><button type="button" data-u="send" class="primary">Send request</button></span>`;
   } else if (updStep === 'sent') {
     body = `<span>${esc(disp(helper))}에게 요청을 보냈어요. 끝나면 ${esc(disp(helper))}가 알려 줘요. 서버가 다시 켜지면 이 화면을 새로고침해 주세요.</span><span class="upd-btns"><button type="button" data-u="later">Close</button></span>`;
   } else {
