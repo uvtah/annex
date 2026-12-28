@@ -921,3 +921,9 @@ body:has(#side.open) #to{display:none}
 
 /* 모서리: 바깥 R = 안쪽 R + 둘 사이 간격 (DESIGN.md). 팝업 아래의 큰 버튼도 다른 팝업 버튼과 같은 R을 쓴다 */
 #inv #inv-go,#inv #inv-done{border-radius:var(--r-md)}
+#inv-acct{display:grid;gap:var(--s1);padding:0 var(--s4)}
+#inv-acct .inv-sec{padding-left:0;padding-right:0}
+#inv-acct[hidden]{display:none}
+.inv-acc{display:flex;align-items:center;gap:var(--s2);min-height:var(--ctl);cursor:pointer;font-size:var(--fs-2)}
+#inv .inv-acc input{width:auto;accent-color:var(--acc)}
+.inv-acc small{margin-left:auto;color:var(--dim);font-size:var(--fs-1);overflow:hidden;text-overflow:ellipsis}

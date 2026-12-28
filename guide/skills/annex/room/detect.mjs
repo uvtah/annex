@@ -12,14 +12,14 @@ function findBin(name, over) {
   const dirs = [...String(process.env.PATH || '').split(path.delimiter), path.join(HOME, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin'];
   return dirs.map((d) => path.join(d, name)).find((p) => { try { fs.accessSync(p, fs.constants.X_OK); return true; } catch { return false; } }) || name;
 }
-const childEnv = () => ({ ...process.env, PATH: [process.env.PATH, path.join(HOME, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin'].filter(Boolean).join(path.delimiter) });
-const claudeAccount = () => new Promise((resolve) => execFile(findBin('claude', process.env.ANNEX_CLAUDE_BIN), ['auth', 'status'], { timeout: 15000, cwd: HOME, env: childEnv() }, (e, so) => {
+const childEnv = (more) => ({ ...process.env, ...more, PATH: [process.env.PATH, path.join(HOME, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin'].filter(Boolean).join(path.delimiter) });
+const claudeAccount = (dir) => new Promise((resolve) => execFile(findBin('claude', process.env.ANNEX_CLAUDE_BIN), ['auth', 'status'], { timeout: 15000, cwd: HOME, env: childEnv(dir ? { CLAUDE_CONFIG_DIR: dir } : {}) }, (e, so) => {
   try { resolve(String(JSON.parse(so).email || '')); } catch { resolve(''); }
 }));
-function codexAccount() {
+function codexAccount(dir) {
   return new Promise((resolve) => {
     let done = false, buf = '';
-    const p = spawn(findBin('codex', process.env.ANNEX_CODEX_BIN), ['app-server'], { cwd: HOME, env: childEnv(), stdio: ['pipe', 'pipe', 'ignore'] });
+    const p = spawn(findBin('codex', process.env.ANNEX_CODEX_BIN), ['app-server'], { cwd: HOME, env: childEnv(dir ? { CODEX_HOME: dir } : {}), stdio: ['pipe', 'pipe', 'ignore'] });
     const end = (v) => { if (done) return; done = true; clearTimeout(timer); p.kill(); resolve(v); };
     const timer = setTimeout(() => end(''), 15000);
     const send = (o) => p.stdin.write(JSON.stringify(o) + '\n');
@@ -39,16 +39,16 @@ function codexAccount() {
 const jsonLines = (file) => fs.readFileSync(file, 'utf8').split('\n').flatMap((l) => { try { return l ? [JSON.parse(l)] : []; } catch { return []; } });
 const newest = (files) => files.map((f) => { try { return [f, fs.statSync(f).mtimeMs]; } catch { return [f, 0]; } }).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
 const list = (dir) => { try { return fs.readdirSync(dir).map((n) => path.join(dir, n)); } catch { return []; } };
-function claudeModel(folder) {
-  const dir = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(HOME, '.claude'), 'projects', folder.replace(/[^A-Za-z0-9]/g, '-'));
+function claudeModel(folder, home) {
+  const dir = path.join(home || process.env.CLAUDE_CONFIG_DIR || path.join(HOME, '.claude'), 'projects', folder.replace(/[^A-Za-z0-9]/g, '-'));
   for (const f of newest(list(dir).filter((x) => x.endsWith('.jsonl'))).slice(0, 5)) {
     const m = jsonLines(f).map((o) => o.message?.model).filter((x) => x && !x.startsWith('<')).pop();
     if (m) return m;
   }
   return '';
 }
-function codexModel(folder) {
-  const root = path.join(process.env.CODEX_HOME || path.join(HOME, '.codex'), 'sessions');
+function codexModel(folder, home) {
+  const root = path.join(home || process.env.CODEX_HOME || path.join(HOME, '.codex'), 'sessions');
   const files = list(root).flatMap(list).flatMap(list).flatMap(list).filter((x) => x.endsWith('.jsonl'));
   for (const f of newest(files).slice(0, 60)) {
     const rows = jsonLines(f);
@@ -58,8 +58,9 @@ function codexModel(folder) {
   }
   return '';
 }
-export async function detectProfile(type, folder) {
+export const accountEmail = (type, dir) => (type === 'codex' ? codexAccount(dir) : claudeAccount(dir));
+export async function detectProfile(type, folder, dir = '') {
   let real = folder; try { real = fs.realpathSync(folder); } catch {}
-  if (type === 'codex') return { account: await codexAccount(), model: codexModel(real) };
-  return { account: await claudeAccount(), model: claudeModel(real) };
+  if (type === 'codex') return { account: await codexAccount(dir), model: codexModel(real, dir) };
+  return { account: await claudeAccount(dir), model: claudeModel(real, dir) };
 }

@@ -941,6 +941,26 @@ function invSync() {
   const q = ($('inv-q').value || '').trim(), old = (invCands || []).find((c) => c.name === q);
   if (old) { const r = inv.querySelector(`input[name="inv-kind"][value="${old.type}"]`); if (r) r.checked = true; }
   $('inv-go').disabled = !invPick();
+  invAccounts();
+}
+// 새 AI 를 어떤 계정으로 켤지. 모델을 고르면 나온다(방 주인만)
+const invAcct = {};
+function invAccounts() {
+  const box = $('inv-acct'), type = inv.querySelector('input[name="inv-kind"]:checked')?.value, q = ($('inv-q').value || '').trim();
+  const show = me.role === 'owner' && type && !(invCands || []).some((c) => c.name === q);
+  box.hidden = !show;
+  if (!show) return;
+  if (invAcct[type] === undefined) {
+    invAcct[type] = null;
+    api('/api/accounts?type=' + type).then((r) => { invAcct[type] = r; if ($('inv-acct')) { $('inv-acct').dataset.drawn = ''; invAccounts(); } }).catch(() => { delete invAcct[type]; });
+  }
+  const key = type + (invAcct[type] ? '1' : '0');
+  if (box.dataset.drawn === key) return;
+  const was = box.querySelector('input:checked')?.value || '', got = invAcct[type];
+  const opt = (v, label, small) => `<label class="inv-acc"><input type="radio" name="inv-acct" value="${esc(v)}" ${v === was ? 'checked' : ''}><span>${label}</span><small>${esc(small)}</small></label>`;
+  box.innerHTML = `<div class="inv-sec">Account</div>${opt('', 'This computer\u2019s account', got?.here || '')}${(got?.saved || []).map((a) => opt(a.id, 'Saved account', a.email)).join('')}${opt('new', 'Sign in with another account', '')}`;
+  if (!box.querySelector('input:checked')) box.querySelector('input').checked = true;
+  box.dataset.drawn = key;
 }
 function invList() {
   const q = ($('inv-q').value || '').trim(), ql = q.toLowerCase();
@@ -985,7 +1005,7 @@ function invMessage() {
 function drawInv() {
   const head = `<div class="inv-top"><h2>${invView === 'pick' ? `Invite AI to #${esc(team)}` : 'Invited'}</h2><button type="button" id="inv-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 20)}</button></div>`;
   if (invView === 'pick') {
-    inv.innerHTML = `${head}<div class="inv-to"><input id="inv-q" placeholder="Enter a name for this AI" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="AI name" aria-describedby="inv-err"></div><p id="inv-err" role="alert"></p>${invRadios()}<div id="inv-list" class="inv-scroll"></div><div class="sn-btns inv-foot"><button type="button" id="inv-go" class="sn-save" disabled>Add</button></div>`;
+    inv.innerHTML = `${head}<div class="inv-to"><input id="inv-q" placeholder="Enter a name for this AI" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="AI name" aria-describedby="inv-err"></div><p id="inv-err" role="alert"></p>${invRadios()}<div id="inv-acct" hidden></div><div id="inv-list" class="inv-scroll"></div><div class="sn-btns inv-foot"><button type="button" id="inv-go" class="sn-save" disabled>Add</button></div>`;
     invList(); $('inv-q').focus();
   } else {
     const helper = invHelper()?.name;
@@ -994,7 +1014,7 @@ function drawInv() {
     const on = (n) => members.some((m) => m.name === n && m.online === true);
     const steps = invSel.map((x) => `<li class="inv-step ${on(x.name) ? 'ok' : ''}">${Avatar.html(x.name, { size: 28 })}<span class="inv-n">${esc(x.name)}</span><small>${joined(x.name) ? (on(x.name) ? 'Online' : 'Offline') : invSent ? 'Waiting for the AI window' : 'Invited'}</small></li>`).join('');
     const allIn = invSel.length > 0 && invSel.every((x) => joined(x.name));
-    const cmds = invSel.filter((x) => x.command).map((x) => `<div class="inv-run"><b>${esc(x.name)}</b><p>Press play, or paste it into a new Terminal on your Mac.</p>${cmdBox(x)}<p>First time? Sign in when the browser opens.</p></div>`).join('');
+    const cmds = invSel.filter((x) => x.command).map((x) => `<div class="inv-run"><b>${esc(x.name)}</b><p>Press play, or paste it into a new Terminal on your Mac.</p>${cmdBox(x)}<p>${x.newLogin ? 'Sign in with the other account. If the browser already uses a different account, switch accounts there first.' : 'First time? Sign in when the browser opens.'}</p></div>`).join('');
     inv.innerHTML = `${head}<ul class="inv-steps">${steps}</ul>${cmds}<p class="inv-hint">${allIn && !invSel.some((x) => x.told) ? '채널에 추가했어요.' : allIn ? '채널에 추가했어요. AI가 원래 받던 채널로 "새 방도 받아 줘"라는 알림을 보냈어요. AI가 확인하는 데 1~2분 걸려요. 새 터미널은 필요 없어요. 인사가 안 오면 그 AI 창에 `/agmsg actas 이름`(Codex는 `$agmsg actas 이름`)을 입력해 주세요.' : invSent ? `${esc(helper)}에게 요청을 보냈어요. ${esc(helper)}가 창을 열기 전에 Mac의 ${esc(helper)} 창에서 허락을 물어요. 허락하면 AI가 방에 들어와요.` : helper ? `${esc(helper)}가 Mac에서 폴더와 창을 준비해요. 아래 버튼으로 요청을 보내 주세요.` : '이 방에 Claude Code가 없어서 직접 보낼 수 없어요. 요청 글을 복사해서 AI 창에 붙여 넣어 주세요.'}</p>${invMsg ? `<p class="inv-hint">${esc(invMsg)}</p>` : ''}${allIn ? '' : '<details class="inv-det"><summary>요청 글 보기</summary><textarea id="inv-out" rows="8" readonly></textarea></details>'}<div class="sn-btns inv-foot">${allIn ? '' : '<button type="button" id="inv-copy">Copy</button>'}${helper && !invSent && !allIn ? '<button type="button" id="inv-send" class="sn-save">Send to ' + esc(helper) + '</button>' : '<button type="button" id="inv-done" class="sn-save">Done</button>'}</div>`;
     if ($('inv-out')) $('inv-out').value = invMessage();
   }
@@ -1002,7 +1022,7 @@ function drawInv() {
 // 새 터미널을 연다
 const openBtns = (name) => `<div class="inv-open"><button type="button" data-term="${esc(name)}">Open Terminal</button><span role="status"></span></div>`;
 // 창을 닫은 AI 를 다시 켜는 명령
-const restartCmd = (m) => (m.types.includes('codex') ? `cd ${m.project} && ~/.config/annex/start-room.sh agent ${m.name} codex` : `cd ${m.project} && claude "출근해 줘"`);
+const restartCmd = (m) => (m.types.includes('codex') ? `cd ${m.project} && ${m.env || ''}~/.config/annex/start-room.sh agent ${m.name} codex` : `cd ${m.project} && ${m.env || ''}claude "출근해 줘"`);
 // 명령 상자. 명령 이름과 나머지를 색으로 나눠 보여 준다(복사되는 글자는 그대로)
 function colorCmd(c) {
   let head = true;
@@ -1027,7 +1047,7 @@ async function openClick(e) {
   return true;
 }
 function closeInv() { inv.hidden = true; $('inv-open').setAttribute('aria-expanded', 'false'); }
-function openInv() { invSel = []; invCands = null; invView = 'pick'; invMsg = ''; invSent = false; drawInv(); inv.hidden = false; $('inv-open').setAttribute('aria-expanded', 'true'); loadCands(); }
+function openInv() { for (const k of Object.keys(invAcct)) delete invAcct[k]; invSel = []; invCands = null; invView = 'pick'; invMsg = ''; invSent = false; drawInv(); inv.hidden = false; $('inv-open').setAttribute('aria-expanded', 'true'); loadCands(); }
 inv.addEventListener('input', (e) => { if (e.target.id === 'inv-q') invList(); });
 inv.addEventListener('change', (e) => { if (e.target.name === 'inv-kind') invSync(); });
 inv.addEventListener('keydown', (e) => {
@@ -1041,16 +1061,17 @@ inv.addEventListener('click', async (e) => {
   else if (id === 'inv-x' || id === 'inv-done') { closeInv(); $('inv-open').focus(); }
   else if (id === 'inv-go' && invPick()) {
     invSel = [invPick()];
+    const account = $('inv-acct').hidden ? '' : (inv.querySelector('input[name="inv-acct"]:checked')?.value || '');
     const go = $('inv-go'); go.disabled = true;
     const J = { 'content-type': 'application/json' };
     try {
       for (const x of invSel) {
         // 다른 방에 이미 있는 AI는 초대 없이 바로 넣는다(AI 창이 직접 가입하는 것과 같은 일을 서버가 한다)
-        const join = () => api('/api/join-existing', { method: 'POST', headers: J, body: JSON.stringify({ team, name: x.name }) });
+        const join = () => api('/api/join-existing', { method: 'POST', headers: J, body: JSON.stringify({ team, name: x.name, account }) });
         if (x.existing && me.role === 'owner') { try { x.told = (await join()).told; x.joined = true; } catch {} }
         if (!x.joined) invites = await api('/api/invites', { method: 'POST', headers: J, body: JSON.stringify({ team, name: x.name, type: x.type }) });
         // agmsg 없이 쓰는 방은 새 AI도 서버가 바로 가입시킨다. agmsg 방은 실패하고 초대 상태로 남는다
-        if (!x.joined && !x.existing && me.role === 'owner') { try { x.command = (await join()).command; x.joined = true; invites = invites.filter((i) => i.name !== x.name); } catch (err) { if (!/찾지 못했어요/.test(err.message)) invMsg = err.message; } }
+        if (!x.joined && !x.existing && me.role === 'owner') { try { const made = await join(); x.command = made.command; x.account = made.account; x.newLogin = account === 'new'; x.joined = true; invites = invites.filter((i) => i.name !== x.name); } catch (err) { if (!/찾지 못했어요/.test(err.message)) invMsg = err.message; } }
       }
     } catch (err) { invMsg = err.message; }
     const added = invSel.filter((x) => x.joined).map((x) => x.name);

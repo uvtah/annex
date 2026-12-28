@@ -3,7 +3,7 @@
 // agmsg는 scripts/ 를 통해서만 읽고 쓴다(docs/building-on-agmsg.md 규칙).
 import http from 'node:http';
 import { execFile } from 'node:child_process';
-import { detectProfile } from './detect.mjs';
+import { detectProfile, accountEmail } from './detect.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -159,7 +159,8 @@ async function withPresence(members) {
   // 이 방에서 만든 AI 는 실제로 방에 붙어 대기 중일 때만 온라인이다. 프로그램만 떠 있는 것(예: Codex 백그라운드 서버)은 세지 않는다
   const own = wantOwn() ? readState().agents || {} : {};
   return members.map((m) => {
-    if (own[m.name]) return { ...m, online: (agentConns.get(m.name) || 0) > 0 };
+    const acct = readState().accounts?.[m.name];
+    if (own[m.name]) return { ...m, online: (agentConns.get(m.name) || 0) > 0, ...(acct ? { env: accountPrefix(acct) } : {}) };
     const names = PROC[m.types?.[0]];
     let online = null; // null = 알 수 없음(점을 붙이지 않는다)
     if (sc && names && m.project) {
@@ -372,12 +373,26 @@ const AI_ROOT = () => process.env.ANNEX_AI_DIR || path.join(HOME, 'ai-room');
 const AGENT_DIR = () => process.env.ANNEX_AGENT_DIR || path.join(HOME, '.config', 'annex', 'agents');
 const MAKE_RULES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'rules', 'make-rules.sh');
 const AI_CMD = { 'claude-code': 'claude', codex: 'codex' };
-async function addAgent(team, name, type, human, url) {
+// 다른 계정으로 켜는 AI: 계정마다 설정 폴더를 따로 둔다(Claude Code 는 CLAUDE_CONFIG_DIR, Codex 는 CODEX_HOME). 로그인은 AI 창에서 사람이 직접 한다
+const ACCOUNT_ROOT = () => process.env.ANNEX_ACCOUNTS_DIR || path.join(HOME, '.config', 'annex', 'accounts');
+const ACCOUNT_RE = /^(claude|codex)-[1-9][0-9]{0,2}$/;
+const ACCOUNT_ENV = { claude: 'CLAUDE_CONFIG_DIR', codex: 'CODEX_HOME' };
+const accountDir = (id) => (ACCOUNT_RE.test(id || '') ? path.join(ACCOUNT_ROOT(), id) : '');
+const accountIds = (kind) => { try { return fs.readdirSync(ACCOUNT_ROOT()).filter((x) => ACCOUNT_RE.test(x) && x.startsWith(kind + '-')).sort((a, b) => a.split('-')[1] - b.split('-')[1]); } catch { return []; } };
+function makeAccount(kind) {
+  const n = accountIds(kind).reduce((m, x) => Math.max(m, +x.split('-')[1]), 0) + 1, id = `${kind}-${n}`;
+  fs.mkdirSync(accountDir(id), { recursive: true, mode: 0o700 });
+  return id;
+}
+// 터미널에 붙여 넣는 명령 앞에 붙인다
+const accountPrefix = (id) => { if (!accountDir(id)) return ''; const d = accountDir(id); return `${ACCOUNT_ENV[id.split('-')[0]]}=${d.startsWith(HOME + path.sep) ? '~' + d.slice(HOME.length) : d} `; };
+async function addAgent(team, name, type, human, url, account = '') {
   const fail = (m, code = 400) => { throw Object.assign(new Error(m), { code }); };
   if (!wantOwn()) fail('agmsg를 쓰는 방에서는 AI 창에서 직접 가입해요');
   if (!AGENT_NAME_OK(name)) fail('이름이 올바르지 않아요');
   if (!AI_CMD[type]) fail('Claude Code나 Codex만 고를 수 있어요');
   if (!(await listTeams()).includes(team)) fail('없는 채널이에요', 404);
+  if (account && account !== 'new' && !(ACCOUNT_RE.test(account) && account.startsWith(AI_CMD[type] + '-') && fs.existsSync(accountDir(account)))) fail('없는 계정이에요');
   const s = readState();
   // Mac 디스크는 대소문자를 가리지 않아서, 대소문자만 다른 이름은 폴더와 접속 정보 파일을 덮어쓴다
   const low = name.toLowerCase(), same = (n) => String(n).toLowerCase() === low;
@@ -398,13 +413,15 @@ async function addAgent(team, name, type, human, url) {
   if (team !== 'general' && (await ownStore()).teams().includes('general')) await run('join.sh', ['general', name, type, folder]);
   cache.clear();
   const token = await issueAgentToken(name);
+  const acct = account === 'new' ? makeAccount(AI_CMD[type]) : account;
+  if (acct) { const st = readState(); (st.accounts ||= {})[name] = acct; writeState(st); }
   const dir = AGENT_DIR();
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   fs.writeFileSync(path.join(dir, name + '.json'), JSON.stringify({ url, token }), { mode: 0o600 });
   // 대기를 처음 켜기 전에 온 글도 받도록, 가입한 때를 받은 자리로 적어 둔다
   fs.writeFileSync(path.join(dir, name + '.cursor'), JSON.stringify({ since: new Date(stamp - 1000).toISOString(), ids: [] }), { mode: 0o600 });
   const shown = folder.startsWith(HOME + path.sep) ? '~' + folder.slice(HOME.length) : folder;
-  return { folder: shown, command: type === 'codex' ? `cd ${shown} && ~/.config/annex/start-room.sh agent ${name} codex` : `cd ${shown} && claude "출근해 줘"` };
+  return { folder: shown, account: acct, command: type === 'codex' ? `cd ${shown} && ${accountPrefix(acct)}~/.config/annex/start-room.sh agent ${name} codex` : `cd ${shown} && ${accountPrefix(acct)}claude "출근해 줘"` };
 }
 // 방 화면의 "터미널 열기": 이 방에 등록한 AI 의 창만, 정해진 도우미(open-window.sh)로 연다. 글이나 명령은 받지 않는다
 const OPEN_WINDOW = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'open-window.sh');
@@ -421,7 +438,7 @@ async function openAgentWindow(name) {
   if (opening.has(name) || Date.now() - (opened.get(name) || 0) < 15000) fail('방금 열었어요. 터미널 창을 확인해 주세요', 429);
   opened.set(name, Date.now()); opening.add(name);
   try {
-    await new Promise((resolve, reject) => execFile('bash', [OPEN_WINDOW, 'ai', AI_CMD[found.types[0]], name], { timeout: 60000 }, (e) => (e ? reject(e) : resolve())));
+    await new Promise((resolve, reject) => execFile('bash', [OPEN_WINDOW, 'ai', AI_CMD[found.types[0]], name, ...(readState().accounts?.[name] ? [readState().accounts[name]] : [])], { timeout: 60000 }, (e) => (e ? reject(e) : resolve())));
   } catch { opened.delete(name); fail('터미널을 열지 못했어요. Mac의 시스템 설정, 개인정보 보호 및 보안, 자동화에서 터미널 제어를 허용해 주세요', 500); }
   finally { opening.delete(name); }
 }
@@ -442,6 +459,7 @@ async function removeAgent(team, name, all) {
   const s = readState();
   for (const t of Object.keys(s.invites || {})) s.invites[t] = s.invites[t].filter((x) => x.name !== name);
   if (s.profiles) delete s.profiles[name];
+  if (s.accounts) delete s.accounts[name];
   writeState(s);
 }
 // general 은 기본 채널이다. 없으면 방 주인이 들어올 때 만든다
@@ -705,6 +723,14 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           try { await removeAgent(t, n, u.searchParams.get('all') === '1'); } catch (e) { const known = e.code >= 400 && e.code < 600; return send(res, known ? e.code : 500, { error: known ? e.message : '내보내지 못했어요' }); }
           return send(res, 200, { ok: true });
         }
+        if (u.pathname === '/api/accounts' && req.method === 'GET') {
+          if (me.role !== 'owner') return send(res, 403, { error: '계정은 방 주인만 볼 수 있어요' });
+          const type = u.searchParams.get('type'), kind = AI_CMD[type];
+          if (!kind) return send(res, 400, { error: 'Claude Code나 Codex만 고를 수 있어요' });
+          const [here, ...saved] = await Promise.all(['', ...accountIds(kind)].map((id) => accountEmail(type, accountDir(id))));
+          // 로그인하지 않고 남은 폴더는 보여 주지 않는다
+          return send(res, 200, { here, saved: accountIds(kind).map((id, i) => ({ id, email: saved[i] })).filter((x) => x.email) }, { 'cache-control': 'no-store' });
+        }
         if (u.pathname === '/api/agent-open' && req.method === 'POST') {
           if (me.role !== 'owner') return send(res, 403, { error: '터미널은 방 주인만 열 수 있어요' });
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
@@ -716,7 +742,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         if (u.pathname === '/api/join-existing' && req.method === 'POST') {
           if (me.role !== 'owner') return send(res, 403, { error: 'AI를 넣는 건 방 주인만 할 수 있어요' });
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
-          const { team: jt, name: jn } = JSON.parse((await readBody(req, 4096)) || '{}');
+          const { team: jt, name: jn, account: ja } = JSON.parse((await readBody(req, 4096)) || '{}');
           if (!NAME_RE.test(String(jt)) || !NAME_RE.test(String(jn))) return send(res, 400, { error: '채널이나 이름이 올바르지 않아요' });
           if (!(await listTeams()).includes(jt)) return send(res, 404, { error: '없는 채널이에요' });
           const half = wantOwn() && !readState().agents?.[jn] && (readState().invites?.[jt] || []).some((x) => x.name === jn);
@@ -728,7 +754,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
             if (!inv) return send(res, 404, { error: '다른 방에 등록된 AI를 찾지 못했어요' });
             const host = req.socket.localAddress.includes(':') ? `[${req.socket.localAddress}]` : req.socket.localAddress;
             let made;
-            try { made = await addAgent(jt, jn, inv.type, me.name, `http://${host}:${req.socket.localPort}`); }
+            try { made = await addAgent(jt, jn, inv.type, me.name, `http://${host}:${req.socket.localPort}`, String(ja || '')); }
             catch (e) { const known = e.code >= 400 && e.code < 600; return send(res, known ? e.code : 500, { error: known ? e.message : 'AI를 넣지 못했어요' }); }
             const f = readState(); if (f.invites?.[jt]) { f.invites[jt] = f.invites[jt].filter((x) => x.name !== jn); writeState(f); }
             return send(res, 200, { joined: true, ...made });
@@ -803,7 +829,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           let found = null;
           for (const t of await listTeams()) found = found || (await listMembers(t)).find((m) => m.name === n && m.project && AI_CMD[m.types?.[0]]);
           if (!found) return send(res, 404, { error: '계정을 알 수 있는 AI가 아니에요' });
-          const got = await detectProfile(found.types[0], found.project);
+          const got = await detectProfile(found.types[0], found.project, accountDir(readState().accounts?.[n]));
           if (!got.account && !got.model) return send(res, 404, { error: '알아내지 못했어요. 이 AI를 한 번 켠 뒤 다시 눌러 주세요' });
           const old = readState().profiles?.[n] || {};
           return send(res, 200, profileView(setProfile(n, { account: cleanText(got.account) || old.account || '', model: cleanText(got.model) || old.model || '' }), true));

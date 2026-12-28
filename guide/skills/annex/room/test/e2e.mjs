@@ -318,7 +318,7 @@ try {
   // 새 AI 가입과 general (자체 저장소만)
   if (OWNMODE) {
     const c2 = fs.mkdtempSync(path.join(os.tmpdir(), 'annex-new-')), p2 = port + 600, b2 = `http://127.0.0.1:${p2}`;
-    const e2 = { ...process.env, ANNEX_ROOM_HOME: c2, ANNEX_STORE: 'own', ANNEX_AI_DIR: path.join(c2, 'ai'), ANNEX_AGENT_DIR: path.join(c2, 'agents'), ANNEX_NO_UPDATE_CHECK: '1', ANNEX_OSASCRIPT: 'true', ANNEX_CLAUDE_BIN: path.join(c2, 'fake-claude'), CLAUDE_CONFIG_DIR: path.join(c2, 'cc') };
+    const e2 = { ...process.env, ANNEX_ROOM_HOME: c2, ANNEX_STORE: 'own', ANNEX_AI_DIR: path.join(c2, 'ai'), ANNEX_AGENT_DIR: path.join(c2, 'agents'), ANNEX_NO_UPDATE_CHECK: '1', ANNEX_OSASCRIPT: 'true', ANNEX_CLAUDE_BIN: path.join(c2, 'fake-claude'), ANNEX_ACCOUNTS_DIR: path.join(c2, 'accounts'), CLAUDE_CONFIG_DIR: path.join(c2, 'cc') };
     fs.writeFileSync(e2.ANNEX_CLAUDE_BIN, `#!/bin/sh\necho '{"email":"a@example.com"}'\n`, { mode: 0o755 });
     delete e2.ANNEX_STORE_FILE;
     const s2 = spawn('node', [SRV, 'serve', '--port', String(p2)], { env: e2, stdio: 'ignore' });
@@ -348,6 +348,16 @@ try {
       const pr = await (await post('/api/profiles/fresh/refresh', {})).json();
       assert.deepEqual([pr.account, pr.model], ['a@example.com', 'test-model']); pass('새로고침하면 계정과 모델이 채워진다');
       assert.equal((await post('/api/profiles/boss/refresh', {})).status, 404); pass('사람은 새로고침 대상이 아니다');
+      // 다른 계정: AI 마다 설정 폴더를 따로 준다
+      assert.equal((await get('/api/accounts?type=claude-code')).here, 'a@example.com');
+      await post('/api/invites', { team: 'general', name: 'other', type: 'claude-code' });
+      const oj = await (await post('/api/join-existing', { team: 'general', name: 'other', account: 'new' })).json();
+      assert.ok(/CLAUDE_CONFIG_DIR=\S*claude-1 claude /.test(oj.command) && oj.account === 'claude-1'); pass('다른 계정으로 넣으면 설정 폴더를 따로 준 명령이 나온다');
+      assert.ok((await get('/api/teams/general/members')).find((m) => m.name === 'other').env.includes('claude-1'));
+      assert.deepEqual((await get('/api/accounts?type=claude-code')).saved.map((x) => x.id), ['claude-1']);
+      await post('/api/invites', { team: 'general', name: 'bad', type: 'codex' });
+      assert.notEqual((await post('/api/join-existing', { team: 'general', name: 'bad', account: 'claude-1' })).status, 200);
+      assert.notEqual((await post('/api/join-existing', { team: 'general', name: 'bad', account: '../x' })).status, 200); pass('종류가 다르거나 이상한 계정은 거부');
       // 대기 연결이 있을 때만 온라인
       const onl = async () => (await get('/api/teams/general/members')).find((m) => m.name === 'fresh').online;
       assert.equal(await onl(), false);
