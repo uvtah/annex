@@ -3,7 +3,7 @@
 window.I18N_DICT = [
   // 말풍선과 접근성 이름
   ['Close', '닫기'], ['Attach photo', '사진 첨부'], ['Unpin', '고정 해제'], ['Send', '보내기'], ['Saved messages', '저장한 문구'],
-  ['Reply', '답글'], ['Pin', '고정'], ['Pinned', '고정됨'], ['Open on phone', '휴대폰으로 열기'], ['Menu', '메뉴'], ['Invite AI', 'AI 초대'],
+  ['Reply', '답글'], ['Pin', '고정'], ['Pinned', '고정됨'], ['Open on another device', '다른 기기에서 열기'], ['Menu', '메뉴'], ['Invite AI', 'AI 초대'],
   ['Expand sidebar', '사이드바 펼치기'], ['Collapse sidebar', '사이드바 접기'], ['Edit', '수정'], ['Copy', '복사'],
   ['Choose recipient', '받는 사람 고르기'], ['Cancel invite', '초대 취소'], ['Bookmark', '북마크'], ['Add to Home Screen', '홈 화면에 추가'],
   ['Search', '검색'], ['Search AI', 'AI 검색'], ['My account', '내 계정'], ['Link', '링크'], ['Create channel', '채널 만들기'],
@@ -66,7 +66,7 @@ window.I18N_DICT = [
   ['Lowercase letters, numbers, - and _ only, 1–32 characters. The first character must be a lowercase letter or number.', '소문자, 숫자, -, _ 만, 1~32자. 첫 글자는 소문자나 숫자예요.'],
   ['If the icon of an app you already added looks old, remove it from the Home Screen and add it again. The icon is saved only once, when you add it.', '이미 추가한 앱의 아이콘이 그대로면, 홈 화면의 옛 아이콘을 지우고 다시 추가하세요. 아이콘은 추가할 때 한 번만 저장돼요.'],
   ['Opened from the Home Screen, it runs like an app without the address bar.', '홈 화면에서 열면 주소창 없이 앱처럼 열려요.'],
-  ['Point the iPhone camera at the QR code, or copy the link and send it to your phone. It works once and must be used within 24 hours. Do not send it to anyone else.', '아이폰 카메라로 QR을 비추거나, 링크를 복사해 휴대폰으로 보내세요. 한 번만 쓸 수 있고 24시간 안에 써야 해요. 다른 사람에게 보내지 마세요.'],
+  ['On a Mac, copy the link and paste it into its address bar. On an iPhone, point the camera at the QR code. That device needs Tailscale on with the same account. The link works once and must be used within 24 hours. Do not send it to anyone else.', 'Mac은 링크를 복사해 그 Mac의 주소창에 붙여 넣으세요. 아이폰은 카메라로 QR을 비추면 돼요. 그 기기에도 Tailscale이 같은 계정으로 켜져 있어야 해요. 한 번만 쓸 수 있고 24시간 안에 써야 해요. 다른 사람에게 보내지 마세요.'],
   ['All members, messages, photos and bookmarks in this room are deleted and cannot be restored', '이 방의 멤버 목록·메시지·사진·북마크가 모두 지워지고 되돌릴 수 없어요'],
   ['To confirm, type the room name', '확인하려면 방 이름'], ['(exactly)', '을(를) 입력하세요'],
   // 서버가 보내는 안내

@@ -951,7 +951,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
       let f = u.pathname === '/' ? '/index.html' : u.pathname;
       const full = path.normalize(path.join(PUB, f));
       if (!full.startsWith(PUB + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return send(res, 404, 'not found');
-      if (f === '/index.html' && !sessionOf(req)) return send(res, 401, pageHead + '<title>Annex</title><body class=page><div class=card>' + brand + '<h2>로그인 링크가 필요해요</h2><p>방을 연 기기의 터미널에서 <code>node server.mjs link 내이름</code> 으로 일회용 링크를 만들어 주세요.</p></div></body>');
+      if (f === '/index.html' && !sessionOf(req)) return send(res, 401, pageHead + '<title>Annex</title><body class=page><div class=card>' + brand + '<h2>로그인 링크가 필요해요</h2><p>방에 이미 들어가 있는 기기에서 이렇게 해 주세요.</p><p>1. 왼쪽 아래 <b>휴대폰 모양 버튼</b>(다른 기기에서 열기)을 누르세요.<br>2. <b>링크 복사</b>를 누르세요.<br>3. 이 기기의 주소창에 붙여 넣으세요.</p></div></body>');
       res.writeHead(200, { 'content-type': MIME[path.extname(full)] || 'application/octet-stream', 'cache-control': f.startsWith('/fonts/') ? 'public, max-age=31536000, immutable' : 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" });
       fs.createReadStream(full).pipe(res);
     } catch (e) {
