@@ -75,7 +75,8 @@ function makeLink(name, role) {
 let OWN = null;
 async function ownStore() { if (!OWN) { const { openStore } = await import('./store.mjs'); OWN = openStore(process.env.ANNEX_STORE_FILE || path.join(CONF, 'store.db')); } return OWN; }
 // 켜는 방법 둘: 환경변수 ANNEX_STORE=own(우선), 또는 `store own` 명령이 만드는 표시 파일. ANNEX_STORE=agmsg 면 표시 파일이 있어도 agmsg
-const wantOwn = () => (process.env.ANNEX_STORE ? process.env.ANNEX_STORE === 'own' : fs.existsSync(path.join(CONF, 'store-own')));
+// 둘 다 없고 agmsg 도 설치돼 있지 않으면 자체 저장소를 쓴다(새 사용자의 기본)
+const wantOwn = () => (process.env.ANNEX_STORE ? process.env.ANNEX_STORE === 'own' : fs.existsSync(path.join(CONF, 'store-own')) || !fs.existsSync(path.join(SCRIPTS, 'send.sh')));
 const J1 = (rows) => rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : '');
 // agmsg 스크립트 호출을 자체 저장소 호출로 바꿔 주는 어댑터(결과 모양은 같게)
 async function runOwn(file, args, stdin) {
@@ -913,6 +914,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (url) { const uu = new URL(url); allow.push(uu.hostname); secure = uu.protocol === 'https:'; }
     const s = readState(); if (url) { s.url = url; writeState(s); }
     createServer({ allowHosts: allow, secure }).listen(port, bind, () => {
+      // 자체 저장소로 시작했으면 표시를 남긴다. 나중에 agmsg 를 설치해도 저장소가 바뀌지 않는다
+      if (!process.env.ANNEX_STORE && wantOwn()) { fs.mkdirSync(CONF, { recursive: true, mode: 0o700 }); fs.writeFileSync(path.join(CONF, 'store-own'), 'own\n'); }
       // 같은 컴퓨터의 AI가 붙을 주소를 적어 둔다 (--tailscale 로 켜면 127.0.0.1 로는 붙을 수 없다)
       const st = readState(); st.local = `http://${bind === '0.0.0.0' ? '127.0.0.1' : bind.includes(':') ? `[${bind}]` : bind}:${port}`; writeState(st);
       console.log(`Annex 방 실행 중: http://${bind}:${port}  (agmsg: ${SCRIPTS})`);

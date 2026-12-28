@@ -35,7 +35,8 @@ if [ "$OWN" = 0 ]; then has sqlite3; item "sqlite3" $? "확인됨" "없음" "sql
 has git; item "git" $? "확인됨" "없음" "git을 설치합니다"
 
 if [ "$OWN" = 1 ]; then row "저장 방식" "자체 저장소 (agmsg 필요 없음)" "-"
-else [ -f "$SCRIPTS/send.sh" ]; item "agmsg 설치" $? "확인됨" "없음" "agmsg를 설치합니다(설치 파일을 먼저 읽고 정합니다). agmsg 없이 쓰려면(미리 보기) start-room.sh store own"
+elif [ -f "$SCRIPTS/send.sh" ]; then row "저장 방식" "agmsg (전에 쓰던 방식)" "새 방이면 server.mjs store own"
+else row "저장 방식" "자체 저장소 (agmsg 필요 없음)" "-"; OWN=1
 fi
 [ -n "$ROOMDIR" ]; item "Annex 방 코드" $? "확인됨 ($ROOMDIR)" "없음" "Annex 플러그인을 다시 설치합니다(방 코드는 스킬 안에 들어 있습니다)"
 

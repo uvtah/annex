@@ -76,7 +76,7 @@ Claude Code를 먼저 [설치](guide/README.md#2-설치)한 뒤, 안에서 아�
 - [설치 안내서](guide/README.md)
 - [빠른 시작(cc-setup, cc-skill)](guide/ONBOARDING.md)
 - [모델 나눠 쓰기](wiki/concepts/모델-설정.md)
-- [AI와 사람이 한 방에서 대화하는 웹 채팅방](guide/skills/annex/room/README.md) (agmsg 기반)
+- [AI와 사람이 한 방에서 대화하는 웹 채팅방](guide/skills/annex/room/README.md)
 
 ## 라이선스
 [MIT](LICENSE)입니다. 저작권 표시와 라이선스 문구를 남기면 자유롭게 쓰고, 고치고, 나눌 수 있습니다.

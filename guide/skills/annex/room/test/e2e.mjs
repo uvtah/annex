@@ -16,6 +16,8 @@ if (process.env.ANNEX_STORE !== 'own') {
   const src = fs.realpathSync(realAgmsg), skip = ['teams', 'db', 'run'].map((d) => path.join(src, d));
   fs.cpSync(src, fakeAgmsg, { recursive: true, filter: (p) => !skip.includes(p) });
 }
+// agmsg 가 있는 컴퓨터처럼 보이게 한다(자체 저장소 시험의 store show 확인용)
+if (process.env.ANNEX_STORE === 'own') { fs.mkdirSync(path.join(fakeAgmsg, 'scripts'), { recursive: true }); fs.writeFileSync(path.join(fakeAgmsg, 'scripts', 'send.sh'), ''); }
 for (const k of Object.keys(process.env)) if (k.startsWith('AGMSG_') || (k.startsWith('ANNEX_') && k !== 'ANNEX_STORE')) delete process.env[k];
 process.env.HOME = fakeHome;
 process.on('exit', () => fs.rmSync(fakeHome, { recursive: true, force: true }));
