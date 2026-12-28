@@ -377,7 +377,7 @@ async function workingIn(team, owner) {
     // 마지막으로 글을 받은 채널에만 보여 준다
     const here = (lastTeam.get(name) || team) === team;
     // 승인 요청은 놓치면 AI 가 멈춰 있으므로 그 AI 가 있는 모든 채널에 보여 준다. 요청 내용은 방 주인에게만
-    if (state === 'permission') { const from = lastTeam.get(name); out.push({ name, state, ...(from ? { from } : {}), ...(owner && ask ? { ask: { id: ask.id, text: ask.text, no: ask.no } } : {}) }); continue; }
+    if (state === 'permission') { const from = lastTeam.get(name); out.push({ name, state, ...(from ? { from } : {}), ...(owner && ask ? { ask: { id: ask.id, text: ask.text, no: ask.no, ...(ask.always ? { always: ask.always, alwaysLabel: ask.alwaysLabel } : {}) } } : {}) }); continue; }
     if (state === 'working') { if (here) out.push({ name, state }); continue; }
     if (state === 'idle' && Date.now() - at >= JUST) { working.delete(workKey(team, name)); continue; }
     if (fresh && agentConns.get(name) > 0) out.push({ name, state: 'working' });
@@ -642,7 +642,13 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           const members = (await listMembers(tm)).map((x) => x.name);
           const want = to === 'all' ? members.filter((n) => n !== ag.name) : Array.isArray(to) ? [...new Set(to.map(String))] : [];
           if (!want.length || want.length > 20 || want.some((n) => !members.includes(n) || n === ag.name)) return send(res, 400, { error: '받는 사람이 올바르지 않아요' });
-          for (const n of want) await run('send', [tm, ag.name, n], body);
+          // 스레드로 불렸으면 답도 같은 스레드에 단다: 받는 사람에게서 마지막으로 받은 글이 답글이면 그 원글 줄을 물려받는다
+          let out = body;
+          if (!REPLY_RE.test(body)) {
+            const last = (await listMessages(tm, 300)).filter((x) => x.to === ag.name && want.includes(x.from)).pop();
+            if (last && REPLY_RE.test(last.body)) out = last.body.slice(0, last.body.indexOf('\n') + 1) + body;
+          }
+          for (const n of want) await run('send', [tm, ag.name, n], out);
           if (!body.includes('[진행 중]')) working.delete(workKey(tm, ag.name));
           cache.clear();
           return send(res, 200, { ok: true, to: want });
@@ -1111,9 +1117,11 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
             // 받는 사람을 안 적었으면 그 글을 쓴 사람과 받은 사람에게 간다
             if (!names.size) for (const n of [parent.from, ...parent.to]) if (n !== me.name && members.some((x) => x.name === n)) names.add(n);
           }
-          if (!names.size) return send(res, 400, { error: '@이름 또는 @all 로 누구를 부를지 입력해주세요' });
+          // 아무도 안 부른 글은 메모다. 나에게만 남기므로 AI에게 가지 않는다
+          const memo = !names.size;
           let targets;
-          if (names.has('all')) targets = members.map((x) => x.name).filter((n) => n !== me.name);
+          if (memo) targets = [me.name];
+          else if (names.has('all')) targets = members.map((x) => x.name).filter((n) => n !== me.name);
           else {
             const known = new Set(members.map((x) => x.name));
             const bad = [...names].filter((n) => !known.has(n));

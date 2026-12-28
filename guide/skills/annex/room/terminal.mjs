@@ -60,9 +60,11 @@ export function promptOfScreen(screen) {
   for (let i = q - 1; i >= Math.max(0, q - 30); i--) if (/^\s*─{10,}/.test(lines[i])) { start = i + 1; break; }
   if (/Would you like to/.test(lines[q])) start = q;
   const text = lines.slice(start, first).filter((l) => !/^\s*[╌─-]{10,}\s*$/.test(l)).join('\n');
-  return { id: crypto.createHash('sha256').update(text).digest('hex').slice(0, 16), text, selected: selected.n, no: no.n, options: options.map((o) => ({ n: o.n, label: o.label })) };
+  // "항상 허용" 은 도구가 그 창에 내놓은 선택지만 누른다. 권한 모드를 바꾸는 선택지는 뺀다
+  const always = options.find((o) => o.n !== 1 && /^Yes\b/.test(o.label) && /don.t ask again|always allow|allow all|(during|for) this session/i.test(o.label) && !/auto mode|bypass|permission mode/i.test(o.label));
+  return { id: crypto.createHash('sha256').update(text).digest('hex').slice(0, 16), text, ...(always ? { always: always.n, alwaysLabel: always.label.trim() } : {}), selected: selected.n, no: no.n, options: options.map((o) => ({ n: o.n, label: o.label })) };
 }
-// 자동 모드가 막은 뒤 뜨는 "Run anyway?" 창. 번호가 아니라 ctrl+x 다음 글자로 고른다. 휴대폰에서는 한 번 허용(1)과 거절(2)만 된다.
+// 자동 모드가 막은 뒤 뜨는 "Run anyway?" 창. 번호가 아니라 ctrl+x 다음 글자로 고른다. 휴대폰에서는 한 번 허용(1), 거절(2), 이번 대화 동안 허용(3)이 된다.
 // 안내 줄 아래에는 빈 입력칸과 아래 상태 줄만 있어야 한다. 글이 이어지면 흉내 낸 것일 수 있고, 입력칸에 쓰던 글은 Enter 로 보내질 수 있다
 function autoBlockOf(lines) {
   let end = -1;
@@ -74,7 +76,7 @@ function autoBlockOf(lines) {
   for (let i = end - 1; i >= 0; i--) if (/^\s*[╭┌]?\s*Run anyway\? Auto mode blocked it/.test(lines[i])) { start = i; break; }
   if (start < 0) return null;
   const text = lines.slice(start, end).map((l) => l.replace(/^\s*[╭┌]\s?/, '')).join('\n');
-  return { id: crypto.createHash('sha256').update(text).digest('hex').slice(0, 16), text, selected: 1, no: 2, options: [{ n: 1, label: 'Allow once' }, { n: 2, label: 'Deny' }], keys: { 1: '\x18o', 2: '\x18d' } };
+  return { id: crypto.createHash('sha256').update(text).digest('hex').slice(0, 16), text, selected: 1, no: 2, always: 3, alwaysLabel: 'Yes, for this session', options: [{ n: 1, label: 'Allow once' }, { n: 2, label: 'Deny' }, { n: 3, label: 'Allow this session' }], keys: { 1: '\x18o', 2: '\x18d', 3: '\x18y' } };
 }
 // 화면 끝부분으로 상태를 본다. Claude Code 와 Codex 모두 일하는 동안 아래에 "esc to interrupt" 를 보여 준다
 export function stateOfScreen(text) {

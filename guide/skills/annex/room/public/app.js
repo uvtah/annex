@@ -151,7 +151,7 @@ function rxHtml(gid) {
 }
 function msgHtml(g, { human, names, inList }) {
   const kindOf = (n) => { const m = members.find((x) => x.name === n); if (!m) return ''; if (m.types.includes('human')) return ''; const t = m.types[0] || ''; return KIND[t] || t; };
-  const to = /(^|\s)@all(\s|$)/.test(g.body) ? '@all' : g.to.map((x) => '@' + disp(x)).join(' ');
+  const to = /(^|\s)@all(\s|$)/.test(g.body) ? '@all' : g.to.every((x) => x === g.from) ? '메모' : g.to.map((x) => '@' + disp(x)).join(' ');
   const body = rich(g.body, names);
   // 원글을 못 찾은 답글은 인용 줄을 남겨 무엇에 대한 답인지 보인다
   const quote = inList && g.quote ? `<div class="quote">${esc(toL(g.quote.replace(/^(↩ #[0-9a-f]{12} )([^\s:]+)/, (m, head, n) => head + disp(n))))}</div>` : '';
@@ -296,7 +296,7 @@ function drawWorking(list) {
     const wait = `${who}<i class="wk-dot"></i><span>Waiting for permission</span>`;
     const where = x.from ? `<small class="wk-ch">Asked from #${esc(x.from)}</small>` : '';
     if (me.role !== 'owner') return `<div class="wk-card"><div class="wk">${wait}</div>${where}</div>`;
-    const answer = x.ask ? `<pre class="wk-ask">${esc(x.ask.text)}</pre><div class="wk-btns" data-ai="${esc(x.name)}" data-id="${x.ask.id}"><button type="button" class="wk-yes" data-choice="1">Allow once</button><button type="button" class="wk-no" data-choice="${x.ask.no}">Deny</button></div>` : '';
+    const answer = x.ask ? `<pre class="wk-ask">${esc(x.ask.text)}</pre><div class="wk-btns" data-ai="${esc(x.name)}" data-id="${x.ask.id}"><button type="button" class="wk-yes" data-choice="1">Allow once</button><button type="button" class="wk-no" data-choice="${x.ask.no}">Deny</button>${x.ask.always ? `<button type="button" class="wk-always" data-choice="${x.ask.always}">Always allow</button></div><p class="wk-scope">${esc(x.ask.alwaysLabel)}</p>` : '</div>'}` : '';
     return `<div class="wk-card"><button type="button" class="wk" data-view="${esc(x.name)}">${wait}</button>${where}${answer}</div>`;
   };
   const key = mine.length ? mine.map((x) => x.name + x.state + (x.ask?.id || '') + (x.from || '')).join() + JSON.stringify(Avatar.seeds) : '';
@@ -520,7 +520,7 @@ function showTo() {
     const { bad, targets } = recipientsOf(ta.value);
     const off = targets.filter((x) => x.online === false).length;
     if (bad.length) text = `없는 멤버: ${bad.map((n) => '@' + n).join(' ')}`;
-    else if (!targets.length) text = '받는 사람을 선택해주세요';
+    else if (!targets.length) text = /@/.test(ta.value) ? '받는 사람을 선택해주세요' : '메모로 남겨요 (AI에게 안 가요)';
     else text = `${targets.length}명에게 보냄${off ? ` · 오프라인 ${off}명` : ''}`;
   }
   // 글을 쓰는 동안 내 아바타가 입력줄 왼쪽에 나타나 눈을 깜빡인다(내가 지금 쓰고 있다는 표시)
@@ -904,11 +904,11 @@ function showHead() {
   let head = `스레드의 ${inThread.length}명 중 ${m}명에게`;
   if (extra) head += ` · 그 밖에 ${extra}명`;
   if (bad.length) head = `없는 멤버: ${bad.map((n) => '@' + n).join(' ')}`;
-  else if (!targets.length) head += ' · 받는 사람을 선택해주세요';
+  else if (!targets.length) head = inThread.length ? head + ' · 받는 사람을 선택해주세요' : '메모로 남겨요 (AI에게 안 가요)';
   if ($('th-head').textContent !== head) $('th-head').textContent = head;
   // 받는 사람이 없으면 보내지 않는다. @ 없이 보내면 서버가 원글의 사람들에게 보내기 때문이다
   const pend = attsOf(TH.key()).some((x) => x.status !== 'done');
-  $('rsend').disabled = replying || pend || !text || !targets.length || bad.length > 0;
+  $('rsend').disabled = replying || pend || !text || (!targets.length && inThread.length > 0) || bad.length > 0;
 }
 
 function drawChips(root) {
@@ -1289,7 +1289,7 @@ $('rf').addEventListener('submit', async (e) => {
   const root = openRoot();
   if (!root || replying) return;
   const { text, body, bad, targets } = replyPlan(root);
-  if (!text || !targets.length || bad.length) return;
+  if (!text || (!targets.length && participants(root).length) || bad.length) return;
   const gid = root.gid, t = team, sent = rt.value, k = TH.key(), pics = attsOf(k).slice();
   if (pics.some((x) => x.status !== 'done')) { showAttNote(TH); return; }
   replying = true; $('th-err').textContent = ''; showHead();

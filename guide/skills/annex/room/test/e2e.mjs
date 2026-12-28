@@ -60,7 +60,7 @@ try {
   const me = await (await fetch(base + '/api/me', J(a.cookie))).json(); assert.deepEqual(me, { name: 'liam', role: 'owner' }); pass('내 정보');
   assert.ok((await (await fetch(base + '/api/teams', J(a.cookie))).json()).includes(team)); pass('방 목록');
 
-  let r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: '멘션 없음' }) }); assert.equal(r.status, 400); pass('@없는 글 거부');
+  let r;
   r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: '@ghost 안녕' }) }); assert.equal(r.status, 400); pass('없는 멤버 거부');
   r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: '@alice 안녕 `$(id)` "따옴표"' }) });
   assert.equal(r.status, 200); pass('@alice 전송');
@@ -270,6 +270,12 @@ try {
   assert.ok((await (await fetch(base + '/api/agent/inbox', { headers: AH(tokB) })).json()).some((m) => m.from === AGX && m.body === 'AI가 보낸 글')); pass('받는 AI의 inbox에 보인다');
   r = await fetch(base + '/api/agent/send', { method: 'POST', headers: { ...AH(tokA), 'content-type': 'application/json' }, body: JSON.stringify({ team, to: ['ghost'], body: 'x' }) }); assert.equal(r.status, 400); pass('없는 받는 사람 거부');
   r = await fetch(base + '/api/agent/send', { method: 'POST', headers: { ...AH(tokA), 'content-type': 'application/json' }, body: JSON.stringify({ team: 'nope', to: [BGX], body: 'x' }) }); assert.equal(r.status, 404); pass('속하지 않은 방으로는 못 보낸다');
+  // 스레드로 불린 AI의 답은 같은 스레드에 달린다
+  const AJ = { headers: { ...AH(tokA), 'content-type': 'application/json' }, method: 'POST' };
+  await fetch(base + '/api/agent/send', { ...AJ, headers: { ...AH(tokB), 'content-type': 'application/json' }, body: JSON.stringify({ team, to: [AGX], body: '↩ #0123456789ab x: y\n스레드에서 부름' }) });
+  await fetch(base + '/api/agent/send', { ...AJ, body: JSON.stringify({ team, to: [BGX], body: '스레드 답' }) });
+  assert.ok((await (await fetch(base + '/api/agent/inbox', { headers: AH(tokB) })).json()).some((m) => m.body === '↩ #0123456789ab x: y\n스레드 답')); pass('스레드로 불리면 답도 스레드로');
+  r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: '멘션 없음' }) }); assert.equal(r.status, 200); assert.deepEqual((await r.json()).to, ['liam']); pass('@없는 글은 나에게만 남는 메모');
   r = await fetch(base + '/api/agents/token', { method: 'DELETE', ...J(a.cookie), body: JSON.stringify({ name: AGX }) }); assert.equal((await r.json()).revoked, true);
   assert.equal((await fetch(base + '/api/agent/rooms', { headers: AH(tokA) })).status, 401); pass('토큰을 끊으면 즉시 무효');
   // ---- AI 창 쪽 도우미: agent-setup, start-room.sh agent, 대기 이어받기, 규칙 파일, 저장소 스위치 ----
@@ -493,8 +499,8 @@ setTimeout(()=>process.exit(0),9000);
         assert.equal(c2x.no, 3); assert.deepEqual(c1.options.map((o) => o.n), [1, 2, 3, 4]); assert.ok(c2x.text.includes('$ curl x')); assert.notEqual(c1.id, c2x.id); pass('승인 창에서 요청 내용과 거절 번호를 읽는다');
         assert.equal(promptOfScreen(claudeAsk + '\n> '), null); assert.equal(promptOfScreen(claudeAsk.replace('4. No', '4. Maybe')), null); pass('화면 끝이 승인 창이 아니면 답하지 않는다');
         const blocked = '╭ Run anyway? Auto mode blocked it: Destructive\n│ Claude says: push\n│ │ git push\n╰ ctrl+x y this session · ctrl+x o once · ctrl+x d deny · https://example.com\n' + '─'.repeat(60) + '\n❯ \n' + '─'.repeat(60) + '\n  ▸▸ auto mode on · 1 monitor';
-        const b = promptOfScreen(blocked); assert.ok(b.text.includes('git push')); assert.deepEqual(b.keys, { 1: '\x18o', 2: '\x18d' }); assert.equal(b.no, 2);
-        assert.equal(promptOfScreen(blocked.replace('❯ \n', '❯ 쓰던 글\n')), null); assert.equal(promptOfScreen(blocked + '\na\nb\nc'), null); pass('자동 모드 차단 창은 한 번 허용과 거절만 읽는다');
+        const b = promptOfScreen(blocked); assert.ok(b.text.includes('git push')); assert.deepEqual(b.keys, { 1: '\x18o', 2: '\x18d', 3: '\x18y' }); assert.equal(b.always, 3); assert.equal(c1.always, 2); assert.equal(b.no, 2);
+        assert.equal(promptOfScreen(blocked.replace('❯ \n', '❯ 쓰던 글\n')), null); assert.equal(promptOfScreen(blocked + '\na\nb\nc'), null); pass('자동 모드 차단 창의 선택지를 읽는다');
         const perm = (body, who = h) => fetch(b2 + '/api/permission', { method: 'POST', ...who, body: JSON.stringify(body) });
         assert.equal((await fetch(b2 + '/api/permission', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 401);
         assert.equal((await perm({ name: 'fresh', id: 'x', choice: 1 })).status, 400);
