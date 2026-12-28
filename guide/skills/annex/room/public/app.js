@@ -368,7 +368,7 @@ function showTo() {
     const off = targets.filter((x) => x.online === false).length;
     if (bad.length) text = `없는 멤버: ${bad.map((n) => '@' + n).join(' ')}`;
     else if (!targets.length) text = '받는 사람을 골라 주세요';
-    else text = `${targets.length}명에게 보냄${off ? ` · 접속 안 함 ${off}명` : ''}`;
+    else text = `${targets.length}명에게 보냄${off ? ` · 오프라인 ${off}명` : ''}`;
   }
   // 글을 쓰는 동안 내 아바타가 입력줄 왼쪽에 나타나 눈을 깜빡인다(내가 지금 쓰고 있다는 표시)
   const av = $('me-av');
@@ -991,7 +991,7 @@ function drawInv() {
     const joined = (n) => members.some((m) => m.name === n) || invSel.some((x) => x.name === n && x.joined);
     const steps = invSel.map((x) => `<li class="inv-step ${joined(x.name) ? 'ok' : ''}">${Avatar.html(x.name, { size: 28 })}<span class="inv-n">${esc(x.name)}</span><small>${joined(x.name) ? 'Joined' : invSent ? 'Waiting for the AI window' : 'Invited'}</small></li>`).join('');
     const allIn = invSel.length > 0 && invSel.every((x) => joined(x.name));
-    const cmds = invSel.filter((x) => x.command).map((x) => `<div class="inv-run"><b>${esc(x.name)}</b><p>Paste this into a new Terminal on your Mac.</p><div class="inv-cmd"><code>${esc(x.command)}</code><button type="button" data-cp>Copy</button></div>${openBtns(x.name)}<p>First time? Sign in when the browser opens.</p></div>`).join('');
+    const cmds = invSel.filter((x) => x.command).map((x) => `<div class="inv-run"><b>${esc(x.name)}</b><p>Press play, or paste it into a new Terminal on your Mac.</p>${cmdBox(x)}<p>First time? Sign in when the browser opens.</p></div>`).join('');
     inv.innerHTML = `${head}<ul class="inv-steps">${steps}</ul>${cmds}<p class="inv-hint">${allIn && !invSel.some((x) => x.told) ? '방에 추가했어요.' : allIn ? '방에 추가했어요. AI가 원래 받던 방으로 "새 방도 받아 줘"라는 알림을 보냈어요. AI가 확인하는 데 1~2분 걸려요. 새 터미널은 필요 없어요. 인사가 안 오면 그 AI 창에 `/agmsg actas 이름`(Codex는 `$agmsg actas 이름`)을 입력해 주세요.' : invSent ? `${esc(helper)}에게 요청을 보냈어요. ${esc(helper)}가 창을 열기 전에 Mac의 ${esc(helper)} 창에서 허락을 물어요. 허락하면 AI가 방에 들어와요.` : helper ? `${esc(helper)}가 Mac에서 폴더와 창을 준비해요. 아래 버튼으로 요청을 보내 주세요.` : '이 방에 Claude Code가 없어서 직접 보낼 수 없어요. 요청 글을 복사해서 AI 창에 붙여 넣어 주세요.'}</p>${invMsg ? `<p class="inv-hint">${esc(invMsg)}</p>` : ''}${allIn ? '' : '<details class="inv-det"><summary>요청 글 보기</summary><textarea id="inv-out" rows="8" readonly></textarea></details>'}<div class="sn-btns inv-foot">${allIn ? '' : '<button type="button" id="inv-copy">Copy</button>'}${helper && !invSent && !allIn ? '<button type="button" id="inv-send" class="sn-save">Send to ' + esc(helper) + '</button>' : '<button type="button" id="inv-done" class="sn-save">Done</button>'}</div>`;
     if ($('inv-out')) $('inv-out').value = invMessage();
   }
@@ -1002,14 +1002,24 @@ function openBtns(name) {
   const h = helperFor(name);
   return `<div class="inv-open"><button type="button" data-term="${esc(name)}">Open Terminal</button>${h ? `<button type="button" data-ask="${esc(name)}" data-helper="${esc(h)}">Ask ${esc(h)}</button>` : ''}<span role="status"></span></div>`;
 }
+// 명령 상자. 명령 이름과 나머지를 색으로 나눠 보여 준다(복사되는 글자는 그대로)
+function colorCmd(c) {
+  let head = true;
+  return c.split(/(\s+)/).map((w) => { if (!w.trim()) return w; const k = head || w === '&&' ? 'cmd' : 'arg'; head = w === '&&'; return `<span class="${k}">${esc(w)}</span>`; }).join('');
+}
+function cmdBox(x) {
+  const icon = (attr, name, label) => `<button type="button" ${attr} aria-label="${label}" data-tip="${label}">${Icon.svg(name, 24)}</button>`;
+  const h = helperFor(x.name);
+  return `<div class="inv-cmd"><code>${colorCmd(x.command)}</code>${icon(`data-term="${esc(x.name)}"`, 'play', 'Open Terminal')}${icon('data-cp', 'copycmd', 'Copy')}</div><div class="inv-open">${h ? `<button type="button" data-ask="${esc(x.name)}" data-helper="${esc(h)}">Ask ${esc(h)}</button>` : ''}<span role="status"></span></div>`;
+}
 // 누른 버튼 옆에 결과를 적는다. 처리한 누름이면 true
 async function openClick(e) {
   const term = e.target.closest('[data-term]'), ask = e.target.closest('[data-ask]'), b = term || ask;
   if (!b) return false;
-  const out = b.parentElement.querySelector('[role=status]'), J = { 'content-type': 'application/json' };
+  const out = b.closest('.inv-run, .inv-open').querySelector('[role=status]'), J = { 'content-type': 'application/json' };
   b.disabled = true; out.textContent = '';
   try {
-    if (term) { await api('/api/agent-open', { method: 'POST', headers: J, body: JSON.stringify({ name: term.dataset.term }) }); out.textContent = 'Check the new Terminal window.'; }
+    if (term) { await api('/api/agent-open', { method: 'POST', headers: J, body: JSON.stringify({ name: term.dataset.term }) }); out.textContent = 'Check the new Terminal window.'; setTimeout(() => { b.disabled = false; }, 1500); }
     else {
       const n = ask.dataset.ask, kind = members.find((m) => m.name === n)?.types.includes('codex') ? 'codex' : 'claude';
       await api(`/api/teams/${team}/messages`, { method: 'POST', headers: J, body: JSON.stringify({ body: `@${ask.dataset.helper} ${n}의 창을 열어 주세요. 이 명령만 실행해 주세요: ~/.config/annex/open-window.sh ai ${kind} ${n}` }) });
@@ -1030,7 +1040,7 @@ inv.addEventListener('click', async (e) => {
   if (await openClick(e)) return;
   const add = e.target.closest('[data-add]'), cp = e.target.closest('[data-cp]'), id = e.target.closest('button')?.id;
   if (add) { $('inv-q').value = add.dataset.add; invList(); $('inv-go').focus(); }
-  else if (cp) { try { await navigator.clipboard.writeText(cp.previousElementSibling.textContent); cp.textContent = 'Copied'; } catch {} }
+  else if (cp) { try { await navigator.clipboard.writeText(cp.parentElement.querySelector('code').textContent); cp.innerHTML = Icon.svg('check', 24); setTimeout(() => { cp.innerHTML = Icon.svg('copycmd', 24); }, 1500); } catch {} }
   else if (id === 'inv-x' || id === 'inv-done') { closeInv(); $('inv-open').focus(); }
   else if (id === 'inv-go' && invPick()) {
     invSel = [invPick()];

@@ -8,6 +8,8 @@
   // 자세한 출처와 라이선스는 fonts 폴더 옆 ICONS-LICENSE.txt
   const line = {
     panelopen: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"4\" y=\"4\" width=\"24\" height=\"24\" rx=\"6\"/><path d=\"M13 4v24\"/><path d=\"M18 12l4 4-4 4\"/></g>",
+    play: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 7.5v17a1.5 1.5 0 0 0 2.3 1.3l13.4-8.5a1.5 1.5 0 0 0 0-2.6L11.3 6.2A1.5 1.5 0 0 0 9 7.5z\"/></g>",
+    copycmd: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5\" y=\"5\" width=\"15\" height=\"15\" rx=\"3\"/><path d=\"M25 12a3 3 0 0 1 2 3v9a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-2\"/></g>",
     check: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M7 17l6 6 12-13\"/></g>",
     at: "<g stroke=\"currentColor\" stroke-width=\"0.5\" stroke-linejoin=\"round\"><path d=\"M16,3A12.92,12.92,0,0,0,3,16v1A13,13,0,0,0,16,30h7V28H16A11,11,0,0,1,5,17V16A10.94,10.94,0,0,1,16,5,10.64,10.64,0,0,1,27,16c0,3.59-1.4,5-3.66,5C21.76,21,21,19.71,21,18V10H19v1.94A3.84,3.84,0,0,0,15.5,10,5.48,5.48,0,0,0,10,15.44v2.12A5.48,5.48,0,0,0,15.5,23a4.28,4.28,0,0,0,4-2.46A4.35,4.35,0,0,0,23.41,23C26.48,23,29,21,29,16A12.72,12.72,0,0,0,16,3Zm3,14.56a3.5,3.5,0,0,1-7,0V15.44a3.5,3.5,0,0,1,7,0Z\"/></g>",
     image: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"4\" y=\"4\" width=\"24\" height=\"24\" rx=\"6\"/><path d=\"M9 22l4-4 5 5 3-3 4 4\"/><circle cx=\"21\" cy=\"11\" r=\"1.5\"/></g>",

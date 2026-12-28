@@ -46,7 +46,7 @@
   const GLASS = () => ""; // 유리 덮개는 쓰지 않는다(납작하고 선명한 색)
   // 테두리: 몸 색을 밝게 푼 얇은 선을 몸 아래에 깔아 가장자리만 은은히 비치게 한다(색이 스며든 유리 테두리)
   const RIM = (name, body) => `<path fill="none" stroke="hsl(${hue(name)} 95% 86% / .95)" stroke-width=".24" stroke-linejoin="miter" d="${body}"/>`;
-  const STATUS = { on: ['#2bac76', '접속 중'], off: ['#9aa0aa', '접속 안 함'], warn: ['#e8912d', '못 받은 글 있음'] };
+  const STATUS = { on: ['#2bac76', '온라인'], off: ['#9aa0aa', '오프라인'], warn: ['#e8912d', '못 받은 글 있음'] };
   function html(name, o = {}) {
     const size = o.size || 36, label = esc(name);
     // 사람과 AI 모두 칸 전체보다 12% 작게 그려서 가운데에 둔다
