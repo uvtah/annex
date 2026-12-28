@@ -1488,27 +1488,45 @@ function readMsg(e) {
   markRead(item).catch((er) => { readHere.delete(key); drawActivity(); $('err').textContent = `읽음 처리를 못 했어요. ${er.message}`; });
 }
 for (const id of ['list', 'th-body']) for (const type of ['focusin', 'click']) $(id).addEventListener(type, readMsg);
-// 맨 아래에서 아래로 세게 밀면 모두 읽음. 살살 내려 읽는 것과 화면이 저절로 내려가는 것은 세지 않는다
+// 맨 아래에서 더 당기면 모두 읽음(휴대폰), 세게 내리면 모두 읽음(휠). 살살 내려 읽는 것과 화면이 저절로 내려가는 것은 세지 않는다
+const atEnd = (box) => box.scrollHeight - box.scrollTop - box.clientHeight <= 8;
+const hasUnread = (box) => (box.id === 'list' && !dm ? !!activity?.items.some((x) => x.team === team && isUnread(x)) || roots.some(unread) : !!box.querySelector('.msg.is-unread'));
 function readByPush(box) {
-  if (box.scrollHeight - box.scrollTop - box.clientHeight > 8 || query) return;
-  if (box.id === 'list' && !dm) {
-    if (activity?.items.some((x) => x.team === team && isUnread(x)) || roots.some(unread)) { readChannel(team); say('모두 읽음'); }
-    return;
-  }
-  box.querySelectorAll('.msg.is-unread').forEach((m) => readMsg({ target: m }));
+  if (!atEnd(box) || query || !hasUnread(box)) return false;
+  if (box.id === 'list' && !dm) readChannel(team);
+  else box.querySelectorAll('.msg.is-unread').forEach((m) => readMsg({ target: m }));
+  return true;
 }
+const PULL = 80; // 이만큼 당겼다 놓으면 읽음
+const pullHint = document.createElement('div'); pullHint.id = 'pull-read'; pullHint.hidden = true; pullHint.setAttribute('aria-hidden', 'true'); document.body.appendChild(pullHint);
 for (const id of ['list', 'th-body']) {
   const box = $(id);
-  let sum = 0, last = 0, y = 0, at = 0;
+  let sum = 0, last = 0, y = null, pulled = 0;
   box.addEventListener('wheel', (e) => {
     if (e.timeStamp - last > 200 || e.deltaY <= 0) sum = 0;
     last = e.timeStamp;
     sum += Math.max(0, e.deltaY * (e.deltaMode === 1 ? 16 : 1));
-    if (sum >= 600) { sum = 0; setTimeout(() => readByPush(box), 120); }
+    if (sum >= 600) { sum = 0; setTimeout(() => { if (readByPush(box)) say('모두 읽음'); }, 120); }
   }, { passive: true });
-  box.addEventListener('touchstart', (e) => { y = e.touches[0].clientY; at = e.timeStamp; }, { passive: true });
-  // 손가락을 위로 빠르게 튕기면 화면은 아래로 간다. 미끄러짐이 멈출 즈음 맨 아래인지 본다
-  box.addEventListener('touchend', (e) => { if (y - e.changedTouches[0].clientY > 120 && e.timeStamp - at < 350) setTimeout(() => readByPush(box), 500); }, { passive: true });
+  const reset = () => { y = null; pulled = 0; box.style.transform = ''; pullHint.hidden = true; };
+  box.addEventListener('touchstart', (e) => {
+    reset();
+    // 당기기 시작할 때 이미 맨 아래이고 안 읽은 글이 있을 때만
+    if (e.touches.length === 1 && atEnd(box) && !query && hasUnread(box)) y = e.touches[0].clientY;
+  }, { passive: true });
+  box.addEventListener('touchmove', (e) => {
+    if (y === null) return;
+    pulled = Math.max(0, y - e.touches[0].clientY);
+    const r = box.getBoundingClientRect(), shift = Math.min(pulled / 2, 56);
+    box.style.transform = shift ? `translateY(${-shift}px)` : '';
+    pullHint.hidden = pulled < 16;
+    pullHint.textContent = pulled >= PULL ? 'Release to mark all read' : 'Pull to mark all read';
+    pullHint.classList.toggle('ready', pulled >= PULL);
+    pullHint.style.left = `${r.left + r.width / 2}px`;
+    pullHint.style.top = `${r.bottom + shift - 40}px`; // box 가 올라간 만큼 되돌려 원래 바닥 위에 둔다
+  }, { passive: true });
+  box.addEventListener('touchend', () => { const go = y !== null && pulled >= PULL; reset(); if (go && readByPush(box)) toast('Marked all read'); }, { passive: true });
+  box.addEventListener('touchcancel', reset, { passive: true });
 }
 const isUnread = (x) => x.unread && !readHere.has(actKey(x));
 const unreadCount = () => activity ? activity.unread - activity.items.filter((x) => x.unread && readHere.has(actKey(x))).length : 0;
