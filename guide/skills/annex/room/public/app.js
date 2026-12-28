@@ -1285,7 +1285,11 @@ $('nf').addEventListener('submit', async (e) => {
 });
 
 // ---------- 북마크 ----------
-let bookmarks = [], bmLoaded = false, bmFailed = false, bmHtml = '';
+let bookmarks = [], bmLoaded = false, bmFailed = false, bmHtml = '', bmTab = 'all';
+const isHuman = (n) => (me && n === me.name) || members.some((m) => m.name === n && m.types.includes('human'));
+const BM_PICK = { all: () => true, ai: (b) => !isHuman(b.from), person: (b) => isHuman(b.from), reply: (b) => !!String(b.body).match(REPLY_LINE) };
+// 북마크와 활동 목록의 아바타
+const listAvatar = (name) => `<span class="li-av">${Avatar.html(name, { size: 28, human: isHuman(name) })}</span>`;
 const bmBusy = new Set();
 const bmKey = (t, gid) => `${t}|${gid}`;
 function marked(gid) { return bookmarks.some((b) => b.team === team && b.gid === gid); }
@@ -1322,18 +1326,19 @@ async function toggleMark(t, gid) {
 function drawBookmarks() {
   setCount('bmcount', bookmarks.length);
   if ($('bm').hidden) return;
-  const items = bookmarks.filter((b) => !b.pending).sort((x, y) => new Date(y.saved) - new Date(x.saved));
-  $('bm-n').textContent = bmLoaded ? `${items.length}` : '';
+  const all = bookmarks.filter((b) => !b.pending).sort((x, y) => new Date(y.saved) - new Date(x.saved));
+  const items = all.filter(BM_PICK[bmTab]);
+  $('bm-n').textContent = bmLoaded ? `${all.length}` : '';
   const state = $('bm-state');
   if (bmFailed) {
     state.innerHTML = '북마크를 불러오지 못했어요. <button type="button">다시 시도</button>';
     state.querySelector('button').onclick = loadBookmarks;
-  } else state.textContent = !bmLoaded ? 'Loading…' : items.length ? '' : 'No bookmarks yet. Use the Bookmark button on a message.';
+  } else state.textContent = !bmLoaded ? 'Loading…' : items.length ? '' : all.length ? 'No bookmarks in this tab' : 'No bookmarks yet. Use the Bookmark button on a message.';
   const html = items.map((b) => {
     const key = bmKey(b.team, b.gid);
     const { text: body, images } = splitImages(String(b.body).replace(REPLY_LINE, ''));
     const at = new Date(b.at).toLocaleString(loc(), { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    return `<article class="bm-item" data-k="${esc(key)}"><div class="meta"><b>${esc(disp(b.from))}</b> · ${esc(at)} · #${esc(b.team)}</div>${foldHtml(b.gid, body, rich(body, new Set()))}${photosHtml(b.team, images, b.gid)}<div class="bm-actions"><button type="button" data-do="remove">북마크 해제</button><button type="button" data-do="go">그 방으로 가기</button></div></article>`;
+    return `<article class="bm-item" data-k="${esc(key)}">${listAvatar(b.from)}<div class="li-main"><div class="meta"><b>${esc(disp(b.from))}</b> · ${esc(at)} · #${esc(b.team)}</div>${foldHtml(b.gid, body, rich(body, new Set()))}${photosHtml(b.team, images, b.gid)}<div class="bm-actions"><button type="button" data-do="remove">Remove bookmark</button><button type="button" data-do="go">Go to thread</button></div></div></article>`;
   }).join('');
   if (html === bmHtml) return; // 같은 내용이면 다시 그리지 않아 초점을 지킨다
   bmHtml = html;
@@ -1368,7 +1373,8 @@ async function openBookmarks() {
 }
 $('bmnav').addEventListener('click', openBookmarks);
 
-async function goTo(b) {
+// inThread 면 답글이 없는 글도 스레드를 연다
+async function goTo(b, inThread) {
   $('err').textContent = '';
   try {
     if (!(await loadTeams()).includes(b.team)) throw new Error('그 방을 찾지 못했어요');
@@ -1377,8 +1383,8 @@ async function goTo(b) {
     if (team !== b.team || view) return; // 그사이 다른 곳으로 옮겼다
     const root = roots.find((r) => r.gid === b.gid || r.replies.some((g) => g.gid === b.gid));
     if (!root) throw new Error('원글이 오래되어 대화에서 찾지 못했어요');
-    if (root.gid !== b.gid) openThread(root.gid, 'reply');
-    const el = $(root.gid === b.gid ? 'list' : 'th-replies').querySelector(`[data-mid="${b.gid}"]`);
+    if (inThread || root.gid !== b.gid) openThread(root.gid, 'reply');
+    const el = $(root.gid !== b.gid ? 'th-replies' : inThread ? 'th-root' : 'list').querySelector(`[data-mid="${b.gid}"]`);
     el?.scrollIntoView({ block: 'center' });
     el?.focus({ preventScroll: true });
   } catch (er) { $('err').textContent = er.message; }
@@ -1396,7 +1402,7 @@ $('bm-list').addEventListener('click', async (e) => {
     const next = $('bm-list').children[Math.min(i, $('bm-list').children.length - 1)];
     (next?.querySelector(`[data-do="${what}"]`) || $('bm-title')).focus();
   };
-  if (act === 'go') { await goTo(b); return; }
+  if (act === 'go') { await goTo(b, true); return; }
   const done = toggleMark(b.team, b.gid);
   focusAt(index, 'remove');
   await done;
@@ -1450,7 +1456,7 @@ function drawActivity() {
   const html = items.map((x) => {
     const at = new Date(x.at).toLocaleString(loc(), { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     const tags = [x.reply ? '<span class="tag">Reply</span>' : '', x.question ? `<span class="tag">${x.answered ? 'Answered' : 'Question'}</span>` : '', isUnread(x) ? '<span class="tag new">Unread</span>' : ''].join('');
-    return `<button type="button" class="act-item ${isUnread(x) ? 'unread' : ''} ${x.question && x.answered ? 'done' : ''}" data-k="${esc(actKey(x))}"><span class="meta"><b>${esc(disp(x.from))}</b> · ${esc(at)} · #${esc(x.team)}${tags}</span><span class="text">${esc(toL(preview(x.body)))}</span></button>`;
+    return `<button type="button" class="act-item ${isUnread(x) ? 'unread' : ''} ${x.question && x.answered ? 'done' : ''}" data-k="${esc(actKey(x))}">${listAvatar(x.from)}<span class="li-main"><span class="meta"><b>${esc(disp(x.from))}</b> · ${esc(at)} · #${esc(x.team)}${tags}</span><span class="text">${esc(toL(preview(x.body)))}</span></span></button>`;
   }).join('');
   if (html === actHtml) return; // 같은 내용이면 다시 그리지 않아 초점을 지킨다
   actHtml = html;
@@ -1482,6 +1488,26 @@ $('act-tabs').addEventListener('keydown', (e) => {
   e.preventDefault();
   const next = tabs[(to + tabs.length) % tabs.length];
   selectTab(next.dataset.tab); next.focus();
+});
+
+function selectBmTab(name) {
+  bmTab = name;
+  for (const t of $('bm-tabs').children) {
+    const on = t.dataset.tab === name;
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+  }
+  $('bm-list').setAttribute('aria-labelledby', 'bmtab-' + name);
+  drawBookmarks();
+}
+$('bm-tabs').addEventListener('click', (e) => { const t = e.target.closest('[data-tab]'); if (t) selectBmTab(t.dataset.tab); });
+$('bm-tabs').addEventListener('keydown', (e) => {
+  const tabs = [...$('bm-tabs').children], i = tabs.indexOf(e.target);
+  const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+  if (to === undefined || i < 0) return;
+  e.preventDefault();
+  const next = tabs[(to + tabs.length) % tabs.length];
+  selectBmTab(next.dataset.tab); next.focus();
 });
 
 $('actnav').addEventListener('click', () => {

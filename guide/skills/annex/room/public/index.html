@@ -38,6 +38,12 @@
   <div id="list"></div>
   <div id="bm" hidden>
     <div class="bm-head"><h2 id="bm-title" tabindex="-1">Bookmarks</h2><span id="bm-n"></span></div>
+    <div id="bm-tabs" role="tablist" aria-label="Bookmark filter">
+      <button type="button" role="tab" id="bmtab-all" data-tab="all" aria-selected="true" aria-controls="bm-list">All</button>
+      <button type="button" role="tab" id="bmtab-ai" data-tab="ai" aria-selected="false" aria-controls="bm-list" tabindex="-1">AI</button>
+      <button type="button" role="tab" id="bmtab-person" data-tab="person" aria-selected="false" aria-controls="bm-list" tabindex="-1">People</button>
+      <button type="button" role="tab" id="bmtab-reply" data-tab="reply" aria-selected="false" aria-controls="bm-list" tabindex="-1">Thread replies</button>
+    </div>
     <div id="bm-state" role="status"></div>
     <div id="bm-list"></div>
   </div>
