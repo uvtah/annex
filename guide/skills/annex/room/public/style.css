@@ -1088,3 +1088,8 @@ aside #chs .ch-row .ch.has-unread.has-draft{padding-right:100px}
 
 /* 채널 제목줄 아이콘 간격을 똑같이: 목록의 더보기 위치 값(right)이 따라오지 않게 한다 */
 #hd-tools .ch-more{right:auto}
+
+/* 처음 초대는 #general: 안내 줄의 버튼 */
+.inv-gen{height:32px;margin:var(--s2) var(--s4);padding:0 var(--s4);border:1px solid var(--line);background:var(--card);border-radius:16px;font-size:var(--fs-2);cursor:pointer}
+.inv-gen:hover{border-color:var(--acc);color:var(--acc)}
+.inv-kinds[hidden]{display:none}

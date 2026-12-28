@@ -1013,12 +1013,15 @@ document.addEventListener('click', (e) => { if (!lkPop.hidden && !e.composedPath
 // AI도 멤버다. 방 화면에서는 "초대"까지 걸어 두고(멤버 목록에 Invited로 보임), 실제 가입은 Mac의 AI 창에서 이뤄져서 그 요청 글을 만들어 준다
 let invites = [];
 const inv = document.createElement('div'); inv.id = 'inv'; inv.hidden = true; inv.setAttribute('role', 'dialog'); inv.setAttribute('aria-modal', 'true'); inv.setAttribute('aria-label', 'Invite AI'); document.body.appendChild(inv);
-let invSel = [], invCands = null, invView = 'pick', invMsg = '';
+let invSel = [], invCands = null, invView = 'pick', invMsg = '', invGated = false;
 const KIND_LABEL = { 'claude-code': 'Claude Code', codex: 'Codex' };
 const nameOk = (n) => /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(n) || AnnexLabels.valid(n.normalize('NFC'));
 async function loadCands() {
   try {
-    const teams = (await api('/api/teams')).filter((x) => x !== team), seen = new Set(), out = [];
+    const allTeams = await api('/api/teams');
+    // 처음 초대는 무조건 #general: general 채널이 있으면 다른 채널에는 general 멤버만 고를 수 있다(새 AI 만들기도 general에서만)
+    invGated = team !== 'general' && allTeams.includes('general');
+    const teams = invGated ? ['general'] : allTeams.filter((x) => x !== team), seen = new Set(), out = [];
     const all = await Promise.all(teams.map((t) => api(`/api/teams/${t}/members`).catch(() => [])));
     for (const [i, ms] of all.entries()) for (const m of ms) {
       const type = m.types.find((x) => KIND_LABEL[x]);
@@ -1053,6 +1056,7 @@ function invPick() {
   const typed = ($('inv-q').value || '').trim().normalize('NFC'), name = idOf(typed), type = invKind();
   if (!name || !type || !nameOk(name) || invInRoom().some((x) => x.name === name)) return null;
   const old = (invCands || []).find((c) => c.name === name);
+  if (invGated && !old) return null; // general 이 아닌 채널에는 general 멤버만
   return old ? { name, type: old.type, existing: true } : { name, type, existing: false };
 }
 // 다른 방의 AI 이름이면 그 종류를 골라 두고, 추가 버튼을 켜거나 끈다
@@ -1083,6 +1087,7 @@ function invAccounts() {
 }
 function invList() {
   const q = ($('inv-q').value || '').trim(), ql = q.toLowerCase();
+  $('inv-q').setAttribute('placeholder', invGated ? 'Search AIs in #general' : 'Enter a name for this AI');
   const inRoom = invInRoom(), taken = new Set(inRoom.map((x) => x.name));
   const sug = (invCands || []).filter((c) => !taken.has(c.name) && (!ql || c.name.toLowerCase().includes(ql) || disp(c.name).toLowerCase().includes(ql)));
   const row = (n, small, attr) => `<button type="button" class="inv-row" ${attr}>${Avatar.html(n, { size: 28 })}<span class="inv-n">${esc(disp(n))}</span><small>${esc(small)}</small></button>`;
@@ -1090,8 +1095,9 @@ function invList() {
   const bad = q && !nameOk(q) ? 'Use Korean or English letters, numbers, - and _.' : q && taken.has(idOf(q)) ? 'This AI is already in the channel.' : '';
   if ($('inv-err').textContent !== bad) $('inv-err').textContent = bad;
   $('inv-q').setAttribute('aria-invalid', String(!!bad)); $('inv-q').parentElement.classList.toggle('bad', !!bad);
-  if (sug.length) h += `<div class="inv-sec">From your other rooms</div>${sug.map((c) => row(c.name, KIND_LABEL[c.type], `data-add="${esc(c.name)}"`)).join('')}`;
+  if (sug.length) h += `<div class="inv-sec">${invGated ? 'From #general' : 'From your other rooms'}</div>${sug.map((c) => row(c.name, KIND_LABEL[c.type], `data-add="${esc(c.name)}"`)).join('')}`;
   else if (invCands === null) h += '<p class="inv-hint">Loading…</p>';
+  else if (invGated) h += '<p class="inv-hint">Invite new AIs to #general first. Then you can pick them here.</p><button type="button" class="inv-gen" data-gen>Go to #general</button>';
   else if (!q) h += '<p class="inv-hint">A new AI runs in a Terminal on your Mac.</p><ol class="inv-how"><li>Type a name and pick Claude Code or Codex.</li><li>Press Add to get a command.</li><li>Paste it into a new Terminal.</li></ol>';
   const mine = inRoom.filter((x) => !ql || x.name.toLowerCase().includes(ql) || disp(x.name).toLowerCase().includes(ql));
   if (mine.length) h += `<div class="inv-sec">In this channel · ${mine.length}</div>${mine.map((x) => `<div class="inv-row off">${Avatar.html(x.name, { size: 28 })}<span class="inv-n">${esc(disp(x.name))}</span><small>${x.tag}</small></div>`).join('')}`;
@@ -1102,6 +1108,7 @@ function drawInv() {
   const head = `<div class="inv-top"><h2>${invView === 'pick' ? `Invite AI to #${esc(team)}` : 'Invited'}</h2><button type="button" id="inv-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 20)}</button></div>`;
   if (invView === 'pick') {
     inv.innerHTML = `${head}<div class="inv-to"><input id="inv-q" placeholder="Enter a name for this AI" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="AI name" aria-describedby="inv-err"></div><p id="inv-err" role="alert"></p>${invRadios()}${invRoles()}<div id="inv-acct" hidden></div><div id="inv-list" class="inv-scroll"></div><div class="sn-btns inv-foot"><button type="button" id="inv-go" class="sn-save" disabled>Add</button></div>`;
+    if (invGated) { const k = inv.querySelector('.inv-kinds:not(.inv-roles)'); if (k) k.hidden = true; }
     invList(); $('inv-q').focus();
   } else {
     const joined = (n) => members.some((m) => m.name === n) || invSel.some((x) => x.name === n && x.joined);
@@ -1142,7 +1149,7 @@ async function openClick(e) {
   return true;
 }
 function closeInv() { inv.hidden = true; $('inv-open').setAttribute('aria-expanded', 'false'); }
-function openInv() { for (const k of Object.keys(invAcct)) delete invAcct[k]; invSel = []; invCands = null; invView = 'pick'; invMsg = ''; drawInv(); inv.hidden = false; $('inv-open').setAttribute('aria-expanded', 'true'); loadCands(); }
+function openInv() { for (const k of Object.keys(invAcct)) delete invAcct[k]; invSel = []; invCands = null; invView = 'pick'; invMsg = ''; invGated = team !== 'general' && teamList.includes('general'); drawInv(); inv.hidden = false; $('inv-open').setAttribute('aria-expanded', 'true'); loadCands(); }
 inv.addEventListener('input', (e) => { if (e.target.id === 'inv-q') invList(); });
 inv.addEventListener('change', (e) => { if (e.target.name === 'inv-kind') invSync(); });
 inv.addEventListener('keydown', (e) => {
@@ -1151,8 +1158,9 @@ inv.addEventListener('keydown', (e) => {
 });
 inv.addEventListener('click', async (e) => {
   if (await openClick(e)) return;
-  const add = e.target.closest('[data-add]'), id = e.target.closest('button')?.id;
-  if (add) { $('inv-q').value = add.dataset.add; invList(); $('inv-go').focus(); }
+  const add = e.target.closest('[data-add]'), gen = e.target.closest('[data-gen]'), id = e.target.closest('button')?.id;
+  if (gen) { closeInv(); pickTeam('general'); }
+  else if (add) { $('inv-q').value = add.dataset.add; invList(); $('inv-go').focus(); }
   else if (id === 'inv-x' || id === 'inv-done') { closeInv(); $('inv-open').focus(); }
   else if (id === 'inv-go' && invPick()) {
     invSel = [invPick()];

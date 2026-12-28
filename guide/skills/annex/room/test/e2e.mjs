@@ -186,23 +186,24 @@ try {
   r = await fetch(base + '/api/pins', { method: 'POST', ...J(b.cookie), body: JSON.stringify({ team, gid: gAll.gid }) });
   assert.equal((await r.json()).length, 0); pass('고정을 다시 누르면 풀림');
   r = await fetch(base + '/api/pins', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, gid: 'zzzzzzzzzzzz' }) }); assert.equal(r.status, 400); pass('엉뚱한 글 번호 고정 거부');
-  r = await fetch(base + '/api/invites', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, name: 'newbot', type: 'codex' }) });
-  assert.equal(r.status, 200); assert.equal((await r.json())[0].name, 'newbot'); pass('AI 초대 걸기');
-  assert.equal((await (await fetch(`${base}/api/invites?team=${team}`, J(b.cookie))).json()).length, 1); pass('초대는 방 모두에게 보임');
-  r = await fetch(base + '/api/invites', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, name: 'bad name', type: 'codex' }) }); assert.equal(r.status, 400);
-  r = await fetch(base + '/api/invites', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, name: 'x1', type: 'gemini' }) }); assert.equal(r.status, 400); pass('엉뚱한 이름·종류 초대 거부');
-  r = await fetch(base + '/api/invites', { method: 'DELETE', ...J(a.cookie), body: JSON.stringify({ team, name: 'newbot' }) });
+  r = await fetch(base + '/api/invites', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team: 'general', name: 'newbot', type: 'codex' }) });
+  assert.equal(r.status, 200); assert.equal((await r.json())[0].name, 'newbot'); pass('AI 초대 걸기(새 AI는 general 에서)');
+  assert.equal((await (await fetch(`${base}/api/invites?team=general`, J(b.cookie))).json()).length, 1); pass('초대는 방 모두에게 보임');
+  r = await fetch(base + '/api/invites', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team: 'general', name: 'bad name', type: 'codex' }) }); assert.equal(r.status, 400);
+  r = await fetch(base + '/api/invites', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team: 'general', name: 'x1', type: 'gemini' }) }); assert.equal(r.status, 400); pass('엉뚱한 이름·종류 초대 거부');
+  r = await fetch(base + '/api/invites', { method: 'DELETE', ...J(a.cookie), body: JSON.stringify({ team: 'general', name: 'newbot' }) });
   assert.equal((await r.json()).length, 0); pass('초대 취소');
   {
     // 다른 방에 등록된 AI는 초대 없이 바로 들어간다
     const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'annex-ai-'));
     const other = 'e2eo' + Date.now().toString(36);
-    sh('join.sh', other, 'joinbot', 'claude-code', dir2);
+    sh('join.sh', other, 'joinbot', 'claude-code', dir2); sh('join.sh', 'general', 'joinbot', 'claude-code', dir2); // 다른 채널에 넣으려면 먼저 general 멤버여야 한다
+    await new Promise((x) => setTimeout(x, 1300)); // 서버의 멤버 목록 캐시(1초)
     r = await fetch(base + '/api/join-existing', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, name: 'joinbot' }) });
     assert.equal(r.status, 200);
     assert.ok((await (await fetch(`${base}/api/teams/${team}/members`, J(a.cookie))).json()).some((m) => m.name === 'joinbot')); pass('다른 방의 AI를 바로 넣는다');
-    r = await fetch(base + '/api/join-existing', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, name: 'nobodyhere' }) }); assert.equal(r.status, 404);
-    r = await fetch(base + '/api/join-existing', { method: 'POST', ...J(b.cookie), body: JSON.stringify({ team, name: 'joinbot' }) }); assert.equal(r.status, 403); pass('등록 없는 AI는 404, 멤버는 403');
+    r = await fetch(base + '/api/join-existing', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, name: 'nobodyhere' }) }); assert.equal(r.status, 409);
+    r = await fetch(base + '/api/join-existing', { method: 'POST', ...J(b.cookie), body: JSON.stringify({ team, name: 'joinbot' }) }); assert.equal(r.status, 403); pass('general 에 없는 이름은 409, 멤버는 403');
   }
   assert.equal(spawnSync('node', [SRV, 'check-name', 'myroom'], { env }).status, 0); assert.equal(spawnSync('node', [SRV, 'check-name', 'MyRoom'], { env }).status, 2); assert.equal(spawnSync('node', [SRV, 'check-name', '한글'], { env }).status, 2); pass('방 이름 검사 명령');
   r = await fetch(base + '/api/chprefs', { method: 'PUT', ...J(a.cookie), body: JSON.stringify({ pinned: ['aaa'], order: ['aaa', 'bbb', 'aaa'] }) });
@@ -384,9 +385,14 @@ try {
       assert.equal((await del('/api/teams/general/members/boss')).status, 404); pass('사람은 내보낼 수 없다');
       assert.equal((await del('/api/teams/general/members/gone?all=1')).status, 200);
       assert.ok(!(await get('/api/teams/general/members')).some((m) => m.name === 'gone') && !fs.existsSync(path.join(c2, 'agents', 'gone.json')) && fs.existsSync(path.join(c2, 'ai', 'gone', 'CLAUDE.md'))); pass('삭제하면 접속 정보는 지우고 폴더는 남긴다');
-      await post('/api/invites', { team: 'review', name: 'sales', type: 'claude-code' });
+      // 처음 초대는 무조건 general: 새 AI는 다른 채널에 바로 초대할 수 없고, general 에서 만든 뒤에 채널에 넣는다
+      let g1 = await post('/api/invites', { team: 'review', name: 'sales', type: 'claude-code' });
+      assert.equal(g1.status, 409); assert.match((await g1.json()).error, /#general에 먼저/); pass('새 AI는 다른 채널에 바로 초대할 수 없다(409)');
+      await post('/api/invites', { team: 'general', name: 'sales', type: 'claude-code' });
+      assert.ok((await (await post('/api/join-existing', { team: 'general', name: 'sales' })).json()).joined); pass('새 AI는 general 에서 먼저 만든다');
+      assert.equal((await post('/api/join-existing', { team: 'review', name: 'ghostly' })).status, 409); pass('general 멤버가 아니면 다른 채널에 넣을 수 없다');
       assert.ok((await (await post('/api/join-existing', { team: 'review', name: 'sales' })).json()).joined);
-      assert.ok((await get('/api/teams/general/members')).some((m) => m.name === 'sales')); pass('다른 채널에서 만든 AI는 general 에도 들어간다');
+      assert.ok((await get('/api/teams/review/members')).some((m) => m.name === 'sales')); pass('general 멤버는 다른 채널에 넣을 수 있다');
       await post('/api/invites', { team: 'general', name: 'gone', type: 'codex' });
       assert.ok((await (await post('/api/join-existing', { team: 'general', name: 'gone' })).json()).joined); pass('삭제한 이름으로 다시 만들 수 있다');
       assert.ok((await (await post('/api/join-existing', { team: 'review', name: 'fresh' })).json()).joined);

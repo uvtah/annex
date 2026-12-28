@@ -85,4 +85,5 @@ window.I18N_DICT = [
   ['The channel list is not valid', '채널 목록이 올바르지 않아요'], ['Up to 10 invitations at a time', '초대는 10명까지 걸어 둘 수 있어요'], ['Only the room owner can edit profiles', '프로필은 방 주인만 고칠 수 있어요'],
   ['The room name does not match', '확인용 채널 이름이 맞지 않아요'],
   ['Accept', '수락'],
+  ['Search AIs in #general', '#general의 AI 검색'], ['From #general', '#general에 있는 AI'], ['Go to #general', '#general로 가기'], ['Invite new AIs to #general first. Then you can pick them here.', '새 AI는 #general에 먼저 초대해 주세요. 그다음 여기서 고를 수 있어요.'],
 ];

@@ -551,6 +551,13 @@ async function ensureGeneral(owner) {
 
 const localUrl = (rest) => (rest.includes('--port') ? `http://127.0.0.1:${arg(rest, '--port', '8800')}` : readState().local || 'http://127.0.0.1:8800');
 
+// 처음 초대는 무조건 general 로: general 채널이 있으면, 다른 채널에는 이미 general 멤버인 사람만 넣을 수 있다
+const HOME_ROOM = process.env.ANNEX_HOME_ROOM || 'general'; // 시험에서만 바꾼다
+async function needsHomeFirst(room, name) {
+  if (room === HOME_ROOM || !(await listTeams()).includes(HOME_ROOM)) return null;
+  if ((await listMembers(HOME_ROOM)).some((m) => m.name === name)) return null;
+  return `새 AI는 #${HOME_ROOM}에 먼저 초대해 주세요. 그다음 이 채널에 넣을 수 있어요.`;
+}
 // ---------- HTTP ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 function send(res, code, body, headers = {}) {
@@ -814,6 +821,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
             else {
               if (!['claude-code', 'codex'].includes(type)) return send(res, 400, { error: 'Claude Code나 Codex만 고를 수 있어요' });
               if ((await listMembers(bt)).some((m) => m.name === name)) return send(res, 400, { error: '이미 채널에 있는 이름이에요' });
+              { const g = await needsHomeFirst(bt, name); if (g) return send(res, 409, { error: g }); }
               if (list.some((x) => x.name === name)) return send(res, 200, list);
               if (list.length >= 10) return send(res, 400, { error: '초대는 10명까지 걸어 둘 수 있어요' });
               list.push({ name, type, by: me.name, at: new Date().toISOString() });
@@ -899,6 +907,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           if (!(await listTeams()).includes(jt)) return send(res, 404, { error: '없는 채널이에요' });
           const half = !readState().agents?.[jn] && (readState().invites?.[jt] || []).some((x) => x.name === jn);
           if (!half && (await listMembers(jt)).some((m) => m.name === jn)) return send(res, 200, { joined: true, already: true });
+          if (!half) { const g = await needsHomeFirst(jt, jn); if (g) return send(res, 409, { error: g }); } // 이미 걸려 있던 초대는 그대로 진행
           const reg = half ? null : registrationOf(jn);
           if (!reg) {
             // 이 방에 초대해 둔 새 AI는 서버가 바로 가입시킨다
