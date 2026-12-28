@@ -32,7 +32,7 @@ window.I18N_DICT = [
   ['Photos to send', '보낼 사진'], ['Attached photo', '첨부한 사진'], ['View request', '요청 글 보기'], ['Choose a recipient', '받는 사람을 선택해주세요'], ['In this channel', '이 채널'],
   ['Open request', '요청 글 보기'], ['Number of replies', '답글 수'], ['Not set', '정하지 않음'],
   ['Message {0}', '{0}에 메시지'], ['Message #{0}', '#{0}에 메시지 보내기'], ['Message @{0}', '@{0}에게 메시지 보내기'], ['Version {0}', '버전 {0}'], ['Add {0}', '{0}명 추가'], ['Send to {0}', '{0}에게 보내기'],
-  ['Remove {0}', '{0} 빼기'], ['Invite AI to #{0}', '#{0} 채널에 AI 초대하기'], ['In this channel · {0}', '이 채널 · {0}'], ['Unread {0}', '안 읽음 {0}'], ['All {0}', '전체 {0}'], ['Sent {0}', '보낸 글 {0}'], ['Received {0}', '받은 글 {0}'],
+  ['Remove {0}', '{0} 빼기'], ['Asked from #{0}', '#{0} 채널에서 요청'], ['Invite AI to #{0}', '#{0} 채널에 AI 초대하기'], ['In this channel · {0}', '이 채널 · {0}'], ['Unread {0}', '안 읽음 {0}'], ['All {0}', '전체 {0}'], ['Sent {0}', '보낸 글 {0}'], ['Received {0}', '받은 글 {0}'],
   ['{0} reply', '답글 {0}개'], ['{0} replies', '답글 {0}개'], ['No messages with {0} yet', '{0}님과 나눈 메시지가 아직 없어요'], ['Sending to {0} · {1} offline', '{0}명에게 보냄 · 오프라인 {1}명'], ['Sending to {0}', '{0}명에게 보냄'],
   ['Code {0} lines', '코드 {0}줄'], ['{0} photos', '사진 {0}장'], ['{0} new', '새 활동 {0}개'], ['Unknown members: {0}', '없는 멤버: {0}'], ['{0} new messages', '새 글 {0}개'], ['{0} new replies', '새 답글 {0}개'],
   ['Activity, {0} unread', '활동, 안 읽음 {0}개'], ['{0} · {1}', '{0} · {1}'], ['The AI is working on: {0}', 'AI가 하는 일: {0}'],

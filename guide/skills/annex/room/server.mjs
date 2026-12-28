@@ -377,7 +377,7 @@ async function workingIn(team, owner) {
     // 마지막으로 글을 받은 채널에만 보여 준다
     const here = (lastTeam.get(name) || team) === team;
     // 승인 요청은 놓치면 AI 가 멈춰 있으므로 그 AI 가 있는 모든 채널에 보여 준다. 요청 내용은 방 주인에게만
-    if (state === 'permission') { out.push({ name, state, ...(owner && ask ? { ask: { id: ask.id, text: ask.text, no: ask.no } } : {}) }); continue; }
+    if (state === 'permission') { const from = lastTeam.get(name); out.push({ name, state, ...(from ? { from } : {}), ...(owner && ask ? { ask: { id: ask.id, text: ask.text, no: ask.no } } : {}) }); continue; }
     if (state === 'working') { if (here) out.push({ name, state }); continue; }
     if (state === 'idle' && Date.now() - at >= JUST) { working.delete(workKey(team, name)); continue; }
     if (fresh && agentConns.get(name) > 0) out.push({ name, state: 'working' });

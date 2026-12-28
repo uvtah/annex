@@ -1120,3 +1120,10 @@ aside #chs .ch-row .ch.has-unread.has-draft{padding-right:100px}
 /* 첨부 사진이 있으면 입력줄 높이 고정을 풀어 사진과 입력칸이 화면 안에 보이게 */
 form.compose:has(#atts:not([hidden])){height:auto;max-height:none}
 .compose:has(#to:not(:empty)) #atts:not([hidden]){margin-bottom:22px} /* 말풍선이 삭제 X 를 덮지 않게 */
+
+/* 허락 기다리는 중: 같은 자리에 카드로 */
+.working .wk-card{justify-self:stretch;min-width:0;display:flex;flex-direction:column;gap:var(--s2);padding:var(--s3);border:1px solid var(--line);border-radius:var(--r-pop);background:var(--card);box-shadow:var(--shadow)}
+.wk-card .wk{align-self:flex-start}
+.wk-card .wk-btns{margin:0}
+.wk-card .wk-btns button{flex:1;min-height:var(--ctl)}
+.wk-card .wk-ch{align-self:flex-start;padding:2px var(--s2);border-radius:var(--r-box);background:var(--chip);color:var(--dim);font-size:var(--fs-1)}

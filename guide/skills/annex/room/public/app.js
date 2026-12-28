@@ -265,11 +265,12 @@ function drawWorking(list) {
     const who = `${Avatar.html(x.name, { size: 20 })}<span class="dm-n">${esc(disp(x.name))}</span>`;
     if (x.state !== 'permission') return `<div class="wk">${who}<span class="shimmer">Working…</span></div>`;
     const wait = `${who}<i class="wk-dot"></i><span>Waiting for permission</span>`;
-    if (me.role !== 'owner') return `<div class="wk">${wait}</div>`;
+    const where = x.from ? `<small class="wk-ch">Asked from #${esc(x.from)}</small>` : '';
+    if (me.role !== 'owner') return `<div class="wk-card"><div class="wk">${wait}</div>${where}</div>`;
     const answer = x.ask ? `<pre class="wk-ask">${esc(x.ask.text)}</pre><div class="wk-btns" data-ai="${esc(x.name)}" data-id="${x.ask.id}"><button type="button" class="wk-yes" data-choice="1">Allow once</button><button type="button" class="wk-no" data-choice="${x.ask.no}">Deny</button></div>` : '';
-    return `<button type="button" class="wk" data-view="${esc(x.name)}">${wait}</button>${answer}`;
+    return `<div class="wk-card"><button type="button" class="wk" data-view="${esc(x.name)}">${wait}</button>${where}${answer}</div>`;
   };
-  const key = mine.length ? mine.map((x) => x.name + x.state + (x.ask?.id || '')).join() + JSON.stringify(Avatar.seeds) : '';
+  const key = mine.length ? mine.map((x) => x.name + x.state + (x.ask?.id || '') + (x.from || '')).join() + JSON.stringify(Avatar.seeds) : '';
   for (const id of ['working', 'rworking']) {
     const box = $(id);
     if (box.dataset.key === key) continue;
