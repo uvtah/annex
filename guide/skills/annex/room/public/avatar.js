@@ -46,7 +46,7 @@
   const GLASS = () => ""; // 유리 덮개는 쓰지 않는다(납작하고 선명한 색)
   // 테두리: 몸 색을 밝게 푼 얇은 선을 몸 아래에 깔아 가장자리만 은은히 비치게 한다(색이 스며든 유리 테두리)
   const RIM = (name, body) => `<path fill="none" stroke="hsl(${hue(name)} 95% 86% / .95)" stroke-width=".24" stroke-linejoin="miter" d="${body}"/>`;
-  const STATUS = { on: ['#2bac76', '온라인'], off: ['#9aa0aa', '오프라인'], warn: ['#e8912d', '못 받은 글 있음'] };
+  const STATUS = { on: ['#2bac76', '온라인'], off: ['#9aa0aa', '오프라인'], wait: ['#e8912d', '오프라인'], warn: ['#e8912d', '못 받은 글 있음'] };
   function html(name, o = {}) {
     const size = o.size || 36, label = esc(name);
     // 사람과 AI 모두 칸 전체보다 12% 작게 그려서 가운데에 둔다
@@ -63,7 +63,8 @@
       const body = runs(g.map((r) => r.join('')));
       inner = `<svg class="avatar-c" overflow="visible" style="margin:${m}px" width="${w}" height="${w}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="${label}">${RIM(name, body)}<path fill="${c}" d="${body}"/>${GLASS(body)}<path class="eye" fill="#1c1c26" d="M2 2h1v2H2z"/><path class="eye" fill="#1c1c26" d="M5 2h1v2H5z"/></svg>`;
     }
-    const st = o.status && STATUS[o.status];
+    // AI 가 방에 있는데 터미널에서 출근하지 않았으면 주황 점(사람의 오프라인은 회색)
+    const st = o.status && STATUS[o.status === 'off' && !o.human ? 'wait' : o.status];
     const dot = st ? `<i class="avatar-s" title="${st[1]}" style="background:${st[0]};width:${Math.max(6, Math.round(size * 0.22))}px;height:${Math.max(6, Math.round(size * 0.22))}px"></i>` : '';
     return `<span class="avatar" style="width:${size}px;height:${size}px">${inner}${dot}</span>`;
   }

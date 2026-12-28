@@ -280,7 +280,7 @@ form.compose.drag::after{content:"여기에 놓으면 사진 첨부";position:ab
 .avatar-s{position:absolute;right:-1px;bottom:-1px;border-radius:50%;border:1.5px solid var(--bg,#fff);box-sizing:content-box}
 .side .avatar-s,aside .avatar-s{border-color:var(--side)}
 .mem{gap:8px}
-.mem.off{opacity:.55}
+.mem.off>span:not(.avatar),.mem.off>small{opacity:.55}
 .stt{margin-left:auto;font-size:var(--fs-1);color:var(--dim)}
 .mem span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
