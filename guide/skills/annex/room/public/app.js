@@ -1457,7 +1457,7 @@ function closeMeMenu(focus) { $('me-menu').hidden = true; $('who').setAttribute(
 function openMeMenu() {
   const live = $('live').className !== 'off';
   $('me-menu').innerHTML = `<div class="mm-head">@${esc(me.name)}<span class="mm-badge">${me.role === 'owner' ? Icon.svg('check', 16) + 'admin' : 'member'}</span></div><hr>
-    <button type="button" role="menuitem" id="mm-phone">Open on phone</button><hr>
+    <button type="button" role="menuitem" id="mm-phone">Open on another device</button><hr>
     <div class="mm-row"><span>Theme</span><span class="seg" data-set="theme">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${I18n.theme === v}">${l}</button>`).join('')}</span></div>
     <div class="mm-row"><span>Language</span><span class="seg" data-set="lang">${[['ko', '한국어'], ['en', 'English']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${I18n.lang === v}">${l}</button>`).join('')}</span></div><hr>
     <div class="mm-info"><i class="live-dot ${live ? 'on' : 'off'}"></i>${live ? 'Connected live' : 'Offline'}</div><div class="mm-info" id="mm-ver">${appVersion ? `Version ${esc(appVersion)}` : ''}</div>`;
@@ -1502,7 +1502,7 @@ document.addEventListener('focusout', hideTip);
 document.addEventListener('click', hideTip);
 document.addEventListener('scroll', hideTip, true);
 
-// ---------- 휴대폰으로 열기 ----------
+// ---------- 다른 기기에서 열기 ----------
 let phoneUrl = '', phoneBusy = false;
 async function openPhone() {
   if (phoneBusy) return;
