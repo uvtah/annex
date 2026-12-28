@@ -396,7 +396,7 @@ async function addAgent(team, name, type, human, url) {
   // 감시기를 처음 켜기 전에 온 글도 받도록, 가입한 때를 받은 자리로 적어 둔다
   fs.writeFileSync(path.join(dir, name + '.cursor'), JSON.stringify({ since: new Date(stamp - 1000).toISOString(), ids: [] }), { mode: 0o600 });
   const shown = folder.startsWith(HOME + path.sep) ? '~' + folder.slice(HOME.length) : folder;
-  return { folder: shown, command: `cd ${shown} && ${AI_CMD[type]} "감시기를 켜 줘"` };
+  return { folder: shown, command: type === 'codex' ? `cd ${shown} && ~/.config/annex/start-room.sh agent ${name} codex` : `cd ${shown} && claude "감시기를 켜 줘"` };
 }
 // 채널이 하나도 없으면 방 주인이 처음 들어올 때 general 을 만든다
 async function ensureGeneral(owner) {

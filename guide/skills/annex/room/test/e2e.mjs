@@ -340,7 +340,23 @@ try {
       assert.ok((await (await post('/api/join-existing', { team: 'review', name: 'fresh' })).json()).joined);
       assert.ok(!(await get('/api/teams/general/messages')).some((m) => m.body.includes('agmsg actas'))); pass('다른 방에 넣을 때 agmsg 안내를 보내지 않는다');
       const add = execFileSync('node', [SRV, 'agent-add', 'general', 'cli-ai', 'codex'], { env: e2, encoding: 'utf8' });
-      assert.match(add, /&& codex /); pass('agent-add 로도 새 AI를 넣는다');
+      assert.match(add, /start-room\.sh agent cli-ai codex/);
+      // Codex 전달기: 가짜 codex 가 첫 queue 를 실패해도 글을 잃지 않고 한 번만 넣는다
+      const work = fs.realpathSync(fs.mkdtempSync(path.join(c2, 'cx-'))), chome = path.join(c2, 'codex-home'), out = path.join(c2, 'queued.log'), fake = path.join(c2, 'codex');
+      fs.writeFileSync(fake, `#!/usr/bin/env node
+const fs=require('fs'),path=require('path');const a=process.argv.slice(2);
+if(a[0]==='queue'){const f=${JSON.stringify(out)}+'.tried';if(!fs.existsSync(f)){fs.writeFileSync(f,'');process.exit(1)}fs.appendFileSync(${JSON.stringify(out)},a[2]+' '+a[4]+'\\n');process.exit(0)}
+const d=path.join(process.env.CODEX_HOME,'sessions','2026');fs.mkdirSync(d,{recursive:true});
+fs.writeFileSync(path.join(d,'rollout-x.jsonl'),JSON.stringify({type:'session_meta',payload:{id:'thread-1',cwd:process.cwd(),source:'cli',thread_source:'user'}})+'\\n');
+setTimeout(()=>process.exit(0),9000);
+`, { mode: 0o755 });
+      await post('/api/teams/general/messages', { body: '@cli-ai 꺼진 동안 온 글' });
+      const br = spawn('node', [path.join(path.dirname(SRV), 'agent.mjs'), '--name', 'cli-ai', 'codex'], { cwd: work, env: { ...e2, ANNEX_CODEX_BIN: fake, CODEX_HOME: chome }, stdio: 'ignore' });
+      await new Promise((x) => setTimeout(x, 7000));
+      await post('/api/teams/general/messages', { body: '@cli-ai 켠 뒤 온 글' });
+      await new Promise((x) => br.on('exit', x));
+      const q = fs.readFileSync(out, 'utf8').trim().split('\n');
+      assert.equal(q.length, 2); assert.ok(q[0].startsWith('thread-1 [annex #general] boss') && q[0].includes('꺼진 동안') && q[1].includes('켠 뒤')); pass('Codex 전달기: 실패하면 다시 넣고, 순서대로 한 번씩 넣는다'); pass('agent-add 로도 새 AI를 넣는다');
       assert.notEqual(spawnSync('node', [SRV, 'agent-add', 'general', 'boss', 'codex'], { env: e2 }).status, 0); pass('사람 이름은 AI 이름으로 못 쓴다');
       const before = fs.readFileSync(path.join(c2, 'agents', 'fresh.json'), 'utf8');
       for (const n of ['Fresh', 'BOSS']) assert.notEqual(spawnSync('node', [SRV, 'agent-add', 'general', n, 'codex'], { env: e2 }).status, 0);
@@ -355,7 +371,8 @@ try {
   execFileSync('bash', [MR, '기본', rdir, 'boram', 'own'], { encoding: 'utf8' });
   const rtxt = fs.readFileSync(path.join(rdir, 'CLAUDE.md'), 'utf8');
   assert.ok(/start-room\.sh agent <내 이름> watch/.test(rtxt) && /agent <내 이름> send/.test(rtxt) && !/agmsg|monitor/.test(rtxt)); pass('own 규칙 파일: agent watch/send 를 쓰고 agmsg, monitor 는 안 나온다');
-  assert.equal(fs.readFileSync(path.join(rdir, 'AGENTS.md'), 'utf8'), rtxt); pass('own 규칙 파일: CLAUDE.md 와 AGENTS.md 가 같다');
+  const atxt = fs.readFileSync(path.join(rdir, 'AGENTS.md'), 'utf8');
+  assert.ok(/자동으로 입력된다/.test(atxt) && !/agent <내 이름> watch|Monitor/.test(atxt) && /agent <내 이름> send/.test(atxt)); pass('own 규칙 파일: Codex 용은 감시기를 켜지 않고 send 로 답한다');
   const rold = path.join(conf, 'rules-old'); execFileSync('bash', [MR, '기본', rold, 'boram'], { encoding: 'utf8' });
   assert.match(fs.readFileSync(path.join(rold, 'CLAUDE.md'), 'utf8'), /agmsg send/); pass('기본 규칙 파일은 그대로(agmsg send)');
   // 저장소 스위치

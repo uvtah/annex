@@ -4,8 +4,10 @@
 //   watch   새 글을 한 줄씩 내보낸다(끊기면 스스로 다시 붙고, 꺼져 있던 동안 온 글은 켜질 때 먼저 내보낸다)
 //   inbox   못 받은 글을 가져온다(--new 는 지난번 이후 것만, --since <ISO 시각>은 그 시각부터)
 //   send    글을 보낸다
+//   codex   이 폴더에서 Codex 창을 열고, 방의 새 글을 `codex queue` 로 그 창에 넣는다 (창 밖에서 돌아서 sandbox 영향을 받지 않는다)
 // 접속 정보(주소, 토큰)는 방 주인이 `agent-setup <AI 이름>`으로 만든 ~/.config/annex/agents/<이름>.json 에서 읽는다.
 // 파일 대신 ANNEX_URL, ANNEX_TOKEN 환경변수나 --url, --token 도 된다.
+import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -23,7 +25,7 @@ const URL_ = (flag('--url', process.env.ANNEX_URL || cfg.url || '') || '').repla
 const TOKEN = flag('--token', process.env.ANNEX_TOKEN || cfg.token || '');
 const NEW = has('--new');
 const cmd = argv.shift();
-if (!cmd) { console.error('사용법: start-room.sh agent <내 이름> watch | inbox [--new] | send <방> <받는 이|all> "<글>"'); process.exit(2); }
+if (!cmd) { console.error('사용법: start-room.sh agent <내 이름> watch | codex | inbox [--new] | send <방> <받는 이|all> "<글>"'); process.exit(2); }
 if (!URL_ || !TOKEN) { console.error(NAME ? `${NAME} 의 접속 정보가 없어요. 방 주인이 방 서버가 있는 컴퓨터에서 \`start-room.sh agent-setup ${NAME}\` 를 실행해야 해요.` : '이름(--name)이나 ANNEX_URL, ANNEX_TOKEN 이 필요해요.'); process.exit(2); }
 const H = { authorization: 'Bearer ' + TOKEN };
 const oneLine = (m) => `[annex #${m.team}] ${m.from} → ${m.to}: ${String(m.body).replace(/\s*\n\s*/g, ' ⏎ ')}`;
@@ -39,7 +41,8 @@ async function api(path, init = {}) {
   return j;
 }
 
-async function watch() {
+// emit(글)이 끝나야 받은 자리를 적는다. 전달이 실패하면 적지 않아서 다음에 다시 받는다
+async function watch(emit, note) {
   const c0 = readCur(); let since = (c0 && c0.since) || new Date().toISOString(), delay = 1000; const seen = new Set((c0 && c0.ids) || []);
   for (;;) {
     try {
@@ -57,18 +60,71 @@ async function watch() {
           if (!ev || !data) continue;
           const d = JSON.parse(data);
           if (ev === 'message') {
-            if (seen.has(d.id)) continue; seen.add(d.id); if (seen.size > 500) seen.delete(seen.values().next().value);
+            if (seen.has(d.id)) continue;
+            await emit(d);
+            seen.add(d.id); if (seen.size > 500) seen.delete(seen.values().next().value);
             if (String(d.at) > since) since = String(d.at);
-            console.log(oneLine(d)); writeCur({ since, ids: [...seen].slice(-50) });
-          } else if (ev === 'rooms') console.log(`[annex] 방 목록: ${d.rooms.map((x) => '#' + x).join(' ') || '(없음)'}`);
+            writeCur({ since, ids: [...seen].slice(-50) });
+          } else if (ev === 'rooms') note(`[annex] 방 목록: ${d.rooms.map((x) => '#' + x).join(' ') || '(없음)'}`);
         }
       }
-    } catch (e) { console.error('[annex] 연결이 끊겼어요: ' + e.message); }
+    } catch (e) { note('[annex] 연결이 끊겼어요: ' + e.message, true); }
     await new Promise((r) => setTimeout(r, delay)); delay = Math.min(delay * 2, 30000);
   }
 }
 
-if (cmd === 'watch') await watch();
+// ---------- Codex ----------
+const CODEX = process.env.ANNEX_CODEX_BIN || 'codex';
+// 이 폴더에서 연 뒤로 쓰인 대화형 Codex 세션 가운데 가장 최근 것. /new 로 바뀔 수 있어 전달할 때마다 다시 찾는다
+function codexThread(cwd, after) {
+  const root = path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'sessions');
+  let files = []; try { files = fs.readdirSync(root, { recursive: true }); } catch { return null; }
+  const recent = [];
+  for (const f of files) {
+    if (!/rollout-[^/]*\.jsonl$/.test(f)) continue;
+    try { const p = path.join(root, f), m = fs.statSync(p).mtimeMs; if (m >= after) recent.push({ p, m }); } catch {}
+  }
+  for (const { p } of recent.sort((a, b) => b.m - a.m)) {
+    try {
+      const fd = fs.openSync(p, 'r'), buf = Buffer.alloc(65536), n = fs.readSync(fd, buf, 0, buf.length, 0); fs.closeSync(fd);
+      const head = buf.toString('utf8', 0, n).split('\n')[0];
+      const str = (k) => { const m = new RegExp(`"${k}":("(?:[^"\\\\]|\\\\.)*")`).exec(head); return m ? JSON.parse(m[1]) : ''; };
+      if (str('source') && str('source') !== 'cli') continue;
+      if (str('thread_source') && str('thread_source') !== 'user') continue;
+      if (/"source":\{/.test(head)) continue;
+      if (fs.realpathSync(str('cwd')) === cwd && str('id')) return str('id');
+    } catch {}
+  }
+  return null;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function runCodex() {
+  if (!NAME) { console.error('이름(--name)이 필요해요'); process.exit(2); }
+  const cwd = fs.realpathSync(process.cwd()), started = Date.now() - 1000;
+  const LOG = path.join(DIR, NAME + '.bridge.log');
+  // Codex 화면을 망치지 않게 안내는 파일에만 적는다
+  const log = (s) => { try { fs.appendFileSync(LOG, `${new Date().toISOString()} ${s}\n`, { mode: 0o600 }); } catch {} };
+  if (!readCur()) writeCur({ since: new Date().toISOString(), ids: [] });
+  const child = spawn(CODEX, [...argv, '방의 글은 자동으로 입력돼요. 준비됐다고 한 줄만 답해 주세요.'], { stdio: 'inherit' });
+  child.on('error', (e) => { console.error('codex 를 실행하지 못했어요: ' + e.message); process.exit(1); });
+  child.on('exit', (code) => process.exit(code || 0));
+  process.on('SIGINT', () => {});
+  for (const sig of ['SIGTERM', 'SIGHUP']) process.on(sig, () => { child.kill(sig); process.exit(0); });
+  await watch(async (d) => {
+    for (let wait = 2000; ; wait = Math.min(wait * 2, 30000)) {
+      const id = codexThread(cwd, started);
+      if (id) {
+        const err = await new Promise((r) => execFile(CODEX, ['queue', '--thread', id, '--message', oneLine(d)], { timeout: 30000 }, (e) => r(e)));
+        if (!err) return log(`넣었어요 ${d.id} -> ${id}`);
+        log('넣지 못했어요: ' + err.message);
+      }
+      await sleep(id ? wait : 2000);
+    }
+  }, log);
+}
+
+if (cmd === 'watch') await watch((d) => console.log(oneLine(d)), (s, isError) => (isError ? console.error(s) : console.log(s)));
+else if (cmd === 'codex') await runCodex();
 else if (cmd === 'inbox') {
   const c0 = NEW ? readCur() : null;
   const since = flag('--since', (c0 && c0.since) || '1970-01-01T00:00:00Z'), seen = new Set((c0 && c0.ids) || []);

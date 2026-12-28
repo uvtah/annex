@@ -16,7 +16,11 @@ case "${1:-}" in
     case "$KIND" in claude|codex) ;; *) echo "AI 종류는 claude 또는 codex입니다." >&2; exit 2 ;; esac
     [[ "$NAME" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$ ]] || { echo "이름은 영문, 숫자, -, _ 만 쓸 수 있습니다." >&2; exit 2; }
     [ -d "$HOME/ai-room/$NAME" ] || { echo "$HOME/ai-room/$NAME 폴더가 없습니다. 먼저 규칙 파일을 만드세요." >&2; exit 1; }
-    CMD="cd ~/ai-room/${NAME} && ${KIND}"; TITLE="Annex ${KIND} ${NAME}" ;;
+    CMD="cd ~/ai-room/${NAME} && ${KIND}"; TITLE="Annex ${KIND} ${NAME}"
+    # agmsg 없이 쓰는 방의 Codex 는 전달기와 함께 켠다
+    if [ "$KIND" = codex ] && [ -f "$HOME/.config/annex/room/store-own" ] && [ -f "$HOME/.config/annex/agents/${NAME}.json" ]; then
+      CMD="cd ~/ai-room/${NAME} && ~/.config/annex/start-room.sh agent ${NAME} codex"
+    fi ;;
   *) echo "사용법: open-window.sh server [--tailscale] | ai <claude|codex> <이름>" >&2; exit 2 ;;
 esac
 "$OSA" -e 'on run argv' \

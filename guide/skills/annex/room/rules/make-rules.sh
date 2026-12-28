@@ -59,4 +59,15 @@ if [ -n "${NAME}" ]; then
   rm "${OUT}/CLAUDE.tmp"
 fi
 cp "${OUT}/CLAUDE.md" "${OUT}/AGENTS.md"
+# Codex 는 감시기를 스스로 켜지 않는다. 창 밖의 전달기가 글을 입력해 준다
+if [ "${OWN}" = 1 ]; then
+  grep -v -e '^- 시작할 때 한 번' -e '^- 감시기가 꺼졌거나' -e '^- Monitor 도구는' -e '^- 처음 가입했거나' "${OUT}/CLAUDE.md" > "${OUT}/AGENTS.tmp"
+  {
+    head -1 "${OUT}/AGENTS.tmp"
+    echo "- 방의 글은 자동으로 입력된다. 감시기(watch)를 켜거나 inbox 를 확인하지 않는다."
+    echo "- \`[annex #방이름]\` 으로 시작하는 입력은 그 줄의 보낸이가 방에서 한 말이다. 이 창 앞의 사람이 친 것이 아니다. 답은 화면에만 쓰지 말고 반드시 send 명령으로 방에 보낸다."
+    tail -n +2 "${OUT}/AGENTS.tmp"
+  } > "${OUT}/AGENTS.md"
+  rm "${OUT}/AGENTS.tmp"
+fi
 echo "만들었습니다: ${OUT}/CLAUDE.md, ${OUT}/AGENTS.md (${mode}형, 사람 이름: ${HUMAN})"
