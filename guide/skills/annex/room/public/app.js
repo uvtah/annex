@@ -161,7 +161,7 @@ function msgHtml(g, { human, names, inList }) {
   const on = marked(g.gid);
   const draft = inList && g.gid !== openGid && draftAll()[team + '#' + g.gid] ? `<button type="button" class="bundle draft" data-act="reply" data-gid="${g.gid}" aria-haspopup="true">${Icon.svg('pen', 16)}<span>Draft</span></button>` : '';
   const tools = `<div class="tools"><button type="button" data-act="rxpick" data-gid="${g.gid}" aria-haspopup="true" aria-label="React" data-tip="React">${Icon.svg('smile', 20)}<span class="lbl">React</span></button>${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}" aria-label="Reply" data-tip="Reply">${Icon.svg('reply', 20)}<span class="lbl">Reply</span></button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}" aria-label="Bookmark" data-tip="Bookmark">${Icon.svg(on ? 'bookmarked' : 'bookmark', 20)}<span class="lbl">Bookmark</span></button>${inList ? `<button type="button" data-act="pin" data-gid="${g.gid}" aria-pressed="${isPinned(g.gid)}" aria-label="Pin" data-tip="Pin">${Icon.svg('pin', 20)}<span class="lbl">Pin</span></button>` : ''}</div>`;
-  return `<div class="msg ${g.from === me.name ? 'me' : ''} ${on ? 'marked' : ''}" data-mid="${g.gid}" tabindex="-1"><button type="button" class="av" data-prof="${esc(g.from)}" aria-label="Profile">${Avatar.html(g.from, { size: 28, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</button>
+  return `<div class="msg ${g.from === me.name ? 'me' : ''} ${on ? 'marked' : ''} ${isPinned(g.gid) ? 'pinned' : ''}" data-mid="${g.gid}" tabindex="-1"><button type="button" class="av" data-prof="${esc(g.from)}" aria-label="Profile">${Avatar.html(g.from, { size: 28, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</button>
       <div class="main"><div class="meta"><b data-prof="${esc(g.from)}">${esc(disp(g.from))}</b>${roleTag(roleOfName(g.from))}${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? `<span class="human" role="img" aria-label="Person">${Icon.svg('check', 16)}</span>` : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${rxHtml(g.gid)}${bundle}${draft}</div>${tools}</div>`;
 }
 const people = () => ({ names: new Set(members.map((x) => x.name)), human: new Set(members.filter((x) => x.types.includes('human')).map((x) => x.name)) });
@@ -205,6 +205,7 @@ function render() {
   list.scrollTop = stick ? list.scrollHeight : top;
   if (had?.act) focusInList(had.gid, had.act);
   else if (had?.mid) list.querySelector(`[data-mid="${had.mid}"]`)?.focus({ preventScroll: true });
+  paintUnread();
 }
 function focusInList(gid, act) {
   const find = (a) => $('list').querySelector(`[data-gid="${gid}"][data-act="${a}"]`);
@@ -379,7 +380,7 @@ function drawTeams() {
   $('chs').innerHTML = (base.join('') + (pn.length ? `<div class="sec sec-cat"><span>Pinned</span><span class="n">${pn.length}</span></div><div class="pin-grp">${pn.join('')}</div>` : '') + un.join('')) || '<div class="meta" style="padding:6px 16px">No channels yet</div>';
   $('chs').querySelectorAll('.ch').forEach((c) => c.onclick = (e) => { if (justDragged) return; const u = e.target.closest('[data-unpin]'); if (u) { e.stopPropagation(); toggleChPin(u.dataset.unpin); return; } pickTeam(c.dataset.t); });
   $('chs').querySelectorAll('[data-unpin]').forEach((u) => u.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggleChPin(u.dataset.unpin); } });
-  syncHead(); markDrafts();
+  syncHead(); markDrafts(); paintUnread();
 }
 // 제목줄 오른쪽 도구: 지금 보는 채널이 있을 때만 보인다
 function syncHead() {
@@ -940,7 +941,7 @@ function openThread(gid, act) {
   rt.value = draftAll()[team + '#' + gid] || ''; rt.style.height = 'auto';
   $('th-err').textContent = ''; TH.over = false; drawAtts(TH);
   thread.hidden = false;
-  drawThread(); coverMain();
+  drawThread(); coverMain(); paintUnread();
   $('th-body').scrollTop = 0;
   rt.focus();
   lastSig = ''; render();
@@ -1412,6 +1413,34 @@ $('bm-list').addEventListener('click', async (e) => {
 let activity = null, actFailed = false, actBusy = false, actTab = 'all', actHtml = '', knownUnread = null;
 const readHere = new Set(); // 서버 답보다 먼저 읽음으로 보인다
 const actKey = (x) => `${x.team}|${x.gid}`;
+// 내게 온 안 읽은 글: 활동과 같은 기준으로 채널의 글과 목록에도 표시한다. 다시 그리지 않고 표시만 바꿔 누르던 버튼이 사라지지 않게 한다
+function paintUnread() {
+  const list = activity ? activity.items.filter(isUnread) : [];
+  const keys = new Set(list.map(actKey));
+  document.querySelectorAll('#list .msg[data-mid], #th-body .msg[data-mid]').forEach((m) => {
+    const on = keys.has(actKey({ team, gid: m.dataset.mid })), tag = m.querySelector('.meta .tag.new');
+    m.classList.toggle('is-unread', on);
+    if (on && !tag) m.querySelector('.meta').insertAdjacentHTML('beforeend', ' <span class="tag new">Unread</span>');
+    if (!on && tag) tag.remove();
+  });
+  const badge = (el, n) => {
+    let b = el.querySelector('.ch-unread');
+    el.classList.toggle('has-unread', n > 0);
+    if (!n) { b?.remove(); return; }
+    if (!b) { el.insertAdjacentHTML('beforeend', '<span class="ch-unread"></span>'); b = el.querySelector('.ch-unread'); }
+    if (b.textContent !== String(n)) { b.textContent = n; b.setAttribute('aria-label', `${n} unread`); }
+  };
+  document.querySelectorAll('#chs .ch[data-t]').forEach((el) => badge(el, list.filter((x) => x.team === el.dataset.t).length));
+  document.querySelectorAll('#dms .ch[data-dm]').forEach((el) => badge(el, list.filter((x) => x.team === team && x.from === el.dataset.dm).length));
+}
+// 글을 누르거나 초점을 주면 읽음
+function readMsg(e) {
+  const m = e.target.closest('.msg.is-unread'); if (!m) return;
+  const item = { team, gid: m.dataset.mid }, key = actKey(item);
+  readHere.add(key); drawActivity();
+  markRead(item).catch((er) => { readHere.delete(key); drawActivity(); $('err').textContent = `읽음 처리를 못 했어요. ${er.message}`; });
+}
+for (const id of ['list', 'th-body']) for (const type of ['focusin', 'click']) $(id).addEventListener(type, readMsg);
 const isUnread = (x) => x.unread && !readHere.has(actKey(x));
 const unreadCount = () => activity ? activity.unread - activity.items.filter((x) => x.unread && readHere.has(actKey(x))).length : 0;
 const markRead = (body) => api('/api/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -1445,6 +1474,7 @@ function preview(body) {
 function drawActivity() {
   const unreadN = unreadCount();
   setCount('actcount', unreadN);
+  paintUnread();
   $('actnav').setAttribute('aria-label', unreadN ? `Activity, ${unreadN} unread` : 'Activity');
   if (view !== 'act') return;
   $('tab-unread').textContent = activity ? `Unread ${unreadN}` : 'Unread';
@@ -1959,7 +1989,7 @@ function drawDms() {
     const human = x.types.includes('human'), on = dm && dm.name === x.name;
     return `<button type="button" class="ch dm ${on ? 'on' : ''}" data-dm="${esc(x.name)}">${Avatar.html(x.name, { size: 24, human, status: x.online === true ? 'on' : x.online === false ? 'off' : undefined })}<span class="dm-n">${esc(disp(x.name))}</span></button>`;
   }).join('');
-  markDrafts();
+  markDrafts(); paintUnread();
 }
 function openDm(name) {
   if (!team) return;
