@@ -984,7 +984,7 @@ body:has(#side.open) #to{display:none}
 .wk-btns .wk-yes{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:var(--fw-2)}
 .wk-btns .wk-no{color:var(--err)}
 .wk-btns button:disabled{opacity:.4}
-.shimmer{background:linear-gradient(90deg,var(--ink),var(--line) 50%,var(--ink)) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 1.8s linear infinite}
+.shimmer{background:linear-gradient(90deg,var(--ink) 30%,var(--line) 50%,var(--ink) 70%) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 1.4s linear infinite}
 @keyframes shimmer{from{background-position:200% 0}to{background-position:0 0}}
 @media(prefers-reduced-motion:reduce){.shimmer{animation:none;background:none;color:var(--dim)}}
 /* AI 터미널 보기 */
@@ -1167,3 +1167,6 @@ form.compose:has(#atts:not([hidden])){height:auto;max-height:none}
 .working{row-gap:0}
 .working>.wk{justify-self:stretch;min-height:32px}
 .working>.wk+.wk{border-top:1px solid var(--line)}
+/* 일하는 중 줄: 위아래 여백을 같게 */
+.working:not(:has(.wk-card)){padding-top:0}
+.working>.wk{min-height:36px}
