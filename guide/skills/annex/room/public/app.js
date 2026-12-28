@@ -182,6 +182,34 @@ function markSeen(root) {
 }
 
 let roots = [];
+// 위를 읽는 중에 새 글이 오면 "새 메시지" 단추를 띄운다. 누르면 새 글 자리로 간다
+const toNew = document.createElement('button'); toNew.type = 'button'; toNew.id = 'to-new'; toNew.hidden = true;
+let newSeen = { key: '', at: '' };
+function noteNew(shown, stick) {
+  const key = team + '/' + (dm ? dm.name : '');
+  const at = shown.flatMap((r) => [r, ...r.replies]).filter((g) => g.from !== me?.name).reduce((m, g) => (String(g.at) > m ? String(g.at) : m), '');
+  if (key !== newSeen.key || !newSeen.at || query) { newSeen = { key, at }; toNew.hidden = true; return; }
+  if (at > newSeen.at) { if (!stick) { toNew.dataset.since = newSeen.at; toNew.innerHTML = '<span>New messages</span><b aria-hidden="true">↓</b>'; toNew.hidden = false; } newSeen.at = at; }
+  if (stick) toNew.hidden = true;
+}
+$('working').before(toNew);
+toNew.addEventListener('click', () => {
+  const list = $('list');
+  list.scrollTo({ top: list.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  toNew.hidden = true;
+});
+$('list').addEventListener('scroll', () => { const l = $('list'); if (l.scrollHeight - l.scrollTop - l.clientHeight < 80) toNew.hidden = true; }, { passive: true });
+// 허락 카드는 글 위에 떠 있다. 가려지는 만큼 목록 아래를 띄우고 단추를 그 위에 둔다
+function liftFloat() {
+  for (const [boxId, listId] of [['working', 'list'], ['rworking', 'th-body']]) {
+    const box = $(boxId), list = $(listId), card = box.querySelector('.wk-card');
+    const h = card && !box.hidden ? box.lastElementChild.getBoundingClientRect().bottom - box.firstElementChild.getBoundingClientRect().top : 0;
+    const stick = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+    list.style.paddingBottom = h ? `${Math.ceil(h) + 8}px` : '';
+    if (boxId === 'working') toNew.style.setProperty('--lift', `${Math.ceil(h)}px`);
+    if (stick) list.scrollTop = list.scrollHeight;
+  }
+}
 // 개인 채팅: 나와 그 사람 둘이서만 주고받은 글. 보낸 글은 받는 사람이 그 사람 하나뿐인 글, 받은 글은 그 사람이 나에게 보낸 글
 const dmSent = (g, n) => g.from === me.name && g.to.length === 1 && g.to[0] === n;
 const dmGot = (g, n) => g.from === n && g.to.includes(me.name);
@@ -203,6 +231,7 @@ function render() {
   const firstNew = shown.findIndex((r) => unread(r));
   list.innerHTML = shown.map((g, i) => (i === firstNew ? '<div class="new-line" role="separator" aria-label="New messages"><span>New</span></div>' : '') + msgHtml(g, { names, human, inList: true })).join('') || (!query && !dm && me && me.role === 'owner' && !members.some((m) => !m.types.includes('human')) ? `<div class="empty cta"><p>No members yet. Add an AI to start working.</p><button type="button" id="empty-inv">Add members</button></div>` : `<div class="empty">${query ? 'No results' : dm ? 'No messages with ' + esc(dm.name) + ' yet' : 'No messages yet'}</div>`);
   list.scrollTop = stick ? list.scrollHeight : top;
+  noteNew(shown, stick);
   if (had?.act) focusInList(had.gid, had.act);
   else if (had?.mid) list.querySelector(`[data-mid="${had.mid}"]`)?.focus({ preventScroll: true });
   paintUnread();
@@ -275,6 +304,7 @@ function drawWorking(list) {
     const box = $(id);
     if (box.dataset.key === key) continue;
     box.dataset.key = key; box.hidden = !key; box.innerHTML = mine.map(row).join('');
+    liftFloat();
   }
 }
 for (const id of ['working', 'rworking']) $(id).addEventListener('click', async (e) => {

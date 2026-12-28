@@ -1110,9 +1110,9 @@ aside #chs .ch-row .ch.has-unread.has-draft{padding-right:100px}
 
 /* 당겨서 모두 읽음 안내 */
 #list,#th-body{overscroll-behavior:none} /* 기본 튕김 대신 당긴 만큼만 올린다 */
-#pull-read{position:fixed;z-index:8;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--dim);font-size:var(--fs-1);box-shadow:var(--shadow)}
+#pull-read{position:fixed;z-index:8;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;color:var(--dim);font-size:var(--fs-1)}
 #pull-read[hidden]{display:none}
-#pull-read.ready{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:var(--fw-2)}
+#pull-read.ready{color:var(--ink);font-weight:var(--fw-2)}
 
 /* 받는 사람 말풍선은 첨부가 있어도 내 아바타 바로 오른쪽 위에 둔다 */
 .compose .pill{position:relative}
@@ -1127,3 +1127,9 @@ form.compose:has(#atts:not([hidden])){height:auto;max-height:none}
 .wk-card .wk-btns{margin:0}
 .wk-card .wk-btns button{flex:1;min-height:var(--ctl)}
 .wk-card .wk-ch{align-self:flex-start;padding:2px var(--s2);border-radius:var(--r-box);background:var(--chip);color:var(--dim);font-size:var(--fs-1)}
+
+/* 허락 카드는 배경 띠 없이 글 위에 떠 있게 */
+.working:has(.wk-card){position:relative;z-index:5;height:0;padding-top:0;padding-bottom:0;align-content:end;overflow:visible;background:none;transform:translateY(calc(var(--s2) * -1))}
+/* 새 메시지 단추: 입력칸 위 가운데에 뜬다. 음수 여백으로 자리를 차지하지 않는다 */
+#to-new{align-self:center;position:relative;z-index:6;flex:none;display:flex;align-items:center;gap:var(--s2);height:36px;margin:-44px 0 8px;padding:0 var(--s4);border-radius:999px;border:1px solid var(--acc);background:var(--acc);color:var(--accink);font:inherit;font-size:var(--fs-2);font-weight:var(--fw-2);box-shadow:var(--shadow);cursor:pointer;transform:translateY(calc(var(--lift, 0px) * -1))}
+#to-new[hidden]{display:none}
