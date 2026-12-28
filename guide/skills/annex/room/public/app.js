@@ -227,7 +227,7 @@ let stateOf = {};
 function memberList(ms) {
   stateOf = Object.fromEntries(ms.map((x) => [x.name, x.online]));
   const st = (x) => (x.online === true ? 'on' : x.online === false ? 'off' : undefined);
-  const row = (x) => `<div class="mem ${x.online === false ? 'off' : ''}" data-prof="${esc(x.name)}" role="button" tabindex="0" aria-haspopup="dialog">${Avatar.html(x.name, { size: 24, human: x.types.includes('agmsg-app'), status: st(x) })}<span>${esc(x.name)}</span>${statusOf[x.name] ? `<small class="stt work" title="${esc(statusOf[x.name].text)}">${esc(statusOf[x.name].text)}</small>` : x.online === false ? '<small class="stt">Offline</small>' : ''}</div>`;
+  const row = (x) => `<div class="mem ${x.online === false ? 'off' : ''}" data-prof="${esc(x.name)}" role="button" tabindex="0" aria-haspopup="dialog">${Avatar.html(x.name, { size: 24, human: x.types.includes('agmsg-app'), status: st(x) })}<span>${esc(x.name)}</span>${statusOf[x.name] ? `<small class="stt work" title="${esc(statusOf[x.name].text)}">${esc(statusOf[x.name].text)}</small>` : x.online === false ? '<small class="stt">Offline</small>' : ''}${x.types.includes('agmsg-app') ? '' : `<button type="button" class="mem-more" data-more="${esc(x.name)}" aria-haspopup="menu" aria-label="More" data-tip="More">${Icon.svg('more', 20)}</button>`}</div>`;
   // 내 이름은 보이지 않는다(왼쪽 아래 내 메뉴에서 본다). 다른 사람이 있으면 People 아래에 둔다
   const humans = ms.filter((x) => x.types.includes('agmsg-app') && x.name.toLowerCase() !== (me.name || '').toLowerCase());
   const by = {};
@@ -947,8 +947,9 @@ function invList() {
   const sug = (invCands || []).filter((c) => !taken.has(c.name) && (!ql || c.name.toLowerCase().includes(ql)));
   const row = (n, small, attr) => `<button type="button" class="inv-row" ${attr}>${Avatar.html(n, { size: 28 })}<span class="inv-n">${esc(n)}</span><small>${esc(small)}</small></button>`;
   let h = '';
-  if (q && !nameOk(q)) h += '<p class="inv-hint">이름은 영문, 숫자, -, _ 만 쓸 수 있어요</p>';
-  else if (q && taken.has(q)) h += '<p class="inv-hint">This AI is already in the channel.</p>';
+  const bad = q && !nameOk(q) ? 'Use only English letters, numbers, - and _.' : q && taken.has(q) ? 'This AI is already in the channel.' : '';
+  if ($('inv-err').textContent !== bad) $('inv-err').textContent = bad;
+  $('inv-q').setAttribute('aria-invalid', String(!!bad)); $('inv-q').parentElement.classList.toggle('bad', !!bad);
   if (sug.length) h += `<div class="inv-sec">From your other rooms</div>${sug.map((c) => row(c.name, KIND_LABEL[c.type], `data-add="${esc(c.name)}"`)).join('')}`;
   else if (invCands === null) h += '<p class="inv-hint">Loading…</p>';
   else if (!q) h += '<p class="inv-hint">A new AI runs in a Terminal on your Mac.</p><ol class="inv-how"><li>Type a name and pick Claude Code or Codex.</li><li>Press Add to get a command.</li><li>Paste it into a new Terminal.</li></ol>';
@@ -983,7 +984,7 @@ function invMessage() {
 function drawInv() {
   const head = `<div class="inv-top"><h2>${invView === 'pick' ? `Invite AI to #${esc(team)}` : 'Invited'}</h2><button type="button" id="inv-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 20)}</button></div>`;
   if (invView === 'pick') {
-    inv.innerHTML = `${head}<div class="inv-to"><input id="inv-q" placeholder="Enter a name for this AI" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="AI name"></div>${invRadios()}<div id="inv-list" class="inv-scroll"></div><div class="sn-btns inv-foot"><button type="button" id="inv-go" class="sn-save" disabled>Add</button></div>`;
+    inv.innerHTML = `${head}<div class="inv-to"><input id="inv-q" placeholder="Enter a name for this AI" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="AI name" aria-describedby="inv-err"></div><p id="inv-err" role="alert"></p>${invRadios()}<div id="inv-list" class="inv-scroll"></div><div class="sn-btns inv-foot"><button type="button" id="inv-go" class="sn-save" disabled>Add</button></div>`;
     invList(); $('inv-q').focus();
   } else {
     const helper = invHelper()?.name;
@@ -1621,6 +1622,44 @@ $('df').addEventListener('submit', async (e) => {
   $('add').focus();
 });
 
+// ---------- 멤버 더보기 메뉴 ----------
+const closeMemMenu = () => $('mem-menu')?.remove();
+function openMemMenu(btn) {
+  const name = btn.dataset.more, was = $('mem-menu')?.dataset.name === name;
+  closeMemMenu(); closeRoomMenu(false);
+  if (was) return;
+  const m = members.find((x) => x.name === name); if (!m) return;
+  const owner = me.role === 'owner';
+  const item = (act, label, icon, cls = '') => `<button type="button" role="menuitem" class="${cls}" data-act="${act}">${Icon.svg(icon, 20)}<span>${label}</span></button>`;
+  const menu = document.createElement('div'); menu.id = 'mem-menu'; menu.setAttribute('role', 'menu'); menu.dataset.name = name;
+  menu.innerHTML = item('msg', 'Message', 'reply') + item('prof', 'Profile', 'at')
+    + (owner && m.online === false && m.project ? item('term', 'Open Terminal', 'plus') : '')
+    + (owner ? item('out', 'Remove from channel', 'close') + item('del', 'Delete AI', 'trash', 'danger') : '')
+    + '<p role="alert"></p>';
+  document.body.appendChild(menu);
+  const at = btn.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(at.left, innerWidth - menu.offsetWidth - 8))}px`;
+  menu.style.top = `${Math.min(at.bottom + 4, innerHeight - menu.offsetHeight - 8)}px`;
+  menu.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const b = e.target.closest('button'); if (!b) return;
+    const act = b.dataset.act, note = menu.querySelector('p');
+    if (act === 'msg') { closeMemMenu(); return openDm(name); }
+    if (act === 'prof') { closeMemMenu(); return openProfile(name, btn); }
+    // 삭제는 되돌릴 수 없어서 한 번 더 누르게 한다
+    if (act === 'del' && !b.dataset.sure) { b.dataset.sure = '1'; b.querySelector('span').textContent = 'Click again to delete'; return; }
+    b.disabled = true;
+    try {
+      if (act === 'term') { await api('/api/agent-open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) }); note.textContent = 'Check the new Terminal window.'; return; }
+      await api(`/api/teams/${team}/members/${name}${act === 'del' ? '?all=1' : ''}`, { method: 'DELETE', headers: { 'content-type': 'application/json' } });
+      closeMemMenu(); await refresh();
+    } catch (er) { note.textContent = er.message; b.disabled = false; }
+  });
+  menu.querySelector('button').focus();
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-more]'); if (b) openMemMenu(b); else if (!e.target.closest('#mem-menu')) closeMemMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMemMenu(); });
+
 boot().catch(() => {});
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -1708,7 +1747,7 @@ prof.addEventListener('click', async (e) => {
 });
 prof.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeProfile(true); } });
 $('mems').addEventListener('click', (e) => { const r = e.target.closest('.mem[data-prof]'); if (r && !e.target.closest('button')) openProfile(r.dataset.prof, r); });
-$('mems').addEventListener('keydown', (e) => { const r = e.target.closest('.mem[data-prof]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openProfile(r.dataset.prof, r); } });
+$('mems').addEventListener('keydown', (e) => { if (e.target.closest('button')) return; const r = e.target.closest('.mem[data-prof]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openProfile(r.dataset.prof, r); } });
 document.addEventListener('click', (e) => { if (!prof.hidden && !e.composedPath().includes(prof) && !e.target.closest('.mem[data-prof]')) closeProfile(false); });
 
 // ---------- 개인 채팅 ----------

@@ -344,6 +344,18 @@ try {
       assert.equal((await post('/api/agent-open', { name: 'fresh' })).status, 200);
       assert.equal((await post('/api/agent-open', { name: 'fresh' })).status, 429); pass('만든 AI의 창을 열고, 바로 또 누르면 막는다');
       await post('/api/teams', { name: 'review' });
+      const del = (p) => fetch(b2 + p, { method: 'DELETE', ...h });
+      await post('/api/invites', { team: 'general', name: 'gone', type: 'claude-code' });
+      await post('/api/join-existing', { team: 'general', name: 'gone' });
+      assert.equal((await del('/api/teams/general/members/gone')).status, 409); pass('한 채널에만 있는 AI는 내보내기 대신 삭제를 안내한다');
+      await post('/api/join-existing', { team: 'review', name: 'gone' });
+      assert.equal((await del('/api/teams/review/members/gone')).status, 200);
+      assert.ok(!(await get('/api/teams/review/members')).some((m) => m.name === 'gone') && (await get('/api/teams/general/members')).some((m) => m.name === 'gone')); pass('채널에서 내보내면 다른 채널에는 남는다');
+      assert.equal((await del('/api/teams/general/members/boss')).status, 404); pass('사람은 내보낼 수 없다');
+      assert.equal((await del('/api/teams/general/members/gone?all=1')).status, 200);
+      assert.ok(!(await get('/api/teams/general/members')).some((m) => m.name === 'gone') && !fs.existsSync(path.join(c2, 'agents', 'gone.json')) && fs.existsSync(path.join(c2, 'ai', 'gone', 'CLAUDE.md'))); pass('삭제하면 접속 정보는 지우고 폴더는 남긴다');
+      await post('/api/invites', { team: 'general', name: 'gone', type: 'codex' });
+      assert.ok((await (await post('/api/join-existing', { team: 'general', name: 'gone' })).json()).joined); pass('삭제한 이름으로 다시 만들 수 있다');
       assert.ok((await (await post('/api/join-existing', { team: 'review', name: 'fresh' })).json()).joined);
       assert.ok(!(await get('/api/teams/general/messages')).some((m) => m.body.includes('agmsg actas'))); pass('다른 방에 넣을 때 agmsg 안내를 보내지 않는다');
       const add = execFileSync('node', [SRV, 'agent-add', 'general', 'cli-ai', 'codex'], { env: e2, encoding: 'utf8' });

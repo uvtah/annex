@@ -41,6 +41,7 @@ export function openStore(file) {
     addMsg: q('INSERT INTO messages(id,team,from_agent,to_agent,body,at) VALUES(?,?,?,?,?,?)'),
     last: q('SELECT id,team,from_agent,to_agent,body,at FROM (SELECT * FROM messages WHERE team=? ORDER BY seq DESC LIMIT ?) ORDER BY seq'),
     delTeam: q('DELETE FROM teams WHERE name=?'),
+    delMember: q("DELETE FROM members WHERE team=? AND name=? AND type<>'agmsg-app'"),
     roomsOf: q('SELECT DISTINCT team FROM members WHERE name=? ORDER BY team'),
     regs: q("SELECT team,type,project FROM members WHERE name=? AND type IN ('claude-code','codex') AND project<>'' ORDER BY team"),
     inboxOf: q('SELECT id,team,from_agent,to_agent,body,at FROM messages WHERE to_agent=? AND from_agent<>? AND at>=? ORDER BY at, seq LIMIT ?'),
@@ -69,6 +70,7 @@ export function openStore(file) {
       const id = newId(); s.addMsg.run(id, team, from, to, body, nowIso()); return id;
     },
     deleteTeam: (team) => { s.delTeam.run(team); },
+    removeMember: (team, name) => { s.delMember.run(team, name); },
     roomsOf: (name) => s.roomsOf.all(name).map((x) => x.team),
     registrationOf: (name) => { for (const r of s.regs.all(name)) { try { if (path.isAbsolute(r.project) && fs.statSync(r.project).isDirectory()) return { type: r.type, project: r.project, team: r.team }; } catch {} } return null; },
     inbox: (name, since, limit = 200) => s.inboxOf.all(name, name, since, limit).map(msg),

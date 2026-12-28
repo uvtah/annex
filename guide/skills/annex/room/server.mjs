@@ -89,6 +89,7 @@ async function runOwn(file, args, stdin) {
   }
   if (file === 'join.sh') { st.join(args[0], args[1], args[2], args[3] || ''); return ''; }
   if (file === 'send.sh') { st.send(args[0], args[1], args[2], String(stdin ?? '')); return ''; }
+  if (file === 'remove.sh') { st.removeMember(args[0], args[1]); return ''; }
   if (file === 'team.sh' && args.includes('--delete')) { st.deleteTeam(args[0]); return ''; }
   return bad('지원하지 않는 호출: ' + file);
 }
@@ -418,6 +419,25 @@ async function openAgentWindow(name) {
   } catch { opened.delete(name); fail('터미널을 열지 못했어요. Mac의 시스템 설정, 개인정보 보호 및 보안, 자동화에서 터미널 제어를 허용해 주세요', 500); }
   finally { opening.delete(name); }
 }
+// AI 를 채널에서 내보내거나(all=false) 아예 지운다(all=true). 사람은 지우지 않고, 폴더와 지난 글은 남긴다
+async function removeAgent(team, name, all) {
+  const fail = (m, code = 400) => { throw Object.assign(new Error(m), { code }); };
+  if (!wantOwn()) fail('agmsg를 쓰는 방에서는 AI 창에서 직접 나가요');
+  cache.clear();
+  const rooms = [];
+  for (const t of await listTeams()) if ((await listMembers(t)).some((m) => m.name === name && !m.types.includes('agmsg-app'))) rooms.push(t);
+  if (!rooms.includes(team)) fail('이 채널의 AI가 아니에요', 404);
+  if (!all && rooms.length === 1) fail('이 채널에만 있는 AI예요. 내보내려면 AI 삭제를 눌러 주세요', 409);
+  for (const t of all ? rooms : [team]) await run('remove.sh', [t, name]);
+  cache.clear();
+  if (!all) return;
+  revokeAgentToken(name);
+  for (const x of ['json', 'cursor', 'bridge.log']) fs.rmSync(path.join(AGENT_DIR(), `${name}.${x}`), { force: true });
+  const s = readState();
+  for (const t of Object.keys(s.invites || {})) s.invites[t] = s.invites[t].filter((x) => x.name !== name);
+  if (s.profiles) delete s.profiles[name];
+  writeState(s);
+}
 // 채널이 하나도 없으면 방 주인이 처음 들어올 때 general 을 만든다
 async function ensureGeneral(owner) {
   cache.delete('teams');
@@ -524,6 +544,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           let rooms = '', alive = true, lastWrite = Date.now(), rot = 0;
           const tick = async () => {
             if (!alive) return;
+            if (!agentOf(req)) { res.end(); return; }
             try {
               const rs = await roomsOf(ag.name), key = rs.join(',');
               if (key !== rooms) { rooms = key; res.write(`event: rooms\ndata: ${JSON.stringify({ rooms: rs })}\n\n`); lastWrite = Date.now(); }
@@ -668,6 +689,15 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           return send(res, 405, { error: 'method' });
         }
         // 이미 있는 AI(다른 방에 등록된 AI)를 이 방에 바로 넣는다. AI 창이 직접 가입할 때와 같은 join.sh를 같은 폴더로 부른다
+        const rmm = u.pathname.match(/^\/api\/teams\/([^/]+)\/members\/([^/]+)$/);
+        if (rmm && req.method === 'DELETE') {
+          if (me.role !== 'owner') return send(res, 403, { error: 'AI를 내보내는 건 방 주인만 할 수 있어요' });
+          if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+          const [t, n] = [rmm[1], rmm[2]];
+          if (!NAME_RE.test(t) || !NAME_RE.test(n)) return send(res, 400, { error: '방이나 이름이 올바르지 않아요' });
+          try { await removeAgent(t, n, u.searchParams.get('all') === '1'); } catch (e) { const known = e.code >= 400 && e.code < 600; return send(res, known ? e.code : 500, { error: known ? e.message : '내보내지 못했어요' }); }
+          return send(res, 200, { ok: true });
+        }
         if (u.pathname === '/api/agent-open' && req.method === 'POST') {
           if (me.role !== 'owner') return send(res, 403, { error: '터미널은 방 주인만 열 수 있어요' });
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
