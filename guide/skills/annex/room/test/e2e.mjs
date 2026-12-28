@@ -354,6 +354,9 @@ try {
       assert.equal((await del('/api/teams/general/members/boss')).status, 404); pass('사람은 내보낼 수 없다');
       assert.equal((await del('/api/teams/general/members/gone?all=1')).status, 200);
       assert.ok(!(await get('/api/teams/general/members')).some((m) => m.name === 'gone') && !fs.existsSync(path.join(c2, 'agents', 'gone.json')) && fs.existsSync(path.join(c2, 'ai', 'gone', 'CLAUDE.md'))); pass('삭제하면 접속 정보는 지우고 폴더는 남긴다');
+      await post('/api/invites', { team: 'review', name: 'sales', type: 'claude-code' });
+      assert.ok((await (await post('/api/join-existing', { team: 'review', name: 'sales' })).json()).joined);
+      assert.ok((await get('/api/teams/general/members')).some((m) => m.name === 'sales')); pass('다른 채널에서 만든 AI는 general 에도 들어간다');
       await post('/api/invites', { team: 'general', name: 'gone', type: 'codex' });
       assert.ok((await (await post('/api/join-existing', { team: 'general', name: 'gone' })).json()).joined); pass('삭제한 이름으로 다시 만들 수 있다');
       assert.ok((await (await post('/api/join-existing', { team: 'review', name: 'fresh' })).json()).joined);

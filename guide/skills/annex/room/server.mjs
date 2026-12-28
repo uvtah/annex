@@ -390,6 +390,8 @@ async function addAgent(team, name, type, human, url) {
   for (const f of ['CLAUDE.md', 'AGENTS.md']) { const p = path.join(folder, f); if (fs.existsSync(p)) fs.renameSync(p, `${p}.${stamp}.bak`); }
   await new Promise((resolve, reject) => execFile('bash', [MAKE_RULES, '기본', folder, human, 'own', name], { timeout: 15000 }, (e) => (e ? reject(e) : resolve())));
   await run('join.sh', [team, name, type, folder]);
+  // general 은 전체 명단이다. 다른 채널에서 만든 AI 도 함께 넣는다(지운 general 은 다시 만들지 않는다)
+  if (team !== 'general' && (await ownStore()).teams().includes('general')) await run('join.sh', ['general', name, type, folder]);
   cache.clear();
   const token = await issueAgentToken(name);
   const dir = AGENT_DIR();
