@@ -22,7 +22,7 @@ window.I18N_DICT = [
   ['Press Add to get a command.', '추가를 누르면 명령을 알려 드려요.'], ['Paste it into a new Terminal.', '그 명령을 새 터미널에 붙여 넣으세요.'],
   ['Press play, or paste it into a new Terminal.', '▷를 누르거나 새 터미널에 붙여 넣으세요.'], ['First time? Sign in when the browser opens.', '처음이면 브라우저가 열려요. 거기서 로그인하세요.'], ['From your other rooms', '다른 채널에서'], ['Loading…', '불러오는 중…'], ['Add', '추가'], ['Theme', '테마'], ['Language', '언어'],
   ['Account', '계정'], ['Model', '모델'], ['Working on', '하는 일'], ['Work folder', '작업 폴더'], ['Save', '저장'], ['Message', '메시지'], ['Send request', '요청 보내기'],
-  ["What's new", '바뀐 점'], ['Later', '나중에'], ['Update', '업데이트'], ['Add a topic', '주제 추가'], ['Person', '사람'], ['New messages', '새 메시지'], ['Pull to refresh', '당겨서 새로고침'], ['Release to refresh', '놓으면 새로고침'], ['Refreshed', '새로고침했어요'], ['Always allow', '항상 허용'], 
+  ["What's new", '바뀐 점'], ['Later', '나중에'], ['Update', '업데이트'], ['Add a topic', '주제 추가'], ['Person', '사람'], ['New messages', '새 메시지'], ['Type a message', '메시지 입력'], ['Pull to refresh', '당겨서 새로고침'], ['Release to refresh', '놓으면 새로고침'], ['Refreshed', '새로고침했어요'], ['Always allow', '항상 허용'], 
   ['Search or type a new AI name', '검색하거나 새 AI의 닉네임을 입력해주세요'], ['What is this channel for?', '이 채널은 무엇을 위한 곳인가요?'], ['Connected', '연결됨'], ['Sending…', '보내는 중…'], ['Copied', '복사됨'],
   ['Waiting for the AI window', 'AI 창을 기다리는 중'], ['Invited', '초대됨'], ['Answered', '답변됨'], ['Question', '질문'], ['Connected live', '실시간 연결됨'],
   ['Auto', '자동'], ['Light', '밝게'], ['Dark', '어둡게'], ['Sent', '보낸 글'], ['Received', '받은 글'], ['Export chat', '대화 내보내기'], ['Move up', '위로'], ['Move down', '아래로'],

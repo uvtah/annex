@@ -117,3 +117,31 @@ export async function answerPrompt(folder, id, choice) {
   const p = await run(osa, [...PRESS.flatMap((l) => ['-e', l]), tty, r.out.slice(0, cut), keys]);
   return p.ok ? p.out.trim() : 'denied';
 }
+
+// ---------- 터미널 보기에서 한 줄 보내기 ----------
+// 입력칸(❯)의 내용. 승인 창이 떠 있거나 입력칸이 안 보이면 null
+export function inputOf(text) {
+  if (promptOfScreen(text)) return null;
+  const lines = String(text).split(/[\r\n]/).map((l) => l.trimEnd()).filter(Boolean).slice(-8);
+  for (let i = lines.length - 1; i > 0; i--) { const m = /^\s*[❯>](?:\s(.*))?$/.exec(lines[i]); if (m) return /─{10,}/.test(lines[i - 1]) ? (m[1] || '').trim() : null; }
+  return null;
+}
+// 셸 실행(!)과 명령(/)은 보내지 않는다. 한 줄, 500자까지
+export const lineOk = (t) => typeof t === 'string' && !!t.trim() && t.length <= 500 && !/[\x00-\x1f\x7f-\x9f]/.test(t) && !/^\s*[!\/#&]/.test(t);
+export async function typeLine(folder, text) {
+  const tty = (await ttysOf([folder])).get(folder);
+  if (!tty) return 'gone';
+  const osa = process.env.ANNEX_OSASCRIPT || 'osascript';
+  const look = async () => { const r = await run(osa, [...READ.flatMap((l) => ['-e', l]), tty]); const cut = r.out.indexOf('\n'); return r.ok ? { len: r.out.slice(0, cut), screen: r.out.slice(cut + 1) } : null; };
+  const press = async (len, keys) => { const p = await run(osa, [...PRESS.flatMap((l) => ['-e', l]), tty, len, keys]); return p.ok ? p.out.trim() : 'denied'; };
+  const a = await look();
+  if (!a) return 'denied';
+  if (inputOf(a.screen) !== '') return 'busy';
+  const got = await press(a.len, text);
+  if (got !== 'ok') return got;
+  // 붙여 넣기로 받아 Enter 가 안 먹었을 때만 한 번 더 누른다. 그사이 승인 창이 떴으면 누르지 않는다
+  await new Promise((r) => setTimeout(r, 500));
+  const b = await look();
+  if (b && inputOf(b.screen)) await press(b.len, '');
+  return 'ok';
+}

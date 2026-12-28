@@ -288,7 +288,7 @@ form.compose.drag::after{content:"여기에 놓으면 사진 첨부";position:ab
    아이콘 버튼은 모두 네모(모서리만 둥글게), 높이 40. 아이콘은 픽셀 그림(icons.js)이다 */
 i[data-i]{display:grid;place-items:center;line-height:0;font-style:normal}
 :root{--r:50%}
-#at,#photo,#rphoto,button.send{border-radius:50%} /* 입력 줄 버튼은 원형 */
+#at,#rat,#photo,#rphoto,button.send{border-radius:50%} /* 입력 줄 버튼은 원형 */
 #collapse,#expand,#menu,#a2hs,#phone,#th-close{flex:none;width:var(--ctl);height:var(--ctl);border:0;background:none;border-radius:var(--r);color:var(--ink);cursor:pointer;display:grid;place-items:center;padding:0;margin:0}
 #collapse,#phone{color:var(--dim)}
 #menu{display:none}
@@ -429,8 +429,8 @@ button.inv-row:hover{background:var(--hover)}
 /* ---------- 납작한 기본 스타일 (유리 효과 없음) ----------
    기본색은 검정(--acc). 둥근 버튼은 연한 회색 면, 입력은 1px 선, 그림자는 팝업에만 쓴다. 뱃지·라벨 모서리는 4px */
 :root{--btn:#eceef2}
-#at,#photo,#rphoto,#menu,#expand,#collapse,#a2hs,#phone,#th-close,#live{background:var(--btn);border:0;box-shadow:none;}
-#at:hover,#photo:hover,#rphoto:hover,#menu:hover,#expand:hover,#collapse:hover,#a2hs:hover,#phone:hover,#th-close:hover{background:var(--hover);filter:brightness(.96)}
+#at,#rat,#photo,#rphoto,#menu,#expand,#collapse,#a2hs,#phone,#th-close,#live{background:var(--btn);border:0;box-shadow:none;}
+#at:hover,#rat:hover,#photo:hover,#rphoto:hover,#menu:hover,#expand:hover,#collapse:hover,#a2hs:hover,#phone:hover,#th-close:hover{background:var(--hover);filter:brightness(.96)}
 #collapse,#expand,#menu,#a2hs,#phone,#th-close{background:none}
 #collapse:hover,#expand:hover,#menu:hover,#a2hs:hover,#phone:hover,#th-close:hover{background:var(--hover);filter:none}
 .search input{border:1px solid var(--line);box-shadow:none;background:var(--bg)}
@@ -443,8 +443,8 @@ form.compose{display:block;padding:12px 16px;padding-bottom:max(12px,env(safe-ar
 .pill:focus-within{border-color:var(--ink)}
 .pill textarea,.pill #t,.pill #rt{flex:1;min-width:0;border:0;background:none;border-radius:0;box-shadow:none;padding:8px 4px;min-height:36px;align-self:center;font-size:var(--fs-3)}
 .pill textarea:focus{border:0;box-shadow:none}
-.pill #at,.pill #photo,.pill #rphoto,.pill button.send{width:36px;height:36px;flex:none}
-.pill #at,.pill #photo,.pill #rphoto{color:var(--ink)}
+.pill #at,.pill #rat,.pill #photo,.pill #rphoto,.pill button.send{width:36px;height:36px;flex:none}
+.pill #at,.pill #rat,.pill #photo,.pill #rphoto{color:var(--ink)}
 .pill button.send{background:var(--ink);color:var(--bg);border:0;box-shadow:none}
 .pill button.send:disabled{background:var(--btn);color:var(--dim);opacity:1;cursor:default}
 #rf .row.pill{gap:8px}
@@ -506,7 +506,7 @@ header{padding:16px}
 @media(max-width:380px){
   form.compose{padding:8px 8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
   .pill{gap:4px;padding:4px}
-  .pill #at,.pill #photo,.pill #rphoto,.pill button.send{width:32px;height:32px}
+  .pill #at,.pill #rat,.pill #photo,.pill #rphoto,.pill button.send{width:32px;height:32px}
   .msg{margin:0 4px}
 }
 /* 터치 기기에서는 글자가 같이 보이는 버튼의 말풍선을 숨긴다(눌렀을 때 글 위에 남는 문제) */
@@ -671,7 +671,7 @@ form.compose button,form.compose a,form.compose input{cursor:pointer}
 @media(max-width:520px){form.compose{padding:var(--s2) var(--s3) max(var(--s2),env(safe-area-inset-bottom))}.pill{gap:var(--s1)}}
 /* 입력줄 안 버튼과 글 입력칸은 모두 아래 기준으로 맞춘다(여러 줄이 되어도 버튼은 아래에 있다). 위아래 6px + 36px = 높이 48 */
 .pill{align-items:flex-end;padding:6px 0;box-sizing:border-box}
-.pill #at,.pill #photo,.pill #rphoto,.pill button.send,.pill textarea,.pill #t,.pill #rt{align-self:flex-end}
+.pill #at,.pill #rat,.pill #photo,.pill #rphoto,.pill button.send,.pill textarea,.pill #t,.pill #rt{align-self:flex-end}
 
 /* 사람 표시(체크)와 내 메뉴의 admin 표시도 카본 아이콘 */
 .human{display:inline-flex;align-items:center;vertical-align:middle;margin-left:var(--s1)}
@@ -782,7 +782,7 @@ form.compose{box-sizing:border-box;min-height:var(--bar);height:auto;padding:7px
 #to{position:absolute;left:var(--s4);bottom:100%;flex-basis:auto;padding:2px var(--s2);margin-bottom:var(--s1);border-radius:var(--r-box);background:var(--bg);pointer-events:none}
 
 /* 1.1.9 보내기 버튼 아이콘 한 단계 크게+정중앙, 글 쓰는 중 표시 */
-.pill button.send,.pill #at,.pill #photo,.pill #rphoto{display:flex;align-items:center;justify-content:center;padding:0;line-height:0}
+.pill button.send,.pill #at,.pill #rat,.pill #photo,.pill #rphoto{display:flex;align-items:center;justify-content:center;padding:0;line-height:0}
 .pill button>i{display:flex;align-items:center;justify-content:center;line-height:0}
 .pill button>i svg{display:block}
 #to{display:flex;align-items:center;gap:6px}
@@ -1140,3 +1140,17 @@ form.compose:has(#atts:not([hidden])){height:auto;max-height:none}
 .working:has(.wk-card)>.wk-card:has(+ :not(.wk-card)){margin-bottom:var(--s1)}
 /* 오류 글이 없을 때 입력줄 위에 빈 띠가 생기지 않게 */
 #err:empty{padding:0}
+/* 터미널 보기의 한 줄 입력 */
+.term-in{display:flex;gap:var(--s2);padding:var(--s2) var(--s3);border-top:1px solid #333}
+.term-in input{flex:1;min-width:0;min-height:var(--ctl);padding:0 var(--s3);border:1px solid #444;border-radius:var(--r-box);background:#161616;color:#eee;font:inherit;font-size:16px}
+.term-in button{min-height:var(--ctl);padding:0 var(--s4);border:0;border-radius:var(--r-box);background:#eee;color:#000;font:inherit;cursor:pointer}
+.term-in button:disabled{opacity:.4}
+/* 스레드: 원글 아래 선은 한 줄만, 답글이 없을 때 빈 곳은 작게, @ 고르기 */
+#th-root{border-bottom:0}
+#th-replies .empty{padding:var(--s3) var(--s4)}
+#thread{overflow:hidden;overscroll-behavior:none}
+#rpick{display:flex;flex-direction:column;max-height:min(220px,30vh);overflow-y:auto;border-top:1px solid var(--line);background:var(--bg)}
+#rpick[hidden]{display:none}
+#rpick button{display:flex;justify-content:space-between;gap:var(--s2);flex:none;min-height:var(--ctl);align-items:center;padding:0 var(--s4);border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;text-align:left}
+#rpick button:hover{background:var(--hover)}
+#rpick small{color:var(--dim)}

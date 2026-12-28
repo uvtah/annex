@@ -324,7 +324,7 @@ let termName = '', termTimer = 0;
 function closeTerm() { term.hidden = true; termName = ''; clearTimeout(termTimer); }
 function openTerm(name) {
   termName = name; clearTimeout(termTimer);
-  term.innerHTML = `<div class="term-box"><div class="term-head"><b class="dm-n">${esc(disp(name))}</b><small>Choices only</small><button type="button" class="term-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div><p class="term-err" role="alert"></p><pre tabindex="0"></pre><div class="term-ask" hidden></div></div>`;
+  term.innerHTML = `<div class="term-box"><div class="term-head"><b class="dm-n">${esc(disp(name))}</b><button type="button" class="term-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div><p class="term-err" role="alert"></p><pre tabindex="0"></pre><div class="term-ask" hidden></div><form class="term-in"><input type="text" maxlength="500" placeholder="Type a message" aria-label="Type a message" autocomplete="off" enterkeyhint="send"><button type="submit">Send</button></form></div>`;
   term.hidden = false; term.querySelector('.term-x').focus(); pollTerm(name);
 }
 async function pollTerm(name) {
@@ -354,6 +354,15 @@ term.addEventListener('click', async (e) => {
   btns.forEach((x) => { x.disabled = true; });
   try { await answer(termName, box.dataset.key, +b.dataset.n); box.hidden = true; }
   catch (er) { term.querySelector('.term-err').textContent = er.message; box.dataset.key = '-'; }
+});
+term.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = term.querySelector('.term-in input'), btn = term.querySelector('.term-in button'), text = input.value.trim(), name = termName;
+  if (!text || btn.disabled) return;
+  btn.disabled = true;
+  try { await api('/api/terminal-input', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, text }) }); input.value = ''; term.querySelector('.term-err').textContent = ''; }
+  catch (er) { term.querySelector('.term-err').textContent = er.message; }
+  btn.disabled = false;
 });
 term.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeTerm(); } });
 
@@ -520,12 +529,12 @@ function showTo() {
     const { bad, targets } = recipientsOf(ta.value);
     const off = targets.filter((x) => x.online === false).length;
     if (bad.length) text = `없는 멤버: ${bad.map((n) => '@' + n).join(' ')}`;
-    else if (!targets.length) text = /@/.test(ta.value) ? '받는 사람을 선택해주세요' : '메모로 남겨요 (AI에게 안 가요)';
+    else if (!targets.length) text = /@/.test(ta.value) ? '받는 사람을 선택해주세요' : ''; // @ 없는 글은 안내 없이 메모
     else text = `${targets.length}명에게 보냄${off ? ` · 오프라인 ${off}명` : ''}`;
   }
   // 글을 쓰는 동안 내 아바타가 입력줄 왼쪽에 나타나 눈을 깜빡인다(내가 지금 쓰고 있다는 표시)
   const av = $('me-av');
-  if (av) { av.hidden = !text; if (text && !av.firstChild && me) av.innerHTML = Avatar.html(me.name, { human: true, size: 32 }); }
+  if (av) { av.hidden = !text && !ta.value.trim(); if (!av.hidden && !av.firstChild && me) av.innerHTML = Avatar.html(me.name, { human: true, size: 32 }); }
   if ($('to').dataset.k !== text) { $('to').dataset.k = text; $('to').innerHTML = text ? '<span>' + esc(text) + '</span>' : ''; }
 }
 // 개수 배지: 두 자리까지 원, 99를 넘으면 99+를 작은 글씨로
@@ -670,6 +679,34 @@ document.addEventListener('keydown', (e) => {
     if (pick.contains(e.target)) pick.children[pickIdx].focus();
   }
 });
+// 스레드 답글 창의 @ 고르기
+const rpick = $('rpick'), rAt = $('rat');
+const rTyped = () => /(?:^|\s)@([A-Za-z0-9_가-힣ㄱ-ㅎㅏ-ㅣ-]*)$/.exec(rt.value.slice(0, rt.selectionStart));
+function closeReplyPick() { rpick.hidden = true; rAt.setAttribute('aria-expanded', 'false'); }
+function openReplyPick() {
+  const q = (rTyped() || ['', ''])[1].toLowerCase();
+  const list = [{ name: 'all', note: `${others().length} members` }, ...others().map((x) => ({ name: x.name, note: statusText(x) }))]
+    .filter((o) => o.name.toLowerCase().startsWith(q) || disp(o.name).toLowerCase().startsWith(q));
+  if (!others().length || !list.length) return closeReplyPick();
+  rpick.innerHTML = list.map((o) => `<button type="button" role="option" data-n="${esc(o.name)}"><span class="nm">@${esc(disp(o.name))}</span><small>${esc(o.note)}</small></button>`).join('');
+  rpick.hidden = false; rAt.setAttribute('aria-expanded', 'true');
+}
+rAt.addEventListener('mousedown', (e) => e.preventDefault());
+rAt.addEventListener('click', () => { if (rpick.hidden) openReplyPick(); else closeReplyPick(); rt.focus(); });
+rpick.addEventListener('mousedown', (e) => e.preventDefault());
+rpick.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const at = rt.selectionStart, typed = rTyped();
+  let before = rt.value.slice(0, at);
+  if (typed) before = before.replace(/@[A-Za-z0-9_가-힣ㄱ-ㅎㅏ-ㅣ-]*$/, '');
+  before += `${before && !/\s$/.test(before) ? ' ' : ''}@${disp(b.dataset.n)} `;
+  rt.value = before + rt.value.slice(at);
+  closeReplyPick(); rt.focus(); rt.setSelectionRange(before.length, before.length);
+  rt.dispatchEvent(new Event('input')); closeReplyPick();
+});
+$('rt').addEventListener('input', () => { if ($('rt').value && rTyped()) openReplyPick(); else closeReplyPick(); });
+$('rt').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !rpick.hidden) { e.preventDefault(); e.stopPropagation(); closeReplyPick(); } });
+document.addEventListener('click', (e) => { if (!rpick.hidden && !rpick.contains(e.target) && !rAt.contains(e.target) && e.target !== $('rt')) closeReplyPick(); });
 let sending = false;
 $('f').onsubmit = async (e) => {
   e.preventDefault();
@@ -904,7 +941,7 @@ function showHead() {
   let head = `스레드의 ${inThread.length}명 중 ${m}명에게`;
   if (extra) head += ` · 그 밖에 ${extra}명`;
   if (bad.length) head = `없는 멤버: ${bad.map((n) => '@' + n).join(' ')}`;
-  else if (!targets.length) head = inThread.length ? head + ' · 받는 사람을 선택해주세요' : '메모로 남겨요 (AI에게 안 가요)';
+  else if (!targets.length) head = inThread.length ? head + ' · 받는 사람을 선택해주세요' : '';
   if ($('th-head').textContent !== head) $('th-head').textContent = head;
   // 받는 사람이 없으면 보내지 않는다. @ 없이 보내면 서버가 원글의 사람들에게 보내기 때문이다
   const pend = attsOf(TH.key()).some((x) => x.status !== 'done');
@@ -1581,7 +1618,7 @@ for (const id of ['list', 'th-body']) {
   box.addEventListener('touchmove', (e) => { if (y === null) return; pulled = Math.max(0, y - e.touches[0].clientY); draw(); }, { passive: true });
   box.addEventListener('touchend', () => { if (y !== null) release(); }, { passive: true });
   box.addEventListener('touchcancel', reset, { passive: true });
-  pullDown(box);
+  if (id === 'list') pullDown(box); // 스레드는 당겨도 움직이지 않는다
 }
 // 맨 위에서 아래로 당기면 새로고침. 위 당김(읽음) 뒤에 등록해야 안내 글이 덮이지 않는다
 function pullDown(box) {
