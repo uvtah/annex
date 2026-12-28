@@ -1103,11 +1103,13 @@ aside #chs .ch-row .ch.has-unread.has-draft{padding-right:100px}
 #toast{position:fixed;z-index:95;left:50%;bottom:calc(env(safe-area-inset-bottom) + 88px);transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);pointer-events:none}
 #toast span{display:block;background:var(--ink);color:var(--bg);font-size:var(--fs-2);font-weight:var(--fw-2);padding:10px 16px;border-radius:var(--r-box);box-shadow:var(--shadow);text-align:center}
 
-/* 첨부 사진 삭제: 선 버튼, 빨간색, 가운데 정렬 */
-.att button.att-del{display:inline-flex;align-items:center;justify-content:center;gap:var(--s1);min-height:32px;color:var(--err);border-color:var(--err)}
-.att button.att-del:hover{background:var(--hover)}
+/* 첨부 사진 삭제: 사진 오른쪽 아래의 빨간 원형 X */
+.att-pic{position:relative;width:104px;height:80px}
+.att-pic img{display:block}
+.att button.att-del{position:absolute;right:4px;bottom:4px;width:28px;height:28px;padding:0;display:grid;place-items:center;border-radius:50%;background:var(--err);border-color:var(--err);color:var(--bg)}
 
 /* 당겨서 모두 읽음 안내 */
-#pull-read{position:fixed;z-index:8;transform:translateX(-50%);pointer-events:none;white-space:nowrap;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--dim);font-size:var(--fs-1);box-shadow:var(--shadow)}
+#list,#th-body{overscroll-behavior:none} /* 기본 튕김 대신 당긴 만큼만 올린다 */
+#pull-read{position:fixed;z-index:8;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--dim);font-size:var(--fs-1);box-shadow:var(--shadow)}
 #pull-read[hidden]{display:none}
 #pull-read.ready{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:var(--fw-2)}

@@ -691,7 +691,7 @@ function drawAtts(sc = MAIN) {
   const list = attsOf(sc.key()), box = $(sc.box);
   const had = box.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
   box.hidden = !list.length;
-  box.innerHTML = list.map((x) => `<div class="att">${x.preview ? `<img src="${esc(x.preview)}" alt="보낼 사진">` : ''}${x.status === 'up' ? '<span>Uploading…</span>' : ''}${x.status === 'error' ? `<span class="bad">${esc(x.error)}</span><button type="button" data-do="retry" data-id="${x.id}">다시 시도</button>` : ''}<button type="button" data-do="drop" data-id="${x.id}" class="att-del" aria-label="사진 삭제">${Icon.svg('close', 16)}<span>삭제</span></button></div>`).join('');
+  box.innerHTML = list.map((x) => `<div class="att"><div class="att-pic">${x.preview ? `<img src="${esc(x.preview)}" alt="보낼 사진">` : ''}<button type="button" data-do="drop" data-id="${x.id}" class="att-del" aria-label="사진 삭제">${Icon.svg('close', 16)}</button></div>${x.status === 'up' ? '<span>Uploading…</span>' : ''}${x.status === 'error' ? `<span class="bad">${esc(x.error)}</span><button type="button" data-do="retry" data-id="${x.id}">다시 시도</button>` : ''}</div>`).join('');
   if (had) (box.querySelector(`[data-id="${had.id}"][data-do="${had.do}"]`) || box.querySelector(`[data-id="${had.id}"]`) || $(sc.photo)).focus();
   showAttNote(sc);
 }
@@ -1501,7 +1501,7 @@ const PULL = 80; // 이만큼 당겼다 놓으면 읽음
 const pullHint = document.createElement('div'); pullHint.id = 'pull-read'; pullHint.hidden = true; pullHint.setAttribute('aria-hidden', 'true'); document.body.appendChild(pullHint);
 for (const id of ['list', 'th-body']) {
   const box = $(id);
-  let sum = 0, last = 0, y = null, pulled = 0;
+  let sum = 0, last = 0, y = null, pulled = 0, floor = 0, mid = 0;
   box.addEventListener('wheel', (e) => {
     if (e.timeStamp - last > 200 || e.deltaY <= 0) sum = 0;
     last = e.timeStamp;
@@ -1511,21 +1511,23 @@ for (const id of ['list', 'th-body']) {
   const reset = () => { y = null; pulled = 0; box.style.transform = ''; pullHint.hidden = true; };
   box.addEventListener('touchstart', (e) => {
     reset();
-    // 당기기 시작할 때 이미 맨 아래이고 안 읽은 글이 있을 때만
-    if (e.touches.length === 1 && atEnd(box) && !query && hasUnread(box)) y = e.touches[0].clientY;
+    // 당기기 시작할 때 이미 맨 아래일 때만. 안 읽은 글이 없어도 안내는 보인다
+    if (e.touches.length !== 1 || !atEnd(box) || query) return;
+    y = e.touches[0].clientY;
+    const r = box.getBoundingClientRect(); floor = r.bottom; mid = r.left + r.width / 2; // 올리기 전 바닥
   }, { passive: true });
   box.addEventListener('touchmove', (e) => {
     if (y === null) return;
     pulled = Math.max(0, y - e.touches[0].clientY);
-    const r = box.getBoundingClientRect(), shift = Math.min(pulled / 2, 56);
+    const shift = Math.min(pulled / 2, 64);
     box.style.transform = shift ? `translateY(${-shift}px)` : '';
-    pullHint.hidden = pulled < 16;
+    pullHint.hidden = shift < 8;
     pullHint.textContent = pulled >= PULL ? 'Release to mark all read' : 'Pull to mark all read';
     pullHint.classList.toggle('ready', pulled >= PULL);
-    pullHint.style.left = `${r.left + r.width / 2}px`;
-    pullHint.style.top = `${r.bottom + shift - 40}px`; // box 가 올라간 만큼 되돌려 원래 바닥 위에 둔다
+    pullHint.style.left = `${mid}px`;
+    pullHint.style.top = `${floor - shift / 2}px`; // 당겨서 생긴 빈 영역 가운데
   }, { passive: true });
-  box.addEventListener('touchend', () => { const go = y !== null && pulled >= PULL; reset(); if (go && readByPush(box)) toast('Marked all read'); }, { passive: true });
+  box.addEventListener('touchend', () => { const go = y !== null && pulled >= PULL; reset(); if (!go) return; readByPush(box); toast('Marked all read'); }, { passive: true });
   box.addEventListener('touchcancel', reset, { passive: true });
 }
 const isUnread = (x) => x.unread && !readHere.has(actKey(x));
