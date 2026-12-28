@@ -381,7 +381,33 @@ function recipientsOf(text) {
   };
 }
 
+// 입력칸의 @부르기를 다른 색으로 보여 준다
+function paint(el) {
+  let back = el.hlBack;
+  if (!back) {
+    back = el.hlBack = document.createElement('div');
+    back.className = 'hl-back'; back.setAttribute('aria-hidden', 'true');
+    el.parentElement.style.position = 'relative';
+    el.before(back);
+    el.addEventListener('scroll', () => { back.scrollTop = el.scrollTop; });
+    new ResizeObserver(() => paint(el)).observe(el);
+  }
+  const names = ['all', ...members.flatMap((x) => [x.name, disp(x.name)])].sort((a, b) => b.length - a.length)
+    .map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const re = new RegExp('(@(?:' + names.join('|') + ')(?![A-Za-z0-9_-]))', 'g');
+  const parts = el.value.split(re), on = parts.length > 1;
+  el.classList.toggle('hl', on); back.hidden = !on;
+  if (!on) return;
+  // 글자를 숨기기 전의 모양을 그대로 옮겨야 자리가 맞는다
+  const cs = getComputedStyle(el);
+  for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'textAlign']) back.style[k] = cs[k];
+  Object.assign(back.style, { left: el.offsetLeft + 'px', top: el.offsetTop + 'px', width: el.clientWidth + 'px', height: el.clientHeight + 'px' });
+  back.innerHTML = parts.map((p, i) => (i % 2 ? `<b>${esc(p)}</b>` : esc(p))).join('') + '\n';
+  back.scrollTop = el.scrollTop;
+}
+
 function showTo() {
+  paint(ta);
   let text = '';
   if (me && members.length && (ta.value.trim() || attsOf(team).length)) {
     const { bad, targets } = recipientsOf(ta.value);
@@ -722,6 +748,7 @@ function replyPlan(root) {
 }
 
 function showHead() {
+  paint(rt);
   const root = openRoot();
   if (!root) return;
   const inThread = participants(root);

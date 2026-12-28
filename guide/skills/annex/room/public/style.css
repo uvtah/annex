@@ -58,7 +58,7 @@ header b{font-size:var(--fs-4)}
 .meta{font-size:var(--fs-1);color:var(--dim)}
 .meta b{color:var(--ink);font-size:var(--fs-2)}
 .body{white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
-.chip{background:var(--chip);color:var(--acc);border-radius:var(--r-box);padding:0 4px;font-weight:var(--fw-2)}
+.chip{background:var(--chip);color:var(--mention);border-radius:var(--r-box);padding:0 4px;font-weight:var(--fw-2)}
 .human{font-size:var(--fs-1);color:var(--acc);margin-left:2px}
 .kind{color:var(--dim);font-size:var(--fs-1);margin-left:4px;font-weight:var(--fw-1)}
 form.compose{display:flex;flex-wrap:wrap;gap:8px;min-height:var(--bar);padding:10px 12px;border-top:1px solid var(--line);padding-bottom:max(10px,env(safe-area-inset-bottom));position:relative}
@@ -966,3 +966,8 @@ body:has(#side.open) #to{display:none}
 #me-menu .rn-btns button{display:inline-flex;align-items:center;justify-content:center;text-align:center;border:1px solid var(--line)}
 #me-menu .rn-btns button.primary{border-color:var(--acc);background:var(--acc);color:var(--accink);font-weight:var(--fw-2)}
 #me-menu .rn-btns button.primary:hover{background:var(--acc);opacity:.88}
+
+/* 입력칸의 @부르기 색: 입력칸 뒤에 같은 자리로 글을 한 번 더 그리고, 부르기가 있을 때만 입력칸 글자를 숨긴다(커서는 남는다) */
+.hl-back{position:absolute;box-sizing:border-box;overflow:hidden;white-space:pre-wrap;overflow-wrap:break-word;pointer-events:none;color:var(--ink)}
+.hl-back b{font-weight:inherit;color:var(--mention)}
+.pill textarea.hl,.pill #t.hl,.pill #rt.hl{color:transparent;caret-color:var(--ink);position:relative}
