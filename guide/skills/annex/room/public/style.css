@@ -1103,10 +1103,10 @@ aside #chs .ch-row .ch.has-unread.has-draft{padding-right:100px}
 #toast{position:fixed;z-index:95;left:50%;bottom:calc(env(safe-area-inset-bottom) + 88px);transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);pointer-events:none}
 #toast span{display:block;background:var(--ink);color:var(--bg);font-size:var(--fs-2);font-weight:var(--fw-2);padding:10px 16px;border-radius:var(--r-box);box-shadow:var(--shadow);text-align:center}
 
-/* 첨부 사진 삭제: 사진 오른쪽 아래의 빨간 원형 X */
+/* 첨부 사진 삭제: 사진 오른쪽 위의 빨간 원형 X */
 .att-pic{position:relative;width:104px;height:104px}
 .att-pic img{display:block}
-.att button.att-del{position:absolute;right:4px;bottom:4px;width:28px;height:28px;padding:0;display:grid;place-items:center;border-radius:50%;background:var(--err);border-color:var(--err);color:var(--bg)}
+.att button.att-del{position:absolute;right:4px;top:4px;width:28px;height:28px;padding:0;display:grid;place-items:center;border-radius:50%;background:var(--err);border-color:var(--err);color:var(--bg)}
 
 /* 당겨서 모두 읽음 안내 */
 #list,#th-body{overscroll-behavior:none} /* 기본 튕김 대신 당긴 만큼만 올린다 */
