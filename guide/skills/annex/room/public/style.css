@@ -1007,7 +1007,7 @@ body:has(#side.open) #to{display:none}
 
 /* 글 도구 버튼: 이름 줄에 같은 높이로 둔다. 본문은 그 아래라 가리지 않는다 */
 @media(hover:hover) and (min-width:761px){
-  .msg .meta,.msg.marked .meta{min-height:28px;line-height:28px;padding-right:136px}
+  .msg .meta,.msg.marked .meta{padding-right:136px}
   .msg .tools{top:var(--s3);right:var(--s3)}
   .msg .tools button{height:28px;min-height:28px;min-width:28px}
 }
@@ -1020,7 +1020,7 @@ body:has(#side.open) #to{display:none}
 .mm-name{display:flex;align-items:center;min-width:0;flex:1}
 .mm-name>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mm-name .mm-badge{margin-left:var(--s2)}
-#me-menu .mm-name .rn-btn{margin-left:-6px}
+#me-menu .mm-name .rn-btn{margin-left:2px;width:24px;height:24px}
 #me-menu .mm-name .rn{flex:1;min-width:0}
 
 /* 글의 아바타와 이름: 누르면 프로필 */
@@ -1029,3 +1029,15 @@ body:has(#side.open) #to{display:none}
 .msg button.av:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .msg .meta b[data-prof]{cursor:pointer}
 .msg .meta b[data-prof]:hover{text-decoration:underline}
+
+/* 아바타, 이름, 도구가 한 줄: 아바타는 이름 줄 높이(28) */
+.msg .meta{padding-block:var(--s1);line-height:20px;min-height:28px}
+@media(hover:none){.msg .tools{padding-left:40px}}
+/* 좁은 화면(마우스): 윗선에 작은 상자로 띄운다. 이름 줄을 덮지 않는다 */
+@media(hover:hover) and (max-width:760px){
+  .msg.marked .meta{padding-right:0}
+  .msg .tools{top:-22px;right:var(--s2);gap:0;padding:2px;z-index:2;background:var(--card);border:1px solid var(--line);border-radius:calc(var(--r-box) + 2px);opacity:0;pointer-events:none}
+  .msg:hover .tools,.msg:focus-within .tools{opacity:1;pointer-events:auto}
+  .msg .tools button{width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border:0;border-radius:var(--r-box)}
+  .msg .tools .lbl{display:none}
+}
