@@ -233,7 +233,7 @@ let stateOf = {};
 function memberList(ms) {
   stateOf = Object.fromEntries(ms.map((x) => [x.name, x.online]));
   const st = (x) => (x.online === true ? 'on' : x.online === false ? 'off' : undefined);
-  const row = (x) => `<div class="mem ${x.online === false ? 'off' : ''}" data-prof="${esc(x.name)}" role="button" tabindex="0" aria-haspopup="dialog">${Avatar.html(x.name, { size: 24, human: x.types.includes('human'), status: st(x) })}<span>${esc(disp(x.name))}</span>${statusOf[x.name] ? `<small class="stt work" title="${esc(statusOf[x.name].text)}">${esc(statusOf[x.name].text)}</small>` : x.online === false ? '<small class="stt">Offline</small>' : ''}${x.types.includes('human') ? '' : `<button type="button" class="mem-more" data-more="${esc(x.name)}" aria-haspopup="menu" aria-label="More" data-tip="More">${Icon.svg('more', 20)}</button>`}</div>`;
+  const row = (x) => `<div class="mem ${x.online === false ? 'off' : ''}" data-prof="${esc(x.name)}" role="button" tabindex="0" aria-haspopup="dialog">${Avatar.html(x.name, { size: 24, human: x.types.includes('human'), status: st(x) })}<span>${esc(disp(x.name))}</span>${roleName(x.role) ? `<small class="mem-role">${roleName(x.role)}</small>` : ''}${statusOf[x.name] ? `<small class="stt work" title="${esc(statusOf[x.name].text)}">${esc(statusOf[x.name].text)}</small>` : x.online === false ? '<small class="stt">Offline</small>' : ''}${x.types.includes('human') ? '' : `<button type="button" class="mem-more" data-more="${esc(x.name)}" aria-haspopup="menu" aria-label="More" data-tip="More">${Icon.svg('more', 20)}</button>`}</div>`;
   // 내 이름은 보이지 않는다(왼쪽 아래 내 메뉴에서 본다). 다른 사람이 있으면 People 아래에 둔다
   const humans = ms.filter((x) => x.types.includes('human') && x.name.toLowerCase() !== (me.name || '').toLowerCase());
   const by = {};
@@ -975,6 +975,10 @@ async function loadCands() {
 const INV_KINDS = [['claude-code', 'Claude Code'], ['codex', 'Codex'], ['gemini', 'Gemini', true], ['soon', 'Coming soon', true]];
 const invRadios = () => `<div class="inv-kinds" role="radiogroup" aria-label="AI type">${INV_KINDS.map(([v, l, off]) => `<label><input type="radio" name="inv-kind" value="${v}"${off ? ' disabled' : ''}><span>${l}</span></label>`).join('')}</div>`;
 const invInRoom = () => [...members.filter((m) => !m.types.includes('human')).map((m) => ({ name: m.name, tag: 'In this channel' })), ...invites.map((x) => ({ name: x.name, tag: 'Invited' }))];
+const ROLE_NAMES = [['', 'None'], ['do', 'Build'], ['review', 'Review'], ['research', 'Research'], ['oppose', 'Challenge']];
+const roleName = (id) => ROLE_NAMES.find(([v]) => v === id && v)?.[1] || '';
+const setRole = (name, role) => api('/api/roles', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team, name, role }) });
+const invRoles = () => (me.role === 'owner' ? `<div class="inv-sec inv-role-h">Role in this channel</div><div class="inv-kinds inv-roles" role="radiogroup" aria-label="Role in this channel">${ROLE_NAMES.map(([v, l]) => `<label><input type="radio" name="inv-role" value="${v}"${v ? '' : ' checked'}><span>${l}</span></label>`).join('')}</div>` : '');
 const invKind = () => inv.querySelector('input[name="inv-kind"]:checked')?.value;
 // 지금 적은 이름과 고른 종류. 이름과 종류가 다 있어야 추가할 수 있다
 function invPick() {
@@ -1029,7 +1033,7 @@ function invList() {
 function drawInv() {
   const head = `<div class="inv-top"><h2>${invView === 'pick' ? `Invite AI to #${esc(team)}` : 'Invited'}</h2><button type="button" id="inv-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 20)}</button></div>`;
   if (invView === 'pick') {
-    inv.innerHTML = `${head}<div class="inv-to"><input id="inv-q" placeholder="Enter a name for this AI" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="AI name" aria-describedby="inv-err"></div><p id="inv-err" role="alert"></p>${invRadios()}<div id="inv-acct" hidden></div><div id="inv-list" class="inv-scroll"></div><div class="sn-btns inv-foot"><button type="button" id="inv-go" class="sn-save" disabled>Add</button></div>`;
+    inv.innerHTML = `${head}<div class="inv-to"><input id="inv-q" placeholder="Enter a name for this AI" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="AI name" aria-describedby="inv-err"></div><p id="inv-err" role="alert"></p>${invRadios()}${invRoles()}<div id="inv-acct" hidden></div><div id="inv-list" class="inv-scroll"></div><div class="sn-btns inv-foot"><button type="button" id="inv-go" class="sn-save" disabled>Add</button></div>`;
     invList(); $('inv-q').focus();
   } else {
     const joined = (n) => members.some((m) => m.name === n) || invSel.some((x) => x.name === n && x.joined);
@@ -1085,6 +1089,7 @@ inv.addEventListener('click', async (e) => {
   else if (id === 'inv-go' && invPick()) {
     invSel = [invPick()];
     const account = $('inv-acct').hidden ? '' : (inv.querySelector('input[name="inv-acct"]:checked')?.value || '');
+    const role = inv.querySelector('input[name="inv-role"]:checked')?.value || '';
     const go = $('inv-go'); go.disabled = true;
     const J = { 'content-type': 'application/json' };
     try {
@@ -1100,6 +1105,8 @@ inv.addEventListener('click', async (e) => {
       }
     } catch (err) { invMsg = err.message; }
     const added = invSel.filter((x) => x.joined).map((x) => x.name);
+    // 역할은 "추가했어요" 글보다 먼저 정해야 그 글부터 함께 간다
+    if (role) for (const n of added) { try { await setRole(n, role); } catch (err) { invMsg = err.message; } }
     if (added.length) { try { await api(`/api/teams/${team}/messages`, { method: 'POST', headers: J, body: JSON.stringify({ body: `${added.map((n) => '@' + n).join(' ')} ${team} 채널에 추가했어요. 이 채널의 글도 확인하고 답해 주세요.` }) }); } catch {} members = await api(`/api/teams/${team}/members`).catch(() => members); }
     $('mems').innerHTML = memberList(members); invView = 'done'; drawInv();
   }
@@ -1705,6 +1712,7 @@ function openMemMenu(btn) {
   const menu = document.createElement('div'); menu.id = 'mem-menu'; menu.setAttribute('role', 'menu'); menu.dataset.name = name;
   menu.innerHTML = item('msg', 'Message', 'reply') + item('prof', 'Profile', 'at')
     + (owner && m.online === false && m.project ? item('term', 'Open Terminal', 'plus') : '')
+    + (owner ? `<div class="mem-roles" role="group" aria-label="Role in this channel"><small>Role in this channel</small>${ROLE_NAMES.map(([v, l]) => `<button type="button" role="menuitemradio" aria-checked="${(m.role || '') === v}" data-role="${v}">${l}</button>`).join('')}</div>` : '')
     + (owner ? item('out', 'Remove from channel', 'close') + item('del', 'Delete AI', 'trash', 'danger') : '')
     + '<p role="alert"></p>';
   document.body.appendChild(menu);
@@ -1721,6 +1729,7 @@ function openMemMenu(btn) {
     if (act === 'del' && !b.dataset.sure) { b.dataset.sure = '1'; b.querySelector('span').textContent = 'Click again to delete'; return; }
     b.disabled = true;
     try {
+      if (b.dataset.role !== undefined) { await setRole(name, b.dataset.role); closeMemMenu(); return await refresh(); }
       if (act === 'term') { await api('/api/agent-open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) }); note.textContent = 'Check the new Terminal window.'; return; }
       await api(`/api/teams/${team}/members/${name}${act === 'del' ? '?all=1' : ''}`, { method: 'DELETE', headers: { 'content-type': 'application/json' } });
       closeMemMenu(); await refresh();

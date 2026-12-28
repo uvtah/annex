@@ -714,6 +714,13 @@ form.compose button,form.compose a,form.compose input{cursor:pointer}
 #mem-menu button{display:flex;align-items:center;gap:var(--s2);height:var(--ctl);padding:0 var(--s3);border:0;border-radius:var(--r-box);background:none;font-size:var(--fs-2);text-align:left;cursor:pointer}
 #mem-menu button:hover{background:var(--hover)}
 #mem-menu button.danger{color:var(--err)}
+.mem-role{font-size:var(--fs-1);color:var(--dim);white-space:nowrap}
+#mem-menu .mem-roles{display:grid;border-block:1px solid var(--line);padding:var(--s1) 0}
+#mem-menu .mem-roles small{padding:var(--s1) var(--s3);font-size:var(--fs-1);color:var(--dim)}
+#mem-menu .mem-roles button[aria-checked="true"]{color:var(--acc);font-weight:var(--fw-2)}
+.inv-role-h{padding:var(--s3) var(--s4) 0}
+.inv-kinds.inv-roles{grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s1);margin-top:var(--s1)}
+.inv-kinds.inv-roles span{font-size:var(--fs-1)}
 #mem-menu p{margin:0;padding:0 var(--s3);font-size:var(--fs-1);color:var(--dim)}
 #mem-menu p:not(:empty){padding:var(--s2) var(--s3)}
 .inv-how{margin:0;padding:0 var(--s4) var(--s2) var(--s5);font-size:var(--fs-2);color:var(--dim);display:grid;gap:var(--s1);margin-left:var(--s3)}

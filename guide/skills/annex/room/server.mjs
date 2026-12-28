@@ -345,13 +345,22 @@ function agentOf(req) {
   for (const [name, v] of Object.entries(ag)) if (v && v.h === h) return { name };
   return null;
 }
+// 채널마다 AI에게 맡기는 역할. state.roles[채널][AI 이름]. 그 채널의 글을 전달할 때 함께 붙는다
+const ROLES = {
+  do: '실행, 고치고 올리는 담당',
+  review: '검토, 파일은 고치지 않고 확인만',
+  research: '조사, 파일은 고치지 않고 찾아서 알려 주기',
+  oppose: '반대, 파일은 고치지 않고 반론 내기',
+};
+const roleOf = (st, team, name) => st.roles?.[team]?.[name] || '';
 // 이 AI가 속한 방
 const roomsOf = (name) => cached('r:' + name, 1000, async () => (await ownStore()).roomsOf(name));
 async function agentMessages(name, since, only) {
   const out = [];
   for (const t of only || await roomsOf(name)) {
     let ms = []; try { ms = await listMessages(t, 60); } catch { continue; }
-    for (const m of ms) if (m.to === name && m.from !== name && String(m.at) >= since) out.push({ team: t, id: m.id, from: m.from, to: m.to, body: m.body, at: m.at });
+    const role = ROLES[roleOf(readState(), t, name)];
+    for (const m of ms) if (m.to === name && m.from !== name && String(m.at) >= since) out.push({ team: t, id: m.id, from: m.from, to: m.to, body: m.body, at: m.at, ...(role ? { role } : {}) });
   }
   return out.sort((a, b) => (String(a.at) < String(b.at) ? -1 : String(a.at) > String(b.at) ? 1 : String(a.id) < String(b.id) ? -1 : 1));
 }
@@ -485,6 +494,10 @@ async function removeAgent(team, name, all) {
   if (!all && rooms.length === 1) fail('이 채널에만 있는 AI예요. 내보내려면 AI 삭제를 눌러 주세요', 409);
   for (const t of all ? rooms : [team]) await run('remove', [t, name]);
   cache.clear();
+  // 내보낸 채널의 역할은 지운다(다시 넣었을 때 옛 역할이 살아나지 않게)
+  const rs = readState();
+  for (const t of all ? Object.keys(rs.roles || {}) : [team]) delete rs.roles?.[t]?.[name];
+  writeState(rs);
   if (!all) return;
   revokeAgentToken(name);
   for (const x of ['json', 'cursor', 'bridge.log']) fs.rmSync(path.join(AGENT_DIR(), `${name}.${x}`), { force: true });
@@ -696,6 +709,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           for (const n of Object.keys(st.bookmarks || {})) st.bookmarks[n] = st.bookmarks[n].filter((b) => b.team !== t);
           if (st.pins) delete st.pins[t];
           if (st.invites) delete st.invites[t];
+          if (st.roles) delete st.roles[t];
           for (const n of Object.keys(st.reads || {})) delete st.reads[n][t];
           if (st.reactions) delete st.reactions[t];
           writeState(st);
@@ -784,6 +798,19 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           const [t, n] = [rmm[1], rmm[2]];
           if (!NAME_RE.test(t) || !NAME_RE.test(n)) return send(res, 400, { error: '채널이나 이름이 올바르지 않아요' });
           try { await removeAgent(t, n, u.searchParams.get('all') === '1'); } catch (e) { const known = e.code >= 400 && e.code < 600; return send(res, known ? e.code : 500, { error: known ? e.message : '내보내지 못했어요' }); }
+          return send(res, 200, { ok: true });
+        }
+        if (u.pathname === '/api/roles' && req.method === 'POST') {
+          if (me.role !== 'owner') return send(res, 403, { error: '역할은 방 주인만 정할 수 있어요' });
+          if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+          const { team: rt, name: rn, role = '' } = JSON.parse((await readBody(req, 1024)) || '{}');
+          if (!NAME_RE.test(String(rt)) || !NAME_RE.test(String(rn))) return send(res, 400, { error: '채널이나 이름이 올바르지 않아요' });
+          if (role !== '' && !Object.hasOwn(ROLES, role)) return send(res, 400, { error: '없는 역할이에요' });
+          if (!(await listTeams()).includes(rt)) return send(res, 404, { error: '없는 채널이에요' });
+          if (!(await listMembers(rt)).some((m) => m.name === rn && !m.types.includes('human'))) return send(res, 404, { error: '이 채널의 AI가 아니에요' });
+          const st = readState(), room = ((st.roles ||= {})[rt] ||= {});
+          if (role) room[rn] = role; else delete room[rn];
+          writeState(st);
           return send(res, 200, { ok: true });
         }
         if (u.pathname === '/api/accounts' && req.method === 'GET') {
@@ -992,7 +1019,10 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         if (!m) return send(res, 404, { error: 'not found' });
         const team = decodeURIComponent(m[1]);
         if (!NAME_RE.test(team) || !(await listTeams()).includes(team)) return send(res, 404, { error: '없는 채널이에요' });
-        if (m[2] === 'members' && req.method === 'GET') return send(res, 200, await listMembers(team));
+        if (m[2] === 'members' && req.method === 'GET') {
+          const list = await listMembers(team), st = readState();
+          return send(res, 200, list.map((x) => (roleOf(st, team, x.name) ? { ...x, role: roleOf(st, team, x.name) } : x)));
+        }
         if (m[2] === 'messages' && req.method === 'GET') {
           const limit = Math.min(Math.max(parseInt(u.searchParams.get('limit') || '100', 10) || 100, 1), 300);
           return send(res, 200, withGid(await listMessages(team, limit)));

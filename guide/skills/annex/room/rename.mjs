@@ -11,6 +11,7 @@ export function renameState(st, from, to) {
   for (const list of [...Object.values(st.bookmarks || {}), ...Object.values(st.pins || {})]) for (const x of list || []) for (const k of ['from', 'to', 'by']) {
     if (x[k] === from) x[k] = to; else if (Array.isArray(x[k])) x[k] = x[k].map((n) => (n === from ? to : n));
   }
+  for (const room of Object.values(st.roles || {})) if (Object.hasOwn(room, from)) { room[to] = room[from]; delete room[from]; }
   return st;
 }
 // 규칙 파일에서 이름이 들어간 자리만 바꾼다. 고치기 전 파일은 .bak 으로 남긴다

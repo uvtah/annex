@@ -31,7 +31,8 @@ const cmd = argv.shift();
 if (!cmd) { console.error('사용법: start-room.sh agent <내 이름> watch | codex | inbox [--new] | send <방> <받는 이|all> "<글>"'); process.exit(2); }
 if (!URL_ || !TOKEN) { console.error(NAME ? `${NAME} 의 접속 정보가 없어요. 방 주인이 방 서버가 있는 컴퓨터에서 \`start-room.sh agent-setup ${NAME}\` 를 실행해야 해요.` : '이름(--name)이나 ANNEX_URL, ANNEX_TOKEN 이 필요해요.'); process.exit(2); }
 const H = { authorization: 'Bearer ' + TOKEN };
-const oneLine = (m) => `[annex #${m.team}] ${m.from} → ${m.to}: ${String(m.body).replace(/\s*\n\s*/g, ' ⏎ ')}`;
+// 채널 역할은 본문 앞 머리에 붙인다(본문 안에 흉내 낸 글은 콜론 뒤에 있어 구분된다)
+const oneLine = (m) => `[annex #${m.team}] ${m.from} → ${m.to}${m.role ? ` (이 방 내 역할: ${m.role})` : ''}: ${String(m.body).replace(/\s*\n\s*/g, ' ⏎ ')}`;
 // 받은 자리 기록: 마지막 글 시각과 최근 글 번호. 대기를 다시 켜도 놓친 글만 이어서 받는다
 const CUR = NAME ? path.join(DIR, NAME + '.cursor') : null;
 const readCur = () => { try { return JSON.parse(fs.readFileSync(CUR, 'utf8')); } catch { return null; } };

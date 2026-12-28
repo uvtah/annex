@@ -431,6 +431,28 @@ setTimeout(()=>process.exit(0),9000);
       assert.ok((await (await post('/api/join-existing', { team: 'general', name: made })).json()).joined); pass('한글 닉네임으로 새 AI 를 넣으면 내부 이름을 만든다');
       await post('/api/teams/general/messages', { body: '@하늘이 확인'.normalize('NFD') });
       last = (await msgs()).pop(); assert.equal(last.to, made); pass('긴 닉네임이 먼저 맞고, 풀어 쓴 한글(NFD)도 맞춘다');
+      {
+        const role = (team, name, r) => post('/api/roles', { team, name, role: r });
+        const mine = async (team) => (await get(`/api/teams/${team}/members`)).find((m) => m.name === 'fresh')?.role;
+        const line = (text) => execFileSync('node', [path.join(path.dirname(SRV), 'agent.mjs'), '--name', 'fresh', 'inbox'], { env: e2, encoding: 'utf8' }).split('\n').find((l) => l.includes(text));
+        assert.equal((await role('general', 'fresh', 'review')).status, 200);
+        assert.equal((await role('review', 'fresh', 'do')).status, 200);
+        await post('/api/teams/general/messages', { body: '@fresh 역할확인일' });
+        await post('/api/teams/review/messages', { body: '@fresh 역할확인이' });
+        assert.match(line('역할확인일'), /^\[annex #general\] boss → fresh \(이 방 내 역할: 검토, 파일은 고치지 않고 확인만\): /);
+        assert.match(line('역할확인이'), /^\[annex #review\] boss → fresh \(이 방 내 역할: 실행, 고치고 올리는 담당\): /);
+        pass('같은 AI가 채널마다 다른 역할을 받는다');
+        assert.equal(await mine('general'), 'review');
+        await role('general', 'fresh', '');
+        assert.equal(await mine('general'), undefined);
+        assert.match(line('역할확인일'), /→ fresh: /); pass('역할이 없으면 글 모양이 전과 같다');
+        assert.equal((await role('general', 'fresh', 'boss')).status, 400);
+        assert.equal((await role('general', 'boss', 'do')).status, 404);
+        assert.equal((await fetch(b2 + '/api/roles', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 401); pass('없는 역할, 사람, 로그인 없는 요청은 거부');
+        assert.equal((await fetch(b2 + '/api/teams/review/members/fresh', { method: 'DELETE', ...h })).status, 200);
+        await post('/api/join-existing', { team: 'review', name: 'fresh' });
+        assert.equal(await mine('review'), undefined); pass('내보냈다가 다시 넣으면 옛 역할이 남지 않는다');
+      }
       const ft = JSON.parse(fs.readFileSync(path.join(c2, 'agents', 'fresh.json'), 'utf8')).token;
       const sent = await fetch(b2 + '/api/agent/send', { method: 'POST', headers: { authorization: 'Bearer ' + ft, 'content-type': 'application/json' }, body: JSON.stringify({ team: 'general', to: ['하늘이'], body: '@하늘이 봐 줘' }) });
       assert.equal(sent.status, 200); last = (await msgs()).pop(); assert.equal(last.to, made); assert.equal(last.body, `@${made} 봐 줘`); pass('AI 가 닉네임으로 보내도 내부 이름으로 저장한다');
