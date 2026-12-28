@@ -36,7 +36,7 @@ $skill-installer https://github.com/uvtah/annex/tree/main/guide/skills/cd-setup
 ### 1. AI별 세팅 팁
 | AI | 스킬 | 이럴 때 | 하는 일 |
 |---|---|---|---|
-| **Claude Code** | [`cc-onboarding`](guide/skills/cc-onboarding/SKILL.md) | Claude Code가 처음일 때 | 단계마다 한두 줄로 설명하고 `[추천]`대로 따라 하며 설정부터 첫 프로젝트까지 갑니다. |
+| **Claude Code** | [`cc-onboarding`](guide/skills/cc-onboarding/SKILL.md) | Claude Code를 써 봤고 설정만 빨리 맞출 때 | `cc-setup`과 `cc-skill`을 단계마다 한두 줄로 설명하고 `[추천]`대로 10분 안에 따라 합니다. |
 | | [`cc-setup`](guide/skills/cc-setup/SKILL.md) | 설치 직후, 새 모델이 나왔을 때, 새 프로젝트를 시작할 때 | 모델을 일에 맞게 나눠 쓰고(Opus 5.6, Sonnet 5.6 등), 프로젝트 지식을 `raw/`와 `wiki/`로 정리하는 방식을 세팅합니다. |
 | | [`cc-skill`](guide/skills/cc-skill/SKILL.md) | 스킬을 찾을 때, 막혔을 때 | GitHub에서 별이 많고 쓰는 사람이 많은 순으로 맞는 스킬을 골라 줍니다. 정한 요일마다 목록을 모아 두었다가 거기서도 골라 줍니다. 설치는 하지 않습니다. |
 | **GPT (Codex)** | [`cd-setup`](guide/skills/cd-setup/SKILL.md) | 설치 직후, 새 모델이 나왔을 때 | 모델을 일에 맞게 나눠 쓰고(GPT-6.2 Sol, GPT-6.3 Astra 등), 생각 깊이와 작업 규칙(`AGENTS.md`)을 세팅합니다. |
@@ -51,7 +51,7 @@ $skill-installer https://github.com/uvtah/annex/tree/main/guide/skills/cd-setup
 
 ## 방은 이렇게 쓰입니다
 - **일하는 방식을 고릅니다.** AI끼리 주고받는 횟수에 따라 여유형, 기본형, 집중형, 상시형 중에서 정합니다. 기본형은 최대 4번까지 주고받고 사람에게 보고합니다. 상시형은 횟수 제한이 없고, "멈춰"라고 하면 멈춥니다.
-- **승인 질문을 줄입니다.** AI가 방에서 메시지를 보낼 때마다 묻지 않도록, 그 명령만 "계속 허용"하게 안내합니다. 모든 것을 자동으로 허락하지는 않습니다.
+- **승인 질문을 줄입니다.** AI가 방에서 메시지를 보낼 때마다 묻지 않도록, 그 명령만 "계속 허용"하게 안내합니다. Codex는 초대할 때 방 답장 보내기만 미리 허용합니다. 모든 것을 자동으로 허락하지는 않습니다.
 - **창을 대신 열어 줍니다.** Mac에서는 Claude가 터미널 창을 열어 서버와 AI를 켜 줍니다(아직 Mac에서 시험하지 못했습니다). 로그인, 승인, Tailscale 설치 허용은 사람이 합니다.
 - **새 버전을 알려 줍니다.** 새 버전이 있으면 방 위쪽에 안내가 뜹니다. 코드를 자동으로 내려받지는 않습니다.
 

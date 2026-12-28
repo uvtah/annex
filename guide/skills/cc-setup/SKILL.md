@@ -1,6 +1,6 @@
 ---
 name: cc-setup
-description: Claude Code 설정을 처음 하거나 바꾸고 싶을 때, 새 모델이 나왔을 때, 새 프로젝트를 시작할 때. 모델 나눠 쓰기, raw와 wiki로 일하는 프로젝트 지식 폴더, 먼저 제안하는 규칙, GitHub, 휴대폰, 상황 알림을 한 가지씩 물어보고 허락받은 뒤 적용한다. "설정 시작", "모델 점검해 줘", "프로젝트 시작", "지식 폴더 만들어", "이 자료 넣어 줘", "점검해 줘"라고 해도 시작한다.
+description: Claude Code 설정을 처음 하거나 바꾸고 싶을 때, 새 모델이 나왔을 때, 새 프로젝트를 시작할 때. 모델 나눠 쓰기, raw와 wiki로 일하는 프로젝트 지식 폴더, 먼저 제안하는 규칙, GitHub, 상황 알림을 한 가지씩 물어보고 허락받은 뒤 적용한다. "설정 시작", "모델 점검해 줘", "프로젝트 시작", "지식 폴더 만들어", "이 자료 넣어 줘", "점검해 줘"라고 해도 시작한다.
 ---
 
 # 설정 도우미 (cc-setup)
@@ -26,12 +26,12 @@ description: Claude Code 설정을 처음 하거나 바꾸고 싶을 때, 새 �
 
 ### 2. 모델 나눠 쓰기
 - **왜:** 일마다 모델을 나누면 품질은 지키고 사용량은 줄어든다. 본 작업은 Sonnet, 시작 전과 끝내기 전 검토는 Opus, 찾기와 읽기는 Haiku가 맡는다.
-- **지금 상황을 먼저 알린다** (공식 문서 `model-config` 기준, 2026-12-22 확인. 모델은 자주 바뀌므로 최신은 8번 항목으로 다시 확인한다):
+- **지금 상황을 먼저 알린다** (공식 문서 `model-config` 기준, 2026-12-28 확인. 모델은 자주 바뀌므로 최신은 8번 항목으로 다시 확인한다):
   - `sonnet`, `opus`, `haiku`, `fable`, `opusplan`은 **별칭**이다. Anthropic API에서는 `opus`는 Opus 5.6, `sonnet`은 Sonnet 5.6, `haiku`는 Haiku 5.5, `fable`은 Fable 5.2로 해석된다. 새 모델이 나오면 별칭이 따라서 바뀌므로 어느 날 답이나 사용량이 달라질 수 있다.
   - **Opus 5.6과 Sonnet 5.6은 Claude Code v2.1.354 이상**에서 쓴다. `claude --version`을 보고 오래됐으면 업데이트를 안내한다.
-  - 문서에는 Pro, Max, Ultra, Team 계정의 기본 모델이 Opus 5.6으로 적혀 있다(요약으로 읽은 부분이라 실제 기본은 `/model`에서 확인한다). 저장해 둔 Sonnet 4.6 설정은 2026-12-17부터 `sonnet` 별칭(5.6)으로 바뀔 수 있다.
+  - 문서에는 Pro, Max, Ultra, Team 계정의 기본 모델이 Opus 5.6으로 적혀 있다(실제 기본은 `/model`에서 확인한다). 저장해 둔 Sonnet 4.6 설정은 2026-12-17부터 `sonnet` 별칭(5.6)으로 바뀔 수 있다.
   - `sonnet[1m]`, `opus[1m]` 접미사는 이미 5 이상(Opus는 4.7 이상)인 모델에는 효과가 없다.
-  - Bedrock, Vertex, Foundry 같은 다른 제공자에서는 `haiku`가 4.5이고, 지역에 따라 `opus`, `sonnet`도 옛 버전일 수 있다. `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` 같은 변수가 있으면 알리고, 새 모델은 전체 이름으로 고르게 한다.
+  - Bedrock, Vertex, Foundry 같은 다른 제공자에서는 `haiku`가 4.5다. Bedrock은 지역에 따라 `opus`가 옛 버전일 수 있다. `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` 같은 변수가 있으면 알리고, 새 모델은 전체 이름으로 고르게 한다.
   - 바뀌는 게 싫으면 **고정**한다: `model`에 전체 이름을 쓰거나 `ANTHROPIC_DEFAULT_SONNET_MODEL`(`_OPUS_`, `_HAIKU_`) 환경변수를 `env`에 넣는다. 전체 이름은 문서의 별칭 표에서 확인한다(9번 항목).
 - **고르게 한다:** 세 가지를 알리고 고르게 한다. 사용자가 고르지 않으면 1번으로 한다.
   1. **절약형(기본):** 본 작업 `sonnet`, 검토 `opus`, 보조 `haiku`.
