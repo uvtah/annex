@@ -122,17 +122,8 @@ try {
   const pl = await r.json(); assert.match(pl.url, /\/login\?t=[0-9A-Za-z_-]{20,}/); pass('휴대폰 링크 만들기');
   const pj = await login(pl.url); assert.equal(pj.status, 303); assert.ok(pj.cookie.startsWith('annex_s=')); pass('휴대폰 링크로 로그인');
   assert.equal((await login(pl.url)).status === 303, false); pass('휴대폰 링크는 한 번만 쓸 수 있음');
-  // 이모지 반응
-  const rx = (cookie, body) => fetch(base + '/api/reactions', { method: 'POST', ...J(cookie), body: JSON.stringify(body) });
-  r = await fetch(base + '/api/reactions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team, gid: gAll.gid, emoji: '👍' }) }); assert.equal(r.status, 401); pass('로그인 없이 반응 거부');
-  assert.equal((await rx(a.cookie, { team, gid: gAll.gid, emoji: '🤖' })).status, 400); pass('목록에 없는 이모지 거부');
-  assert.equal((await rx(a.cookie, { team, gid: gAll.gid, emoji: '👍' })).status, 200);
-  assert.equal((await rx(a.cookie, { team, gid: gAll.gid, emoji: '❤️' })).status, 200);
-  let rj = await (await fetch(`${base}/api/teams/${team}/reactions`, J(a.cookie))).json();
-  assert.deepEqual(rj[gAll.gid]['👍'], ['liam']); assert.equal(Object.keys(rj[gAll.gid]).length, 2); pass('반응을 달면 이름이 쌓임');
-  await rx(a.cookie, { team, gid: gAll.gid, emoji: '👍' }); await rx(a.cookie, { team, gid: gAll.gid, emoji: '❤️' });
-  rj = await (await fetch(`${base}/api/teams/${team}/reactions`, J(a.cookie))).json();
-  assert.equal(rj[gAll.gid], undefined); pass('같은 반응을 다시 누르면 빠짐');
+  // 이모지 반응은 뺐다: 새로 기록하는 길이 없다
+  r = await fetch(base + '/api/reactions', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, gid: gAll.gid, emoji: '👍' }) }); assert.ok(r.status === 404 || r.status === 405); pass('반응은 기록하지 않는다');
 
   // 내게 온 글 모아 보기(Activity)와 읽음
   sh('send.sh', team, 'alice', 'liam', '--body-file', (() => { const f = path.join(conf, 'q.txt'); fs.writeFileSync(f, '점심은 어떻게 할까요?'); return f; })());
@@ -219,13 +210,6 @@ try {
   r = await fetch(base + '/api/profiles/helperx', { method: 'PUT', ...J(a.cookie), body: JSON.stringify({ account: 'other@example.com\nx', model: 'GPT' }) }); assert.equal(r.status, 200); assert.equal((await r.json()).account, 'other@example.com x'); pass('주인이 프로필을 고친다(줄바꿈 제거)');
   r = await fetch(base + '/api/profiles/bad%20name', { method: 'PUT', ...J(a.cookie), body: JSON.stringify({ account: 'z' }) }); assert.equal(r.status, 400); pass('엉뚱한 이름 프로필 거부');
   // 이모지 반응과 AI 작업 상태
-  const gidR = 'abcdef012345';
-  r = await fetch(base + '/api/reactions', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, gid: gidR, emoji: '👍' }) }); assert.deepEqual(await r.json(), { '👍': ['liam'] }); pass('반응을 단다');
-  r = await fetch(base + '/api/reactions', { method: 'POST', ...J(b.cookie), body: JSON.stringify({ team, gid: gidR, emoji: '👍' }) }); assert.deepEqual((await r.json())['👍'], ['liam', 'alice']); pass('다른 사람 반응이 더해진다');
-  r = await fetch(base + '/api/reactions', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, gid: gidR, emoji: '👍' }) }); assert.deepEqual(await r.json(), { '👍': ['alice'] }); pass('같은 반응을 다시 누르면 뺀다');
-  r = await fetch(base + '/api/reactions', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team, gid: gidR, emoji: '💣' }) }); assert.equal(r.status, 400); pass('정해진 이모지만 받는다');
-  assert.equal(spawnSync('node', [SRV, 'react', team, gidR, '👀', '--as', 'helperx'], { env }).status, 0);
-  r = await fetch(`${base}/api/reactions?team=${team}`, J(a.cookie)); assert.deepEqual((await r.json())[gidR]['👀'], ['helperx']); pass('AI가 CLI로 반응을 단다');
   assert.equal(spawnSync('node', [SRV, 'status', 'set', 'helperx', '리뷰 중'], { env }).status, 0);
   r = await fetch(base + '/api/status', J(b.cookie)); assert.equal((await r.json()).helperx.text, '리뷰 중'); pass('AI 작업 상태가 보인다');
   assert.equal(spawnSync('node', [SRV, 'status', 'clear', 'helperx'], { env }).status, 0);
@@ -236,7 +220,6 @@ try {
   r = await fetch(base + '/api/topics', J(b.cookie)); assert.equal((await r.json())[team], '이 방은 시험용이에요 끝'); pass('모두 주제를 본다');
   r = await fetch(`${base}/api/teams/${team}/export`, J(b.cookie)); assert.equal(r.status, 200); assert.match(r.headers.get('content-disposition'), /attachment; filename="/); assert.match(await r.text(), new RegExp('^# #' + team)); pass('대화를 파일로 내려받는다');
   r = await fetch(`${base}/api/teams/BAD%20NAME/export`, J(b.cookie)); assert.equal(r.status, 400); pass('엉뚱한 방 이름은 내보내기 거부');
-  r = await fetch(base + '/api/reactions', { method: 'POST', ...J(a.cookie), body: JSON.stringify({ team: 'MixedCase', gid: gidR, emoji: '👍' }) }); assert.equal(r.status, 404); pass('대문자가 든 기존 방 이름도 알아본다(없는 방이면 404)');
   r = await fetch(base + '/fonts/ui-latin-1.woff2', J(a.cookie)); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'font/woff2'); assert.match(r.headers.get('cache-control'), /immutable/); pass('글꼴 파일을 길게 보관하도록 내려 줌');
   r = await fetch(`${base}/..%2fserver.mjs`, J(a.cookie)); assert.notEqual(r.status, 200); pass('정적 파일 경로 탈출 거부');
   // ---- AI 창구: 토큰, 한 연결로 여러 방, 보내기, 가져오기 ----

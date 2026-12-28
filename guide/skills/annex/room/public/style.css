@@ -220,7 +220,6 @@ form.compose.drag::after{content:"여기에 놓으면 사진 첨부";position:ab
 #ah p{margin:0 0 12px;font-size:var(--fs-1);color:var(--dim)}
 #ah .actions{display:flex;justify-content:flex-end}
 #ah .actions button{border:1px solid var(--line);background:none;color:var(--ink);border-radius:var(--r-box);padding:6px 14px;cursor:pointer}
-/* 이모지 반응 */
 .emo{display:inline-flex;vertical-align:-4px;line-height:0;margin:0 2px}
 /* 휴대폰으로 열기 */
 #who{display:flex;align-items:center;gap:8px;min-width:0;flex:1;min-height:var(--ctl);border:0;background:none;color:var(--ink);font:inherit;font-size:var(--fs-2);border-radius:var(--r-box);padding:0 6px;margin:0 -6px;cursor:pointer;text-align:left}
@@ -305,12 +304,11 @@ header{align-items:center;min-height:var(--bar);padding:10px var(--s4) 10px;padd
 #live{margin-left:auto;display:inline-flex;align-items:center;gap:8px;height:var(--ctl);padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:var(--fs-1);color:var(--ink);white-space:nowrap}
 #live::before{margin:0;width:8px;height:8px;border-radius:50%}
 #a2hs{margin-right:0}
-/* 글 아래 버튼(반응·답글·북마크): 웹은 아이콘만(올리면 말풍선), 터치·좁은 화면은 아이콘 + 글자 */
+/* 글 아래 버튼(답글·북마크): 웹은 아이콘만(올리면 말풍선), 터치·좁은 화면은 아이콘 + 글자 */
 .tools button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;min-width:32px;padding:0 4px;border-radius:999px}
 .tools .lbl{display:none}
 @media(hover:none),(max-width:760px){.tools button{padding:0 10px 0 6px}.tools .lbl{display:inline;font-size:var(--fs-1)}.tools{gap:var(--s1)}}
 .tools button[aria-pressed="true"]{color:var(--acc)}
-/* 반응: 칩은 네모, 이모지는 픽셀 그림 */
 
 /* ---------- 여백 기준: 왼쪽 메뉴와 같은 규칙(DESIGN.md) ----------
    덩어리(글 한 개)끼리는 위아래 8px(4+4)씩 띄우고, 안쪽 여백은 12/16, 목록 위아래는 12 */
@@ -322,7 +320,6 @@ header{align-items:center;min-height:var(--bar);padding:10px var(--s4) 10px;padd
 .tools button svg{flex:none;display:block}
 .tools .lbl{line-height:20px;display:none}
 @media(hover:none),(max-width:760px){.tools .lbl{display:inline-block}.tools button{padding:0 var(--s4) 0 var(--s3)}}
-.rxs{display:none}
 
 /* ---------- 위계: 상위 버튼만 유리, 글 아래 버튼(Reply, Bookmark)은 평평한 버튼 ---------- */
 .tools button{background:var(--card);border:1px solid var(--line);box-shadow:none;}
@@ -646,17 +643,6 @@ aside .dm{gap:var(--s2)}
 /* 개인 채팅 줄 들여쓰기를 채널 줄(레벨 2)에 맞춘다 */
 aside .dm{padding-left:var(--s4)}
 
-/* 이모지 반응 */
-.rxs{display:flex;flex-wrap:wrap;gap:var(--s1);margin-top:var(--s1)}
-.rx{display:inline-flex;align-items:center;gap:var(--s1);height:28px;padding:0 var(--s2);border:1px solid var(--line);border-radius:var(--r-box);background:var(--card);color:var(--dim);font-size:var(--fs-1);cursor:pointer}
-.rx:hover{background:var(--hover)}
-.rx.on{background:var(--chip);border-color:var(--acc);color:var(--acc);font-weight:var(--fw-2)}
-.rx svg{display:block}
-.rx:focus-visible,#rx-pick button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-#rx-pick{position:fixed;z-index:70;display:flex;gap:var(--s1);padding:var(--s2);border-radius:var(--r-box);background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
-#rx-pick[hidden]{display:none}
-#rx-pick button{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:var(--r-box);background:none;cursor:pointer;padding:0}
-#rx-pick button:hover{background:var(--hover)}
 /* AI 작업 상태 */
 .stt.work{color:var(--ok);max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dm-id .work{color:var(--ok);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -984,9 +970,13 @@ body:has(#side.open) #to{display:none}
 .wk-btns .wk-yes{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:var(--fw-2)}
 .wk-btns .wk-no{color:var(--err)}
 .wk-btns button:disabled{opacity:.4}
-.shimmer{background:linear-gradient(90deg,var(--ink) 30%,var(--line) 50%,var(--ink) 70%) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 1.4s linear infinite}
-@keyframes shimmer{from{background-position:200% 0}to{background-position:0 0}}
-@media(prefers-reduced-motion:reduce){.shimmer{animation:none;background:none;color:var(--dim)}}
+.busy{color:var(--dim);animation:breathe 2s ease-in-out infinite}
+.busy i{font-style:normal;animation:dot 1.2s ease-in-out infinite}
+.busy i:nth-of-type(2){animation-delay:.2s}
+.busy i:nth-of-type(3){animation-delay:.4s}
+@keyframes breathe{50%{opacity:.6}}
+@keyframes dot{0%,100%{opacity:.25}40%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.busy,.busy i{animation:none}}
 /* AI 터미널 보기 */
 #term{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(0,0,0,.6);padding:calc(env(safe-area-inset-top) + var(--s4)) var(--s4) calc(env(safe-area-inset-bottom) + var(--s4))}
 .term-box{display:flex;flex-direction:column;width:min(720px,100%);height:min(560px,100%);overflow:hidden;border:1px solid #333;border-radius:calc(var(--r-box) + var(--s3));background:#000;color:#eee}

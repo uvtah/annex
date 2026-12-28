@@ -172,20 +172,8 @@ function prettyModel(m = '') {
 }
 const profileView = (p, owner) => p ? { account: owner ? p.account : maskAccount(p.account), model: prettyModel(p.model), at: p.at, masked: !owner && !!p.account } : null;
 
-// 이모지 반응과 AI 작업 상태. 둘 다 이 Mac의 state.json에만 둔다
-const REACTS = ['👍', '✅', '👀', '❤️', '🎉', '🙏'];
+// AI 작업 상태. 이 Mac의 state.json에만 둔다
 const STATUS_TTL = 30 * 60 * 1000; // 작업 상태는 30분 안에 새로 알리지 않으면 사라진다
-function toggleReaction(team, gid, emoji, name, only) {
-  const st = readState(); st.reactions = st.reactions || {};
-  const t = st.reactions[team] = st.reactions[team] || {};
-  const g = t[gid] = t[gid] || {}; const list = g[emoji] = g[emoji] || [];
-  const at = list.indexOf(name);
-  if (at >= 0) { if (only !== 'add') list.splice(at, 1); } else if (list.length < 50) list.push(name);
-  if (!list.length) delete g[emoji]; if (!Object.keys(g).length) delete t[gid];
-  const keys = Object.keys(t); if (keys.length > 2000) for (const k of keys.slice(0, keys.length - 2000)) delete t[k];
-  writeState(st);
-  return t[gid] || {};
-}
 function setStatus(name, text) {
   const st = readState(); st.status = st.status || {};
   const v = cleanText(text);
@@ -960,21 +948,6 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           const st = readState(); (st.avatars ||= {})[an] = crypto.randomInt(1, 2 ** 31); writeState(st);
           return send(res, 200, st.avatars);
         }
-        if (u.pathname === '/api/reactions') {
-          const rt = u.searchParams.get('team');
-          if (req.method === 'GET') {
-            if (!NAME_RE.test(String(rt))) return send(res, 400, { error: '채널을 알 수 없어요' });
-            return send(res, 200, readState().reactions?.[rt] || {});
-          }
-          if (req.method === 'POST') {
-            if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
-            const { team: bt, gid, emoji } = JSON.parse((await readBody(req, 4096)) || '{}');
-            if (!NAME_RE.test(String(bt)) || !GID_RE.test(String(gid)) || !REACTS.includes(emoji)) return send(res, 400, { error: '반응을 알 수 없어요' });
-            if (!(await listTeams()).includes(bt)) return send(res, 404, { error: '없는 채널이에요' });
-            return send(res, 200, toggleReaction(bt, gid, emoji, me.name));
-          }
-          return send(res, 405, { error: 'method' });
-        }
         if (u.pathname === '/api/pins') {
           const st = readState(); st.pins = st.pins || {};
           const pt = u.searchParams.get('team');
@@ -1083,11 +1056,6 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
             return send(res, 200, { ok: true, count: mine.length });
           }
           return send(res, 405, { error: 'method' });
-        }
-        const rm = u.pathname.match(/^\/api\/teams\/([^/]+)\/reactions$/);
-        if (rm && req.method === 'GET') {
-          if (!NAME_RE.test(rm[1])) return send(res, 400, { error: 'bad team' });
-          return send(res, 200, (readState().reactions || {})[rm[1]] || {}, { 'cache-control': 'no-store' });
         }
         const ex = u.pathname.match(/^\/api\/teams\/([^/]+)\/export$/);
         if (ex && req.method === 'GET') {
@@ -1221,11 +1189,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const st = readState(); for (const [k, v] of Object.entries(st.profiles || {})) if (!n || k === n) console.log(k, v.account || '-', v.model || '-');
     } else if (sub === 'clear' && n) { const st = readState(); if (st.profiles) { delete st.profiles[n]; writeState(st); } console.log(`${n} 프로필을 지웠어요`);
     } else { console.error('사용법: node server.mjs profile set <이름> --account "<계정>" --model "<모델>" | show [이름] | clear <이름>'); process.exit(2); }
-  } else if (cmd === 'react') {
-    // AI가 글에 반응을 단다: react <방> <글 번호> <이모지> --as <이름>  (이미 달았으면 그대로 둔다)
-    const [tm, gid, emoji] = rest; const as = arg(rest, '--as', '');
-    if (!NAME_RE.test(tm || '') || !GID_RE.test(gid || '') || !REACTS.includes(emoji) || !NAME_RE.test(as)) { console.error('사용법: node server.mjs react <방> <글 번호> <' + REACTS.join('|') + '> --as <내 이름>'); process.exit(2); }
-    toggleReaction(tm, gid, emoji, as, 'add'); console.log(`${as}: ${emoji} 반응을 달았어요`);
   } else if (cmd === 'status') {
     // AI가 지금 하는 일을 한 줄로 알린다: status set <이름> "<하는 일>" / status clear <이름>. 30분 안에 새로 알리지 않으면 사라진다
     const [sub, n, ...txt] = rest;

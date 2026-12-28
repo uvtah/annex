@@ -1,7 +1,7 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 let me = null, team = null, members = [], lastSig = '', query = '';
-let reacts = {}, statusOf = {}, topics = {}, topicEdit = false; // 이모지 반응(글 번호 → 이모지 → 이름들), AI 작업 상태(이름 → {text, at})
+let statusOf = {}, topics = {}, topicEdit = false; // AI 작업 상태(이름 → {text, at})
 let dm = null; // 개인 채팅 보기: { name, tab }. 지금 채널에서 그 사람과 주고받은 글만 모아 본다
 const KIND = { 'claude-code': 'claude', codex: 'codex', gemini: 'gemini', antigravity: 'agy', copilot: 'copilot', opencode: 'opencode' };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -140,15 +140,6 @@ document.addEventListener('click', async (e) => {
   b.classList.add('done'); setTimeout(() => b.classList.remove('done'), 1200);
 });
 
-// 이모지 반응: 글 아래에 이모지마다 누른 사람 수를 보인다. 내가 누른 건 진하게
-function rxHtml(gid) {
-  const g = reacts[gid]; if (!g) return '';
-  const chips = Object.entries(g).filter(([, who]) => who.length).map(([e, who]) => {
-    const mine = who.includes(me.name);
-    return `<button type="button" class="rx ${mine ? 'on' : ''}" data-act="rx" data-gid="${gid}" data-e="${e}" aria-pressed="${mine}" aria-label="${esc(Icon.emojiName(e))} ${who.length}" data-tip="${esc(who.map(disp).join(', '))}">${Icon.emoji(e, 16)}<span>${who.length}</span></button>`;
-  }).join('');
-  return chips ? `<div class="rxs">${chips}</div>` : '';
-}
 function msgHtml(g, { human, names, inList }) {
   const kindOf = (n) => { const m = members.find((x) => x.name === n); if (!m) return ''; if (m.types.includes('human')) return ''; const t = m.types[0] || ''; return KIND[t] || t; };
   const to = /(^|\s)@all(\s|$)/.test(g.body) ? '@all' : g.to.every((x) => x === g.from) ? '메모' : g.to.map((x) => '@' + disp(x)).join(' ');
@@ -160,9 +151,9 @@ function msgHtml(g, { human, names, inList }) {
   const bundle = inList && n ? `<button type="button" class="bundle" data-act="bundle" data-gid="${g.gid}" aria-haspopup="true"><span class="avs">${who.map((w) => Avatar.html(w, { size: 22, human: human.has(w) })).join('')}</span><b>${n} ${n === 1 ? 'reply' : 'replies'}</b><span>· ${hm(g.replies[n - 1].at)}</span>${unread(g) ? '<span class="new">New</span>' : ''}</button>` : '';
   const on = marked(g.gid);
   const draft = inList && g.gid !== openGid && draftAll()[team + '#' + g.gid] ? `<button type="button" class="bundle draft" data-act="reply" data-gid="${g.gid}" aria-haspopup="true">${Icon.svg('pen', 16)}<span>Draft</span></button>` : '';
-  const tools = `<div class="tools"><button type="button" data-act="rxpick" data-gid="${g.gid}" aria-haspopup="true" aria-label="React" data-tip="React">${Icon.svg('smile', 20)}<span class="lbl">React</span></button>${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}" aria-label="Reply" data-tip="Reply">${Icon.svg('reply', 20)}<span class="lbl">Reply</span></button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}" aria-label="Bookmark" data-tip="Bookmark">${Icon.svg(on ? 'bookmarked' : 'bookmark', 20)}<span class="lbl">Bookmark</span></button>${inList ? `<button type="button" data-act="pin" data-gid="${g.gid}" aria-pressed="${isPinned(g.gid)}" aria-label="Pin" data-tip="Pin">${Icon.svg('pin', 20)}<span class="lbl">Pin</span></button>` : ''}</div>`;
+  const tools = `<div class="tools">${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}" aria-label="Reply" data-tip="Reply">${Icon.svg('reply', 20)}<span class="lbl">Reply</span></button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}" aria-label="Bookmark" data-tip="Bookmark">${Icon.svg(on ? 'bookmarked' : 'bookmark', 20)}<span class="lbl">Bookmark</span></button>${inList ? `<button type="button" data-act="pin" data-gid="${g.gid}" aria-pressed="${isPinned(g.gid)}" aria-label="Pin" data-tip="Pin">${Icon.svg('pin', 20)}<span class="lbl">Pin</span></button>` : ''}</div>`;
   return `<div class="msg ${g.from === me.name ? 'me' : ''} ${on ? 'marked' : ''} ${isPinned(g.gid) ? 'pinned' : ''}" data-mid="${g.gid}" tabindex="-1"><button type="button" class="av" data-prof="${esc(g.from)}" aria-label="Profile">${Avatar.html(g.from, { size: 28, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</button>
-      <div class="main"><div class="meta"><b data-prof="${esc(g.from)}">${esc(disp(g.from))}</b>${roleTag(roleOfName(g.from))}${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${rxHtml(g.gid)}${bundle}${draft}</div>${tools}</div>`;
+      <div class="main"><div class="meta"><b data-prof="${esc(g.from)}">${esc(disp(g.from))}</b>${roleTag(roleOfName(g.from))}${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${bundle}${draft}</div>${tools}</div>`;
 }
 const people = () => ({ names: new Set(members.map((x) => x.name)), human: new Set(members.filter((x) => x.types.includes('human')).map((x) => x.name)) });
 
@@ -221,7 +212,7 @@ function render() {
   const { names, human } = people();
   const base = dm ? roots.filter((r) => [r, ...r.replies].some((g) => dmTab(g))) : roots;
   const shown = query ? base.filter((r) => [r, ...r.replies].some((g) => (disp(g.from) + ' ' + g.from + ' ' + toL(g.body) + ' ' + g.body).toLowerCase().includes(query))) : base;
-  const sig = JSON.stringify(shown) + JSON.stringify(dm) + JSON.stringify(reacts) + shown.map((r) => unread(r)) + [...human] + query + JSON.stringify(stateOf) + shown.map((r) => marked(r.gid)) + shown.map((r) => isPinned(r.gid));
+  const sig = JSON.stringify(shown) + JSON.stringify(dm) + shown.map((r) => unread(r)) + [...human] + query + JSON.stringify(stateOf) + shown.map((r) => marked(r.gid)) + shown.map((r) => isPinned(r.gid));
   if (sig + lookSig() === lastSig) return;
   lastSig = sig + lookSig();
   const list = $('list');
@@ -292,7 +283,7 @@ function drawWorking(list) {
   const mine = dm ? list.filter((x) => x.name === dm.name) : list;
   const row = (x) => {
     const who = `${Avatar.html(x.name, { size: 20 })}<span class="dm-n">${esc(disp(x.name))}</span>`;
-    if (x.state !== 'permission') return `<div class="wk">${who}<span class="shimmer">Working…</span></div>`;
+    if (x.state !== 'permission') return `<div class="wk">${who}<span class="busy"><span>Working</span><i>.</i><i>.</i><i>.</i></span></div>`;
     const wait = `${who}<i class="wk-dot"></i><span>Waiting for permission</span>`;
     const where = x.from ? `<small class="wk-ch">Asked from #${esc(x.from)}</small>` : '';
     if (me.role !== 'owner') return `<div class="wk-card"><div class="wk">${wait}</div>${where}</div>`;
@@ -371,7 +362,7 @@ async function refresh() {
   const t = team;
   try {
     // 서버가 답글의 원글을 찾는 범위(300개)와 맞춘다
-    const [ms, msgs, pn, iv, rx, stt, tp] = await Promise.all([api(`/api/teams/${t}/members`), api(`/api/teams/${t}/messages?limit=300`), api(`/api/pins?team=${t}`).catch(() => pins), api(`/api/invites?team=${t}`).catch(() => invites), api(`/api/reactions?team=${t}`).catch(() => reacts), api('/api/status').catch(() => statusOf), api('/api/topics').catch(() => topics)]);
+    const [ms, msgs, pn, iv, stt, tp] = await Promise.all([api(`/api/teams/${t}/members`), api(`/api/teams/${t}/messages?limit=300`), api(`/api/pins?team=${t}`).catch(() => pins), api(`/api/invites?team=${t}`).catch(() => invites), api('/api/status').catch(() => statusOf), api('/api/topics').catch(() => topics)]);
     applySeeds(await api('/api/avatars').catch(() => Avatar.seeds));
     const busyNow = await api(`/api/working?team=${t}`).catch(() => []);
     if (t !== team) return;
@@ -379,7 +370,7 @@ async function refresh() {
     const who = await api('/api/me').catch(() => null);
     if (t !== team) return;
     if (who) setLabels(who.labels || {});
-    members = ms; $('t').placeholder = dm ? 'Message @' + disp(dm.name) : 'Message #' + t; pins = pn; invites = iv; reacts = rx; statusOf = stt; topics = tp; drawPins(); drawTopic();
+    members = ms; $('t').placeholder = dm ? 'Message @' + disp(dm.name) : 'Message #' + t; pins = pn; invites = iv; statusOf = stt; topics = tp; drawPins(); drawTopic();
     $('mems').innerHTML = memberList(ms);
     drawDms(); drawDmBar(); drawUpd(); if (!inv.hidden && invView === 'done') drawInv();
     if (!seen) loadSeen(Math.max(0, ...msgs.map((m) => +new Date(m.at))));
@@ -397,7 +388,7 @@ async function pickTeam(t) {
   dm = null; $('dm-bar').hidden = true;
   closeThread(false);
   showView(null);
-  team = t; pins = []; invites = []; reacts = {}; lastSig = ''; members = []; roots = []; seen = null; known = null; $('announce').textContent = ''; closePick(); MAIN.over = false; drawAtts(); $('err').textContent = ''; showTo();
+  team = t; pins = []; invites = []; lastSig = ''; members = []; roots = []; seen = null; known = null; $('announce').textContent = ''; closePick(); MAIN.over = false; drawAtts(); $('err').textContent = ''; showTo();
   $('title').textContent = '#' + t; $('side').classList.remove('open'); syncHead();
   document.querySelectorAll('.ch').forEach((c) => c.classList.toggle('on', c.dataset.t === t));
   loadMain(); showTo();
@@ -1037,15 +1028,11 @@ function closeThread(back) {
 $('list').addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
-  if (b.dataset.act === 'rx') toggleReact(b.dataset.gid, b.dataset.e);
-  else if (b.dataset.act === 'rxpick') openRxPick(b);
-  else if (b.dataset.act === 'mark') toggleMark(team, b.dataset.gid);
+  if (b.dataset.act === 'mark') toggleMark(team, b.dataset.gid);
   else if (b.dataset.act === 'pin') togglePin(b.dataset.gid);
   else if (b.dataset.act === 'reply' || b.dataset.act === 'bundle') openThread(b.dataset.gid, b.dataset.act);
 });
 $('th-body').addEventListener('click', (e) => {
-  const r = e.target.closest('[data-act="rx"], [data-act="rxpick"]');
-  if (r) { if (r.dataset.act === 'rx') toggleReact(r.dataset.gid, r.dataset.e); else openRxPick(r); return; }
   const b = e.target.closest('[data-act="mark"]');
   if (!b) return;
   toggleMark(team, b.dataset.gid);
@@ -2256,41 +2243,6 @@ $('dm-bar').addEventListener('click', (e) => {
   if (e.target.closest('#dm-prof') && dm) openProfile(dm.name, e.target.closest('#dm-prof'));
 });
 
-// ---------- 이모지 반응 고르기 ----------
-const RX_SET = ['👍', '✅', '👀', '❤️', '🎉', '🙏'];
-const rxp = document.createElement('div'); rxp.id = 'rx-pick'; rxp.hidden = true; rxp.setAttribute('role', 'menu'); rxp.setAttribute('aria-label', 'React'); document.body.appendChild(rxp);
-let rxFrom = null;
-function closeRxPick(back) { rxp.hidden = true; if (back && rxFrom) rxFrom.focus(); rxFrom = null; }
-function openRxPick(btn) {
-  if (!rxp.hidden && rxFrom === btn) return closeRxPick(false);
-  rxFrom = btn; const gid = btn.dataset.gid;
-  rxp.innerHTML = RX_SET.map((e) => `<button type="button" role="menuitem" data-gid="${gid}" data-e="${e}" aria-label="${esc(Icon.emojiName(e))}" data-tip="${esc(Icon.emojiName(e))}">${Icon.emoji(e, 24)}</button>`).join('');
-  rxp.hidden = false;
-  const r = btn.getBoundingClientRect(), w = rxp.offsetWidth, h = rxp.offsetHeight;
-  rxp.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px';
-  rxp.style.top = (r.bottom + h + 8 > innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
-  rxp.firstElementChild.focus();
-}
-rxp.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { closeRxPick(true); toggleReact(b.dataset.gid, b.dataset.e); } });
-rxp.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeRxPick(true); }
-  const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (k) { e.preventDefault(); const bs = [...rxp.children], i = bs.indexOf(document.activeElement); bs[(i + k + bs.length) % bs.length].focus(); }
-});
-document.addEventListener('click', (e) => { if (!rxp.hidden && !e.target.closest('#rx-pick, [data-act="rxpick"]')) closeRxPick(false); });
-async function toggleReact(gid, emoji) {
-  const t = team, was = JSON.parse(JSON.stringify(reacts));
-  // 먼저 화면에 반영하고, 서버가 답하면 서버 값으로 맞춘다
-  const g = reacts[gid] = reacts[gid] || {}; const list = g[emoji] = g[emoji] || [];
-  const at = list.indexOf(me.name); if (at >= 0) list.splice(at, 1); else list.push(me.name);
-  if (!list.length) delete g[emoji]; if (!Object.keys(g).length) delete reacts[gid];
-  lastSig = ''; render(); drawThread();
-  try {
-    const r = await api('/api/reactions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team: t, gid, emoji }) });
-    if (t !== team) return;
-    if (Object.keys(r).length) reacts[gid] = r; else delete reacts[gid];
-  } catch (er) { reacts = was; $('err').textContent = er.message; }
-  lastSig = ''; render(); drawThread();
-}
 
 // 입력줄 빈 곳을 눌러도 글을 쓸 수 있게 한다(바 전체가 입력 영역)
 $('f').addEventListener('click', (e) => { if (!e.target.closest('button, a, input, textarea, #pick')) ta.focus(); });
