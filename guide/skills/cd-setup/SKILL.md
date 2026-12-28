@@ -5,7 +5,7 @@ description: Codex(GPT) 설정을 처음 하거나 바꾸고 싶을 때. 평소 
 
 # Codex 설정 도우미 (cd-setup)
 
-Codex(`cd`)를 일에 맞게 맞춘다. Codex 안에서도, Claude Code 안에서도 쓸 수 있다. 말은 짧고 쉬운 한국어로 한다.
+Codex를 일에 맞게 맞춘다. Codex와 Claude Code 어디서든 쓴다. 짧고 쉬운 한국어로 말한다.
 
 ## 진행 방식
 - **한 번에 한 항목만** 한다. "다음", "건너뛰기"를 받는다.
