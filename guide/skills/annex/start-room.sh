@@ -41,7 +41,7 @@ SRV=$(ls -d "$BASE"/*/skills/annex/room/server.mjs 2>/dev/null | sort -V | tail 
 [ -n "$SRV" ] || { echo "Annex 방 코드를 찾지 못했습니다. Annex 플러그인이 설치되어 있는지 확인하세요." >&2; exit 1; }
 case "${1:-}" in
   status) if [ -n "${2:-}" ]; then exec node "$SRV" "$@"; fi ;;
-  link|revoke|sessions|check-name|profile|react|agent-setup|agent-add|agent-token|agent-revoke) exec node "$SRV" "$@" ;;
+  link|revoke|sessions|check-name|profile|react|agent-setup|agent-add|agent-token|agent-revoke|codex-allow) exec node "$SRV" "$@" ;;
   agent)
     # AI 창에서 쓰는 도우미: start-room.sh agent <내 이름> watch | inbox [--new] | send <방> <받는 이|all> "<글>"
     shift; AN="${1:-}"; [ -n "$AN" ] || { echo "사용법: start-room.sh agent <내 이름> watch|inbox|send ..." >&2; exit 2; }; shift

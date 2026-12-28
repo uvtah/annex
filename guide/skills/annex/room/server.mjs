@@ -4,6 +4,7 @@ import http from 'node:http';
 import { execFile } from 'node:child_process';
 import { detectProfile, accountEmail } from './detect.mjs';
 import { renameState, renameInRules } from './rename.mjs';
+import { allowSend, dropSend } from './codexrules.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -386,6 +387,8 @@ async function addAgent(team, name, type, human, url, account = '') {
   const token = await issueAgentToken(name);
   const acct = account === 'new' ? makeAccount(AI_CMD[type]) : account;
   if (acct) { const st = readState(); (st.accounts ||= {})[name] = acct; writeState(st); }
+  // Codex 는 방에 답할 때마다 승인을 묻는다. 이 AI의 보내기 명령만 미리 허용한다(실패해도 추가는 계속한다)
+  if (type === 'codex') { try { allowSend(name, accountDir(acct)); } catch {} }
   const dir = AGENT_DIR();
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   fs.writeFileSync(path.join(dir, name + '.json'), JSON.stringify({ url, token }), { mode: 0o600 });
@@ -438,6 +441,7 @@ async function renameMember(from, to, me) {
   try { store.rename(from, to, move ? oldFolder : '', move ? newFolder : ''); }
   catch (e) { if (move) fs.renameSync(newFolder, oldFolder); throw e; }
   writeState(renameState(s, from, to));
+  if (!human) { try { const home = accountDir(s.accounts?.[from] || s.accounts?.[to]); if (dropSend(from, home)) allowSend(to, home); } catch {} }
   for (const [a, b] of files) if (fs.existsSync(a)) fs.renameSync(a, b);
   for (const n of human ? Object.keys(s.agents || {}) : [to]) {
     const folder = store.registrationOf(n)?.project;
@@ -461,6 +465,7 @@ async function removeAgent(team, name, all) {
   const s = readState();
   for (const t of Object.keys(s.invites || {})) s.invites[t] = s.invites[t].filter((x) => x.name !== name);
   if (s.profiles) delete s.profiles[name];
+  try { dropSend(name, accountDir(s.accounts?.[name])); } catch {}
   if (s.accounts) delete s.accounts[name];
   writeState(s);
 }
@@ -1083,6 +1088,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     addAgent(team, n, type, human, localUrl(rest)).then(
       (r) => console.log(`${n} 을(를) 방 ${team}에 넣었어요. 새 터미널에서: ${r.command}`),
       (e) => { console.error(e.message); process.exit(2); });
+  } else if (cmd === 'codex-allow') {
+    // 이미 있는 Codex AI 의 보내기 명령을 허용: codex-allow <이름>
+    const n = rest[0] || '';
+    if (!readState().agents?.[n] || !allowSend(n, accountDir(readState().accounts?.[n]))) { console.error('방에서 만든 AI 이름을 입력해주세요'); process.exit(2); }
+    console.log(`${n} 의 방 답장 보내기를 허용했어요. Codex 창을 새로 열면 적용돼요.`);
   } else if (cmd === 'agent-revoke') {
     console.log(revokeAgentToken(rest[0]) ? `${rest[0]} 의 토큰을 지웠어요` : '그 이름의 토큰이 없어요');
   } else if (cmd === 'sessions') {

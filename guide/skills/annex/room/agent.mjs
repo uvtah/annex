@@ -21,9 +21,12 @@ if (NAME) {
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(NAME)) { console.error('이름이 올바르지 않아요'); process.exit(2); }
   try { cfg = JSON.parse(fs.readFileSync(path.join(DIR, NAME + '.json'), 'utf8')); } catch { cfg = {}; }
 }
-const URL_ = (flag('--url', process.env.ANNEX_URL || cfg.url || '') || '').replace(/\/$/, '');
-const TOKEN = flag('--token', process.env.ANNEX_TOKEN || cfg.token || '');
-const NEW = has('--new');
+// send 는 승인 없이 실행되게 허용할 수 있어서, 뒤에 붙은 값으로 접속 주소나 토큰을 바꾸지 못하게 한다(토큰이 밖으로 나가지 않게)
+const SENDING = argv[0] === 'send';
+const opt = (n, d) => (SENDING ? d : flag(n, d));
+const URL_ = (opt('--url', process.env.ANNEX_URL || cfg.url || '') || '').replace(/\/$/, '');
+const TOKEN = opt('--token', process.env.ANNEX_TOKEN || cfg.token || '');
+const NEW = !SENDING && has('--new');
 const cmd = argv.shift();
 if (!cmd) { console.error('사용법: start-room.sh agent <내 이름> watch | codex | inbox [--new] | send <방> <받는 이|all> "<글>"'); process.exit(2); }
 if (!URL_ || !TOKEN) { console.error(NAME ? `${NAME} 의 접속 정보가 없어요. 방 주인이 방 서버가 있는 컴퓨터에서 \`start-room.sh agent-setup ${NAME}\` 를 실행해야 해요.` : '이름(--name)이나 ANNEX_URL, ANNEX_TOKEN 이 필요해요.'); process.exit(2); }

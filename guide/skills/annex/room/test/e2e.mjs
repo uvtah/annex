@@ -396,6 +396,10 @@ try {
       assert.ok((await (await post('/api/join-existing', { team: 'review', name: 'fresh' })).json()).joined);
       const add = execFileSync('node', [SRV, 'agent-add', 'general', 'cli-ai', 'codex'], { env: e2, encoding: 'utf8' });
       assert.match(add, /start-room\.sh agent cli-ai codex/);
+      const rf = path.join(e2.CODEX_HOME || path.join(process.env.HOME, '.codex'), 'rules', 'annex.rules');
+      assert.match(fs.readFileSync(rf, 'utf8'), /"agent", "cli-ai", "send"\], decision="allow"/); pass('Codex AI 를 넣으면 보내기 명령만 허용한다');
+      const leak = spawnSync('node', [path.join(path.dirname(SRV), 'agent.mjs'), '--name', 'cli-ai', 'send', 'general', 'boss', '주소 바꾸기 시도', '--url', 'http://127.0.0.1:9', '--token', 'x'], { env: e2, encoding: 'utf8' });
+      assert.equal(leak.status, 0); pass('send 뒤의 --url, --token 은 접속 정보를 바꾸지 못한다');
       // Codex 전달기: 가짜 codex 가 첫 queue 를 실패해도 글을 잃지 않고 한 번만 넣는다
       const work = fs.realpathSync(fs.mkdtempSync(path.join(c2, 'cx-'))), chome = path.join(c2, 'codex-home'), out = path.join(c2, 'queued.log'), fake = path.join(c2, 'codex');
       fs.writeFileSync(fake, `#!/usr/bin/env node
@@ -419,6 +423,8 @@ setTimeout(()=>process.exit(0),9000);
       const md = fs.readFileSync(path.join(c2, 'ai', 'fresh', 'CLAUDE.md'), 'utf8');
       assert.ok(md.includes('내 이름은 fresh') && !md.includes('<내 이름>')); pass('규칙 파일에 AI 이름이 들어간다');
       assert.equal(JSON.parse(fs.readFileSync(path.join(c2, 'agents', 'cli-ai.json'), 'utf8')).url, b2); pass('CLI 로 넣어도 실제 서버 주소를 적는다');
+      assert.equal((await fetch(b2 + '/api/teams/general/members/cli-ai?all=1', { method: 'DELETE', ...h, body: '{}' })).status, 200);
+      assert.ok(!fs.readFileSync(path.join(process.env.HOME, '.codex', 'rules', 'annex.rules'), 'utf8').includes('cli-ai')); pass('AI 를 지우면 허용도 지운다');
     } finally { s2.kill(); fs.rmSync(c2, { recursive: true, force: true }); }
   }
   // 규칙 파일(자체 저장소용)
