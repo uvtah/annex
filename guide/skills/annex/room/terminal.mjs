@@ -136,12 +136,13 @@ export async function typeLine(folder, text) {
   const press = async (len, keys) => { const p = await run(osa, [...PRESS.flatMap((l) => ['-e', l]), tty, len, keys]); return p.ok ? p.out.trim() : 'denied'; };
   const a = await look();
   if (!a) return 'denied';
-  if (inputOf(a.screen) !== '') return 'busy';
-  const got = await press(a.len, text);
+  // 입력칸의 흐린 추천 글은 읽은 글자만으로는 쓰던 글과 구분되지 않는다. 승인 창만 아니면 그 줄을 지우고(ctrl+u) 보낸다
+  if (inputOf(a.screen) === null) return 'busy';
+  const got = await press(a.len, '\x15' + text);
   if (got !== 'ok') return got;
   // 붙여 넣기로 받아 Enter 가 안 먹었을 때만 한 번 더 누른다. 그사이 승인 창이 떴으면 누르지 않는다
   await new Promise((r) => setTimeout(r, 500));
   const b = await look();
-  if (b && inputOf(b.screen)) await press(b.len, '');
+  if (b && inputOf(b.screen) === text.trim()) await press(b.len, '');
   return 'ok';
 }

@@ -893,7 +893,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           if (!lineOk(text)) return send(res, 400, { error: '한 줄로 500자까지 보낼 수 있어요. !, /, #, & 로 시작할 수는 없어요' });
           const got = await typeLine(path.join(AI_ROOT(), tn), text);
           screens.at = 0;
-          if (got !== 'ok') return send(res, got === 'denied' ? 500 : 409, { error: got === 'denied' ? 'Mac의 시스템 설정, 개인정보 보호 및 보안, 자동화에서 터미널 제어를 허용해 주세요' : '지금은 입력칸이 비어 있지 않거나 보이지 않아요. 잠시 뒤에 다시 보내 주세요' });
+          if (got !== 'ok') return send(res, got === 'denied' ? 500 : 409, { error: got === 'denied' ? 'Mac의 시스템 설정, 개인정보 보호 및 보안, 자동화에서 터미널 제어를 허용해 주세요' : '지금은 입력칸이 보이지 않아요(허락 창이 떠 있을 수 있어요). 잠시 뒤에 다시 보내 주세요' });
           try { fs.appendFileSync(path.join(CONF, 'permissions.log'), JSON.stringify({ at: new Date().toISOString(), by: me.name, ai: tn, typed: text }) + '\n', { mode: 0o600 }); } catch {}
           return send(res, 200, { ok: true });
         }

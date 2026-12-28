@@ -984,8 +984,8 @@ body:has(#side.open) #to{display:none}
 .wk-btns .wk-yes{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:var(--fw-2)}
 .wk-btns .wk-no{color:var(--err)}
 .wk-btns button:disabled{opacity:.4}
-.shimmer{background:linear-gradient(90deg,var(--dim) 40%,var(--ink) 50%,var(--dim) 60%) 0 0/300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 1.8s linear infinite}
-@keyframes shimmer{from{background-position:100% 0}to{background-position:0 0}}
+.shimmer{background:linear-gradient(90deg,var(--ink),var(--line) 50%,var(--ink)) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 1.8s linear infinite}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:0 0}}
 @media(prefers-reduced-motion:reduce){.shimmer{animation:none;background:none;color:var(--dim)}}
 /* AI 터미널 보기 */
 #term{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(0,0,0,.6);padding:calc(env(safe-area-inset-top) + var(--s4)) var(--s4) calc(env(safe-area-inset-bottom) + var(--s4))}
