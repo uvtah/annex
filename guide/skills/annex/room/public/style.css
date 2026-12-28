@@ -696,6 +696,14 @@ form.compose button,form.compose a,form.compose input{cursor:pointer}
 .mm-badge{display:inline-flex;align-items:center;gap:var(--s1)}
 
 /* 초대 진행 상태 */
+.inv-kinds{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin:var(--s3) var(--s4) 0}
+.inv-kinds label{position:relative;display:flex;cursor:pointer}
+.inv-kinds input{position:absolute;opacity:0;pointer-events:none}
+.inv-kinds span{flex:1;display:flex;align-items:center;justify-content:center;height:var(--ctl);border:1px solid var(--line);border-radius:12px;font-size:var(--fs-2)}
+.inv-kinds input:checked+span{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:var(--fw-2)}
+.inv-kinds input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
+.inv-kinds input:disabled+span{opacity:.4;cursor:default}
+#inv #inv-go{flex:1;justify-content:center;height:var(--ctl)}
 .inv-how{margin:0;padding:0 var(--s4) var(--s2) var(--s5);font-size:var(--fs-2);color:var(--dim);display:grid;gap:var(--s1);margin-left:var(--s3)}
 .inv-run{padding:var(--s2) var(--s4);display:grid;gap:var(--s1);font-size:var(--fs-2)}
 .inv-run p{margin:0;font-size:var(--fs-1);color:var(--dim)}

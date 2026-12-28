@@ -923,25 +923,39 @@ async function loadCands() {
   } catch { invCands = []; }
   if (!inv.hidden && invView === 'pick') invList();
 }
-function invChips() {
-  $('inv-chips').innerHTML = invSel.map((x) => `<span class="inv-chip">${Avatar.html(x.name, { size: 18 })}${esc(x.name)}<button type="button" data-rm="${esc(x.name)}" aria-label="Remove ${esc(x.name)}">${Icon.svg('close', 20)}</button></span>`).join('');
-  const go = $('inv-go'); go.disabled = !invSel.length; go.textContent = invSel.length ? `Add ${invSel.length}` : 'Add';
+// 종류 고르기(라디오). Gemini 는 아직 방에 넣을 수 없어 눌리지 않는다
+const INV_KINDS = [['claude-code', 'Claude Code'], ['codex', 'Codex'], ['gemini', 'Gemini', true], ['soon', 'Coming soon', true]];
+const invRadios = () => `<div class="inv-kinds" role="radiogroup" aria-label="AI type">${INV_KINDS.map(([v, l, off]) => `<label><input type="radio" name="inv-kind" value="${v}"${off ? ' disabled' : ''}><span>${l}</span></label>`).join('')}</div>`;
+const invInRoom = () => [...members.filter((m) => !m.types.includes('agmsg-app')).map((m) => ({ name: m.name, tag: 'In this channel' })), ...invites.map((x) => ({ name: x.name, tag: 'Invited' }))];
+const invKind = () => inv.querySelector('input[name="inv-kind"]:checked')?.value;
+// 지금 적은 이름과 고른 종류. 이름과 종류가 다 있어야 추가할 수 있다
+function invPick() {
+  const name = ($('inv-q').value || '').trim(), type = invKind();
+  if (!name || !type || !nameOk(name) || invInRoom().some((x) => x.name === name)) return null;
+  const old = (invCands || []).find((c) => c.name === name);
+  return old ? { name, type: old.type, existing: true } : { name, type, existing: false };
+}
+// 다른 방의 AI 이름이면 그 종류를 골라 두고, 추가 버튼을 켜거나 끈다
+function invSync() {
+  const q = ($('inv-q').value || '').trim(), old = (invCands || []).find((c) => c.name === q);
+  if (old) { const r = inv.querySelector(`input[name="inv-kind"][value="${old.type}"]`); if (r) r.checked = true; }
+  $('inv-go').disabled = !invPick();
 }
 function invList() {
   const q = ($('inv-q').value || '').trim(), ql = q.toLowerCase();
-  const inRoom = [...members.filter((m) => !m.types.includes('agmsg-app')).map((m) => ({ name: m.name, tag: 'In this channel' })), ...invites.map((x) => ({ name: x.name, tag: 'Invited' }))];
-  const taken = new Set([...inRoom.map((x) => x.name), ...invSel.map((x) => x.name)]);
+  const inRoom = invInRoom(), taken = new Set(inRoom.map((x) => x.name));
   const sug = (invCands || []).filter((c) => !taken.has(c.name) && (!ql || c.name.toLowerCase().includes(ql)));
   const row = (n, small, attr) => `<button type="button" class="inv-row" ${attr}>${Avatar.html(n, { size: 28 })}<span class="inv-n">${esc(n)}</span><small>${esc(small)}</small></button>`;
   let h = '';
-  if (q && nameOk(q) && !taken.has(q) && !(invCands || []).some((c) => c.name === q)) h += `<div class="inv-new"><span>New AI <b>${esc(q)}</b></span><button type="button" data-new="claude-code">Claude Code</button><button type="button" data-new="codex">Codex</button></div>`;
-  else if (q && !nameOk(q)) h += '<p class="inv-hint">이름은 영문, 숫자, -, _ 만 쓸 수 있어요</p>';
-  if (sug.length) h += `<div class="inv-sec">From your other rooms</div>${sug.map((c) => row(c.name, KIND_LABEL[c.type], `data-add="${esc(c.name)}" data-type="${c.type}"`)).join('')}`;
+  if (q && !nameOk(q)) h += '<p class="inv-hint">이름은 영문, 숫자, -, _ 만 쓸 수 있어요</p>';
+  else if (q && taken.has(q)) h += '<p class="inv-hint">This AI is already in the channel.</p>';
+  if (sug.length) h += `<div class="inv-sec">From your other rooms</div>${sug.map((c) => row(c.name, KIND_LABEL[c.type], `data-add="${esc(c.name)}"`)).join('')}`;
   else if (invCands === null) h += '<p class="inv-hint">Loading…</p>';
   else if (!q) h += '<p class="inv-hint">A new AI runs in a Terminal on your Mac.</p><ol class="inv-how"><li>Type a name and pick Claude Code or Codex.</li><li>Press Add to get a command.</li><li>Paste it into a new Terminal.</li></ol>';
   const mine = inRoom.filter((x) => !ql || x.name.toLowerCase().includes(ql));
   if (mine.length) h += `<div class="inv-sec">In this channel · ${mine.length}</div>${mine.map((x) => `<div class="inv-row off">${Avatar.html(x.name, { size: 28 })}<span class="inv-n">${esc(x.name)}</span><small>${x.tag}</small></div>`).join('')}`;
   $('inv-list').innerHTML = h;
+  invSync();
 }
 // 요청을 받을 도우미 AI(Claude Code). 이 방에 없으면 다른 방에 있는 Claude Code에게 그 방에서 보낸다
 function invHelper() {
@@ -969,8 +983,8 @@ function invMessage() {
 function drawInv() {
   const head = `<div class="inv-top"><h2>${invView === 'pick' ? `Invite AI to #${esc(team)}` : 'Invited'}</h2><button type="button" id="inv-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 20)}</button></div>`;
   if (invView === 'pick') {
-    inv.innerHTML = `${head}<div class="inv-to"><div id="inv-chips"></div><input id="inv-q" placeholder="Search or type a new AI name" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search AI"></div><div id="inv-list" class="inv-scroll"></div><div class="sn-btns inv-foot"><button type="button" id="inv-cancel">Cancel</button><button type="button" id="inv-go" class="sn-save" disabled>Add</button></div>`;
-    invChips(); invList(); $('inv-q').focus();
+    inv.innerHTML = `${head}<div class="inv-to"><input id="inv-q" placeholder="Enter a name for this AI" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="AI name"></div>${invRadios()}<div id="inv-list" class="inv-scroll"></div><div class="sn-btns inv-foot"><button type="button" id="inv-go" class="sn-save" disabled>Add</button></div>`;
+    invList(); $('inv-q').focus();
   } else {
     const helper = invHelper()?.name;
     const joined = (n) => members.some((m) => m.name === n) || invSel.some((x) => x.name === n && x.joined);
@@ -1006,19 +1020,19 @@ async function openClick(e) {
 function closeInv() { inv.hidden = true; $('inv-open').setAttribute('aria-expanded', 'false'); }
 function openInv() { invSel = []; invCands = null; invView = 'pick'; invMsg = ''; invSent = false; drawInv(); inv.hidden = false; $('inv-open').setAttribute('aria-expanded', 'true'); loadCands(); }
 inv.addEventListener('input', (e) => { if (e.target.id === 'inv-q') invList(); });
+inv.addEventListener('change', (e) => { if (e.target.name === 'inv-kind') invSync(); });
 inv.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeInv(); $('inv-open').focus(); }
-  else if (e.key === 'Enter' && e.target.id === 'inv-q') { e.preventDefault(); const f = $('inv-list').querySelector('[data-add]'); if (f) f.click(); }
+  else if (e.key === 'Enter' && e.target.id === 'inv-q') { e.preventDefault(); if (!$('inv-go').disabled) $('inv-go').click(); }
 });
 inv.addEventListener('click', async (e) => {
   if (await openClick(e)) return;
-  const add = e.target.closest('[data-add]'), nw = e.target.closest('[data-new]'), rm = e.target.closest('[data-rm]'), cp = e.target.closest('[data-cp]'), id = e.target.closest('button')?.id;
-  if (add) { invSel.push({ name: add.dataset.add, type: add.dataset.type, existing: true }); $('inv-q').value = ''; invChips(); invList(); $('inv-q').focus(); }
-  else if (nw) { invSel.push({ name: $('inv-q').value.trim(), type: nw.dataset.new, existing: false }); $('inv-q').value = ''; invChips(); invList(); $('inv-q').focus(); }
+  const add = e.target.closest('[data-add]'), cp = e.target.closest('[data-cp]'), id = e.target.closest('button')?.id;
+  if (add) { $('inv-q').value = add.dataset.add; invList(); $('inv-go').focus(); }
   else if (cp) { try { await navigator.clipboard.writeText(cp.previousElementSibling.textContent); cp.textContent = 'Copied'; } catch {} }
-  else if (rm) { invSel = invSel.filter((x) => x.name !== rm.dataset.rm); invChips(); invList(); }
-  else if (id === 'inv-x' || id === 'inv-cancel' || id === 'inv-done') { closeInv(); $('inv-open').focus(); }
-  else if (id === 'inv-go' && invSel.length) {
+  else if (id === 'inv-x' || id === 'inv-done') { closeInv(); $('inv-open').focus(); }
+  else if (id === 'inv-go' && invPick()) {
+    invSel = [invPick()];
     const go = $('inv-go'); go.disabled = true;
     const J = { 'content-type': 'application/json' };
     try {
