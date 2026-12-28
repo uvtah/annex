@@ -394,10 +394,10 @@ async function addAgent(team, name, type, human, url) {
   const dir = AGENT_DIR();
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   fs.writeFileSync(path.join(dir, name + '.json'), JSON.stringify({ url, token }), { mode: 0o600 });
-  // 감시기를 처음 켜기 전에 온 글도 받도록, 가입한 때를 받은 자리로 적어 둔다
+  // 대기를 처음 켜기 전에 온 글도 받도록, 가입한 때를 받은 자리로 적어 둔다
   fs.writeFileSync(path.join(dir, name + '.cursor'), JSON.stringify({ since: new Date(stamp - 1000).toISOString(), ids: [] }), { mode: 0o600 });
   const shown = folder.startsWith(HOME + path.sep) ? '~' + folder.slice(HOME.length) : folder;
-  return { folder: shown, command: type === 'codex' ? `cd ${shown} && ~/.config/annex/start-room.sh agent ${name} codex` : `cd ${shown} && claude "감시기를 켜 줘"` };
+  return { folder: shown, command: type === 'codex' ? `cd ${shown} && ~/.config/annex/start-room.sh agent ${name} codex` : `cd ${shown} && claude "출근해 줘"` };
 }
 // 방 화면의 "터미널 열기": 이 방에 등록한 AI 의 창만, 정해진 도우미(open-window.sh)로 연다. 글이나 명령은 받지 않는다
 const OPEN_WINDOW = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'open-window.sh');

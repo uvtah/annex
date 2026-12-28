@@ -288,7 +288,7 @@ try {
   r = await fetch(base + '/api/agent/send', { method: 'POST', headers: { ...AH(tokA), 'content-type': 'application/json' }, body: JSON.stringify({ team: 'nope', to: [BGX], body: 'x' }) }); assert.equal(r.status, 404); pass('속하지 않은 방으로는 못 보낸다');
   r = await fetch(base + '/api/agents/token', { method: 'DELETE', ...J(a.cookie), body: JSON.stringify({ name: AGX }) }); assert.equal((await r.json()).revoked, true);
   assert.equal((await fetch(base + '/api/agent/rooms', { headers: AH(tokA) })).status, 401); pass('토큰을 끊으면 즉시 무효');
-  // ---- AI 창 쪽 도우미: agent-setup, start-room.sh agent, 감시기 이어받기, 규칙 파일, 저장소 스위치 ----
+  // ---- AI 창 쪽 도우미: agent-setup, start-room.sh agent, 대기 이어받기, 규칙 파일, 저장소 스위치 ----
   const adir = path.join(conf, 'agents'); const aenv = { ...env, ANNEX_AGENT_DIR: adir };
   const NM = 'wk' + team.slice(-5); sh('join.sh', team, NM, 'claude-code', conf);
   const setupOut = execFileSync('node', [SRV, 'agent-setup', NM, '--port', String(port)], { env: aenv, encoding: 'utf8' });
@@ -304,14 +304,14 @@ try {
   assert.equal(A('inbox', '--new').stdout, ''); pass('같은 글을 두 번 보여 주지 않는다(받은 자리 기억)');
   const sres = A('send', team, 'liam', '답장 시험 ⏎ 둘째 줄'); assert.match(sres.stdout, /보냈어요: liam/); pass('start-room.sh agent send 로 보낸다');
   assert.ok((await (await fetch(`${base}/api/teams/${team}/messages`, J(a.cookie))).json()).some((m) => m.from === NM && m.to === 'liam' && m.body.includes('답장 시험'))); pass('보낸 글이 방에 보인다');
-  // 감시기: 꺼져 있던 동안 온 글을 켜질 때 먼저 내보내고, 켜진 뒤 온 글도 받는다
+  // 대기: 꺼져 있던 동안 온 글을 켜질 때 먼저 내보내고, 켜진 뒤 온 글도 받는다
   await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: `@${NM} 꺼진 동안 온 글` }) });
   const w = spawn('bash', [SR, 'agent', NM, 'watch'], { env: { ...aenv, ANNEX_PLUGIN_CACHE: cache }, stdio: ['ignore', 'pipe', 'ignore'] });
   let wout = ''; w.stdout.on('data', (d) => (wout += d));
   const wuntil = async (re, ms = 15000) => { const end = Date.now() + ms; while (Date.now() < end) { if (re.test(wout)) return true; await new Promise((x) => setTimeout(x, 200)); } return false; };
-  assert.ok(await wuntil(/꺼진 동안 온 글/)); pass('감시기를 켜면 놓친 글부터 내보낸다');
+  assert.ok(await wuntil(/꺼진 동안 온 글/)); pass('대기를 켜면 놓친 글부터 내보낸다');
   await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: `@${NM} 켠 뒤에 온 글` }) });
-  assert.ok(await wuntil(/켠 뒤에 온 글/)); pass('감시기가 켜진 뒤 온 글도 한 줄로 받는다');
+  assert.ok(await wuntil(/켠 뒤에 온 글/)); pass('대기가 켜진 뒤 온 글도 한 줄로 받는다');
   assert.equal((wout.match(/꺼진 동안 온 글/g) || []).length, 1); pass('같은 글이 두 번 나오지 않는다');
   w.kill();
   const noCfg = spawnSync('bash', [SR, 'agent', 'nobody', 'inbox'], { env: { ...aenv, ANNEX_PLUGIN_CACHE: cache }, encoding: 'utf8' }); assert.notEqual(noCfg.status, 0); assert.match(noCfg.stderr, /agent-setup nobody/); pass('접속 정보가 없으면 방 주인이 할 일을 알려 준다');
@@ -332,12 +332,12 @@ try {
       assert.equal((await post('/api/join-existing', { team: 'general', name: 'nobody' })).status, 404); pass('초대하지 않은 이름은 가입시키지 않는다');
       await post('/api/invites', { team: 'general', name: 'fresh', type: 'claude-code' });
       const j = await (await post('/api/join-existing', { team: 'general', name: 'fresh' })).json();
-      assert.ok(j.joined && /&& claude "감시기를 켜 줘"$/.test(j.command)); pass('초대한 새 AI를 바로 가입시키고 켜는 명령을 알려 준다');
+      assert.ok(j.joined && /&& claude "출근해 줘"$/.test(j.command)); pass('초대한 새 AI를 바로 가입시키고 켜는 명령을 알려 준다');
       assert.ok(fs.readFileSync(path.join(c2, 'ai', 'fresh', 'CLAUDE.md'), 'utf8').startsWith('# Annex 방 규칙'));
       assert.equal(fs.statSync(path.join(c2, 'agents', 'fresh.json')).mode & 0o777, 0o600); pass('규칙 파일과 접속 정보(600)를 만든다');
-      await post('/api/teams/general/messages', { body: '@fresh 감시기 켜기 전 글' });
+      await post('/api/teams/general/messages', { body: '@fresh 대기 켜기 전 글' });
       const inbox = spawnSync('node', [path.join(path.dirname(SRV), 'agent.mjs'), '--name', 'fresh', 'inbox', '--new'], { env: e2, encoding: 'utf8' });
-      assert.match(inbox.stdout, /감시기 켜기 전 글/); pass('감시기를 처음 켜기 전에 온 글도 받는다');
+      assert.match(inbox.stdout, /대기 켜기 전 글/); pass('대기를 처음 켜기 전에 온 글도 받는다');
       assert.equal((await fetch(b2 + '/api/agent-open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"fresh"}' })).status, 401); pass('로그인 없이는 터미널을 열 수 없다');
       assert.equal((await post('/api/agent-open', { name: 'nobody' })).status, 404);
       assert.equal((await post('/api/agent-open', { name: '../x' })).status, 400); pass('만들지 않은 이름이나 이상한 이름은 열지 않는다');
@@ -379,7 +379,7 @@ setTimeout(()=>process.exit(0),9000);
   const rtxt = fs.readFileSync(path.join(rdir, 'CLAUDE.md'), 'utf8');
   assert.ok(/start-room\.sh agent <내 이름> watch/.test(rtxt) && /agent <내 이름> send/.test(rtxt) && !/agmsg|monitor/.test(rtxt)); pass('own 규칙 파일: agent watch/send 를 쓰고 agmsg, monitor 는 안 나온다');
   const atxt = fs.readFileSync(path.join(rdir, 'AGENTS.md'), 'utf8');
-  assert.ok(/자동으로 입력된다/.test(atxt) && !/agent <내 이름> watch|Monitor/.test(atxt) && /agent <내 이름> send/.test(atxt)); pass('own 규칙 파일: Codex 용은 감시기를 켜지 않고 send 로 답한다');
+  assert.ok(/자동으로 입력된다/.test(atxt) && !/agent <내 이름> watch|Monitor/.test(atxt) && /agent <내 이름> send/.test(atxt)); pass('own 규칙 파일: Codex 용은 대기를 켜지 않고 send 로 답한다');
   const rold = path.join(conf, 'rules-old'); execFileSync('bash', [MR, '기본', rold, 'boram'], { encoding: 'utf8' });
   assert.match(fs.readFileSync(path.join(rold, 'CLAUDE.md'), 'utf8'), /agmsg send/); pass('기본 규칙 파일은 그대로(agmsg send)');
   // 저장소 스위치

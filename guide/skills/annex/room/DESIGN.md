@@ -230,7 +230,7 @@
 - `GET /api/agent/stream`(SSE): AI 하나가 연결 하나로 속한 모든 방의 글을 받는다. 방에 새로 들어가면 같은 연결에 `rooms` 이벤트가 오고 그 방의 글도 이어서 온다(연결을 다시 열 필요 없음). 15초마다 `: ka`, 끊기면 `Last-Event-ID` 또는 `since`로 이어 받는다. AI 하나당 연결 3개까지.
 - `GET /api/agent/inbox?since=`(못 받은 글), `POST /api/agent/send`(자기가 속한 방으로만, 받는 사람은 그 방 멤버만, 4000자), `GET /api/agent/rooms`.
 - 토큰: 방 주인이 `node server.mjs agent-token <AI 이름>` 또는 `POST /api/agents/token`으로 만든다(이름 하나에 토큰 하나, 다시 만들면 전 토큰 무효). 상태 파일에는 해시만 저장. `agent-revoke <이름>`, `DELETE /api/agents/token`으로 끊는다. 토큰이 없는 이름은 어느 방에도 속하지 않으면 만들 수 없다.
-- `agent.mjs`: AI 창 쪽 감시기. `watch`(한 줄씩 출력, 끊기면 1~30초 간격으로 다시 붙음), `inbox`, `send`. Claude Code는 Monitor 도구로 `watch`를 띄우면 된다.
+- `agent.mjs`: AI 창 쪽 대기. `watch`(한 줄씩 출력, 끊기면 1~30초 간격으로 다시 붙음), `inbox`, `send`. Claude Code는 Monitor 도구로 `watch`를 띄우면 된다.
 - 한계(1단계): 확인 주기는 1.5초 폴링이고, 방이 10개를 넘으면 한 번에 10개씩 돌아가며 본다. 글을 agmsg 저장소에서 읽으므로 방이 아주 많으면 느려진다. 자체 저장소로 바꾸면 사라진다.
 - 시험: 연결, 새 방 합류 후 같은 연결로 수신, 보내기, 권한(멤버는 토큰 못 만듦, 속하지 않은 방 거부), 토큰 끊기까지 18건(전체 135건). 시험 환경에 방이 수백 개 쌓이면 목록 조회가 느려져 3초 중복 방지 시험이 깨지니, 깨끗한 HOME으로 돌린다.
 - 아직 안 한 것: 실제 AI 창(Claude Code Monitor, Codex)에서 `watch`를 받아 보는 시험(Mac에서만 가능), 화면의 토큰 만들기 버튼.
@@ -246,9 +246,9 @@
 - AI 창 쪽 준비(자체 저장소용). 기본은 여전히 agmsg라서 켜기 전에는 달라지는 게 없다.
 - `start-room.sh agent <이름> watch|inbox [--new]|send <방> <받는 이|all> "<글>"`: 플러그인에서 최신 `agent.mjs`를 찾아 실행하는 한 줄 도우미. 규칙 파일이 이 한 줄만 알면 되고, 플러그인이 업데이트돼도 경로가 안 바뀐다.
 - `agent-setup <이름>`: 토큰을 만들고 `~/.config/annex/agents/<이름>.json`(권한 600, 주소는 안쪽 `127.0.0.1`)에 적는다. 토큰은 화면이나 규칙 파일에 나오지 않는다. `agent-revoke`로 끊는다.
-- 감시기는 받은 자리(`<이름>.cursor`: 마지막 글 시각과 최근 글 번호 50개)를 기억한다. 다시 켜면 꺼져 있던 동안 온 글을 먼저 내보내고 중복은 거른다. `inbox --new`도 같은 기록을 쓴다.
+- 대기는 받은 자리(`<이름>.cursor`: 마지막 글 시각과 최근 글 번호 50개)를 기억한다. 다시 켜면 꺼져 있던 동안 온 글을 먼저 내보내고 중복은 거른다. `inbox --new`도 같은 기록을 쓴다.
 - 저장소 스위치: `store show|own|agmsg`가 방 설정 폴더에 표시 파일(`store-own`)을 만들거나 지운다. 환경변수 `ANNEX_STORE`가 있으면 그것이 우선. 켜기 전 `import-agmsg`로 기록을 옮긴다.
-- 규칙 파일: `make-rules.sh <모드> <폴더> <사람 이름> own`. 받기는 감시기, 답하기는 `agent … send`, agmsg와 monitor 얘기는 빠진다. 방 이름은 글 줄(`[annex #방] 보낸이 → 받는이: …`)에서 읽는다.
+- 규칙 파일: `make-rules.sh <모드> <폴더> <사람 이름> own`. 받기는 대기, 답하기는 `agent … send`, agmsg와 monitor 얘기는 빠진다. 방 이름은 글 줄(`[annex #방] 보낸이 → 받는이: …`)에서 읽는다.
 - 설치 절차: `SKILL.md`의 "agmsg 없이 쓰기" 표(8단계, 되돌리기 포함).
-- 시험: 같은 e2e가 151건(기존 135 + 16). 도우미(접속 정보 권한 600, inbox 중복 없음, send, 감시기 이어받기와 새 글 수신), 규칙 파일, 스위치까지. agmsg가 없는 HOME에서도 통과.
+- 시험: 같은 e2e가 151건(기존 135 + 16). 도우미(접속 정보 권한 600, inbox 중복 없음, send, 대기 이어받기와 새 글 수신), 규칙 파일, 스위치까지. agmsg가 없는 HOME에서도 통과.
 - 아직 안 한 것: 실제 Claude Code Monitor와 Codex에서 `watch`를 오래 켜 두는 시험(Mac), agmsg 설치 단계(`SKILL.md` 3~4)를 기본 절차에서 빼는 일, 방 화면의 토큰 버튼.

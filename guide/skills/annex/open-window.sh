@@ -19,9 +19,9 @@ case "${1:-}" in
     if [ -n "${ANNEX_AI_DIR:-}" ]; then DIR="$(printf '%q' "$ANNEX_AI_DIR/$NAME")"; fi
     [ -d "${ANNEX_AI_DIR:-$HOME/ai-room}/$NAME" ] || { echo "${ANNEX_AI_DIR:-$HOME/ai-room}/$NAME 폴더가 없습니다. 먼저 규칙 파일을 만드세요." >&2; exit 1; }
     CMD="cd ${DIR} && ${KIND}"; TITLE="Annex ${KIND} ${NAME}"
-    # agmsg 없이 쓰는 방의 Claude 는 켜자마자 감시기를 켜게 한다
+    # agmsg 없이 쓰는 방의 Claude 는 켜자마자 대기를 켜게 한다
     if [ "$KIND" = claude ] && [ -f "$HOME/.config/annex/room/store-own" ] && [ -f "$HOME/.config/annex/agents/${NAME}.json" ]; then
-      CMD="cd ${DIR} && claude \"감시기를 켜 줘\""
+      CMD="cd ${DIR} && claude \"출근해 줘\""
     fi
     # agmsg 없이 쓰는 방의 Codex 는 전달기와 함께 켠다
     if [ "$KIND" = codex ] && [ -f "$HOME/.config/annex/room/store-own" ] && [ -f "$HOME/.config/annex/agents/${NAME}.json" ]; then

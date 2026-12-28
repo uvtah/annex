@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// AI 창 쪽 감시기. 방 서버의 AI 창구에 붙어서, 이 AI가 속한 모든 방의 글을 한 연결로 받는다.
+// AI 창 쪽 대기. 방 서버의 AI 창구에 붙어서, 이 AI가 속한 모든 방의 글을 한 연결로 받는다.
 // 보통은 start-room.sh 로 부른다:  ~/.config/annex/start-room.sh agent <내 이름> watch | inbox | send <방> <받는 이|all> "<글>"
 //   watch   새 글을 한 줄씩 내보낸다(끊기면 스스로 다시 붙고, 꺼져 있던 동안 온 글은 켜질 때 먼저 내보낸다)
 //   inbox   못 받은 글을 가져온다(--new 는 지난번 이후 것만, --since <ISO 시각>은 그 시각부터)
@@ -29,7 +29,7 @@ if (!cmd) { console.error('사용법: start-room.sh agent <내 이름> watch | c
 if (!URL_ || !TOKEN) { console.error(NAME ? `${NAME} 의 접속 정보가 없어요. 방 주인이 방 서버가 있는 컴퓨터에서 \`start-room.sh agent-setup ${NAME}\` 를 실행해야 해요.` : '이름(--name)이나 ANNEX_URL, ANNEX_TOKEN 이 필요해요.'); process.exit(2); }
 const H = { authorization: 'Bearer ' + TOKEN };
 const oneLine = (m) => `[annex #${m.team}] ${m.from} → ${m.to}: ${String(m.body).replace(/\s*\n\s*/g, ' ⏎ ')}`;
-// 받은 자리 기록: 마지막 글 시각과 최근 글 번호. 감시기를 다시 켜도 놓친 글만 이어서 받는다
+// 받은 자리 기록: 마지막 글 시각과 최근 글 번호. 대기를 다시 켜도 놓친 글만 이어서 받는다
 const CUR = NAME ? path.join(DIR, NAME + '.cursor') : null;
 const readCur = () => { try { return JSON.parse(fs.readFileSync(CUR, 'utf8')); } catch { return null; } };
 const writeCur = (c) => { if (CUR) try { fs.mkdirSync(DIR, { recursive: true, mode: 0o700 }); fs.writeFileSync(CUR + '.tmp', JSON.stringify(c), { mode: 0o600 }); fs.renameSync(CUR + '.tmp', CUR); } catch {} };
