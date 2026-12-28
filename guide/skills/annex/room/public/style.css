@@ -702,6 +702,11 @@ form.compose button,form.compose a,form.compose input{cursor:pointer}
 .inv-cmd{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--s2) var(--s2) var(--s3);background:var(--chip);border-radius:var(--r-md)}
 .inv-cmd code{flex:1;min-width:0;overflow-wrap:anywhere;font-size:var(--fs-1);user-select:all}
 .inv-cmd button{flex:none;justify-content:center;height:32px;padding:0 var(--s4);border:0;border-radius:16px;background:var(--acc);color:var(--accink);font-size:var(--fs-2);cursor:pointer}
+.inv-open{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin:var(--s1) 0;font-size:var(--fs-1);color:var(--dim)}
+.inv-open button{justify-content:center;height:var(--ctl);padding:0 var(--s4);border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink);font-size:var(--fs-2);cursor:pointer}
+.inv-open button:first-child{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:var(--fw-2)}
+.inv-open button[disabled]{opacity:.45;cursor:default}
+#prof .inv-open{padding:0 var(--s4)}
 .inv-steps{list-style:none;margin:0;padding:var(--s2) var(--s4);display:grid;gap:var(--s1)}
 .inv-step{display:flex;align-items:center;gap:var(--s3);min-height:44px}
 .inv-step small{margin-left:auto;font-size:var(--fs-1);color:var(--dim)}

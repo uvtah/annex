@@ -17,7 +17,7 @@ window.I18N_DICT = [
   ['All', '전체'], ['Replies', '받은 답글'], ['Unread', '안 읽음'], ['Questions', '질문 목록'], ['Thread', '스레드'], ['Channel name', '채널 이름'],
   ['Message (@)', '메시지 (@)'], ['New', '새 글'], ['Offline', '접속 안 함'], ['Online', '접속 중'], ['Unknown', '알 수 없음'], ['No members', '멤버가 없어요'],
   ['No channels yet', '아직 채널이 없어요'], ['No channels yet. Create one with +', '아직 채널이 없어요. +로 만들어 보세요'], ['Uploading…', '올리는 중…'], ['No replies yet', '아직 답글이 없어요'],
-  ['New AI', '새 AI'], ['Joined', '들어옴'],
+  ['New AI', '새 AI'], ['Open Terminal', '터미널 열기'], ['Ask {0}', '{0}에게 부탁'], ['Check the new Terminal window.', '새 터미널 창을 확인하세요.'], ['Request sent.', '부탁을 보냈어요.'], ['Joined', '들어옴'],
   ['Invite AI', 'AI 초대'], ['A new AI runs in a Terminal on your Mac.', '새 AI는 Mac의 터미널에서 켜야 답해요.'], ['Type a name and pick Claude Code or Codex.', '이름을 적고 Claude Code나 Codex를 고르세요.'],
   ['Press Add to get a command.', '추가를 누르면 명령을 알려 드려요.'], ['Paste it into a new Terminal.', '그 명령을 새 터미널에 붙여 넣으세요.'],
   ['Paste this into a new Terminal on your Mac.', 'Mac의 새 터미널에 붙여 넣으세요.'], ['First time? Sign in when the browser opens.', '처음이면 브라우저가 열려요. 거기서 로그인하세요.'], ['From your other rooms', '다른 방에서'], ['Loading…', '불러오는 중…'], ['Add', '추가'], ['Theme', '테마'], ['Language', '언어'],

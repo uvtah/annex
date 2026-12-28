@@ -399,6 +399,25 @@ async function addAgent(team, name, type, human, url) {
   const shown = folder.startsWith(HOME + path.sep) ? '~' + folder.slice(HOME.length) : folder;
   return { folder: shown, command: type === 'codex' ? `cd ${shown} && ~/.config/annex/start-room.sh agent ${name} codex` : `cd ${shown} && claude "감시기를 켜 줘"` };
 }
+// 방 화면의 "터미널 열기": 이 방에 등록한 AI 의 창만, 정해진 도우미(open-window.sh)로 연다. 글이나 명령은 받지 않는다
+const OPEN_WINDOW = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'open-window.sh');
+const opened = new Map(), opening = new Set();
+async function openAgentWindow(name) {
+  const fail = (m, code = 400) => { throw Object.assign(new Error(m), { code }); };
+  if (!wantOwn()) fail('agmsg를 쓰는 방에서는 터미널에서 직접 열어 주세요');
+  if (process.platform !== 'darwin' && !process.env.ANNEX_OSASCRIPT) fail('방을 연 컴퓨터가 Mac일 때만 열 수 있어요');
+  const folder = path.join(AI_ROOT(), name);
+  let found = null;
+  for (const t of await listTeams()) found = found || (await listMembers(t)).find((m) => m.name === name && m.project === folder && AI_CMD[m.types?.[0]]);
+  if (!found || !fs.existsSync(path.join(AGENT_DIR(), name + '.json'))) fail('이 방에서 만든 AI가 아니에요', 404);
+  if ((await withPresence([found]))[0].online === true) fail('이미 켜져 있어요', 409);
+  if (opening.has(name) || Date.now() - (opened.get(name) || 0) < 15000) fail('방금 열었어요. 터미널 창을 확인해 주세요', 429);
+  opened.set(name, Date.now()); opening.add(name);
+  try {
+    await new Promise((resolve, reject) => execFile('bash', [OPEN_WINDOW, 'ai', AI_CMD[found.types[0]], name], { timeout: 60000 }, (e) => (e ? reject(e) : resolve())));
+  } catch { opened.delete(name); fail('터미널을 열지 못했어요. Mac의 시스템 설정, 개인정보 보호 및 보안, 자동화에서 터미널 제어를 허용해 주세요', 500); }
+  finally { opening.delete(name); }
+}
 // 채널이 하나도 없으면 방 주인이 처음 들어올 때 general 을 만든다
 async function ensureGeneral(owner) {
   cache.delete('teams');
@@ -649,6 +668,14 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           return send(res, 405, { error: 'method' });
         }
         // 이미 있는 AI(다른 방에 등록된 AI)를 이 방에 바로 넣는다. AI 창이 직접 가입할 때와 같은 join.sh를 같은 폴더로 부른다
+        if (u.pathname === '/api/agent-open' && req.method === 'POST') {
+          if (me.role !== 'owner') return send(res, 403, { error: '터미널은 방 주인만 열 수 있어요' });
+          if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+          const { name: on } = JSON.parse((await readBody(req, 1024)) || '{}');
+          if (!NAME_RE.test(String(on))) return send(res, 400, { error: '이름이 올바르지 않아요' });
+          try { await openAgentWindow(on); } catch (e) { const known = e.code >= 400 && e.code < 600; return send(res, known ? e.code : 500, { error: known ? e.message : '터미널을 열지 못했어요' }); }
+          return send(res, 200, { opened: true });
+        }
         if (u.pathname === '/api/join-existing' && req.method === 'POST') {
           if (me.role !== 'owner') return send(res, 403, { error: 'AI를 넣는 건 방 주인만 할 수 있어요' });
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
