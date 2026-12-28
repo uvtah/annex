@@ -1451,6 +1451,28 @@ function readMsg(e) {
   markRead(item).catch((er) => { readHere.delete(key); drawActivity(); $('err').textContent = `읽음 처리를 못 했어요. ${er.message}`; });
 }
 for (const id of ['list', 'th-body']) for (const type of ['focusin', 'click']) $(id).addEventListener(type, readMsg);
+// 맨 아래에서 아래로 세게 밀면 모두 읽음. 살살 내려 읽는 것과 화면이 저절로 내려가는 것은 세지 않는다
+function readByPush(box) {
+  if (box.scrollHeight - box.scrollTop - box.clientHeight > 8 || query) return;
+  if (box.id === 'list' && !dm) {
+    if (activity?.items.some((x) => x.team === team && isUnread(x)) || roots.some(unread)) { readChannel(team); say('모두 읽음'); }
+    return;
+  }
+  box.querySelectorAll('.msg.is-unread').forEach((m) => readMsg({ target: m }));
+}
+for (const id of ['list', 'th-body']) {
+  const box = $(id);
+  let sum = 0, last = 0, y = 0, at = 0;
+  box.addEventListener('wheel', (e) => {
+    if (e.timeStamp - last > 200 || e.deltaY <= 0) sum = 0;
+    last = e.timeStamp;
+    sum += Math.max(0, e.deltaY * (e.deltaMode === 1 ? 16 : 1));
+    if (sum >= 600) { sum = 0; setTimeout(() => readByPush(box), 120); }
+  }, { passive: true });
+  box.addEventListener('touchstart', (e) => { y = e.touches[0].clientY; at = e.timeStamp; }, { passive: true });
+  // 손가락을 위로 빠르게 튕기면 화면은 아래로 간다. 미끄러짐이 멈출 즈음 맨 아래인지 본다
+  box.addEventListener('touchend', (e) => { if (y - e.changedTouches[0].clientY > 120 && e.timeStamp - at < 350) setTimeout(() => readByPush(box), 500); }, { passive: true });
+}
 const isUnread = (x) => x.unread && !readHere.has(actKey(x));
 const unreadCount = () => activity ? activity.unread - activity.items.filter((x) => x.unread && readHere.has(actKey(x))).length : 0;
 const markRead = (body) => api('/api/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });

@@ -1058,13 +1058,12 @@ aside #chs .ch-row .ch.has-draft{padding-right:68px}
 .bm-item{box-shadow:inset 2px 0 0 var(--saved)}
 :root{--saved:#d99a00}
 
-/* 북마크와 고정은 글 위쪽 색 줄, 안 읽은 글은 왼쪽 빨간 줄. 도구 버튼은 눌러 둔 것도 마우스를 올릴 때만 보인다 */
+/* 북마크, 고정, 안 읽음은 왼쪽 색 줄(안 읽음이 앞선다). 도구 버튼은 눌러 둔 것도 마우스를 올릴 때만 보인다 */
 :root{--pinned:#4a8df6}
-.msg.marked,.msg.pinned,.msg.is-unread{box-shadow:inset var(--bar-l,0px) 0 0 var(--new),inset 0 var(--bar-1,0px) 0 var(--bar-c1,transparent),inset 0 var(--bar-2,0px) 0 var(--bar-c2,transparent)}
-.msg.is-unread{--bar-l:2px}
-.msg.marked{--bar-1:3px;--bar-c1:var(--saved)}
-.msg.pinned{--bar-1:3px;--bar-c1:var(--pinned)}
-.msg.marked.pinned{--bar-2:6px;--bar-c2:var(--saved)}
+.msg.marked{box-shadow:inset 2px 0 0 var(--saved)}
+.msg.pinned{box-shadow:inset 2px 0 0 var(--pinned)}
+.msg.marked.pinned{box-shadow:inset 2px 0 0 var(--pinned),inset 4px 0 0 var(--saved)}
+#list .msg.is-unread,#th-body .msg.is-unread{box-shadow:inset 2px 0 0 var(--new)}
 @media(hover:hover){.msg:not(:hover):not(:focus-visible):not(:has(:focus-visible)) .tools button{opacity:0}}
 @media(hover:hover) and (max-width:760px){.msg:not(:hover):not(:focus-visible):not(:has(:focus-visible)) .tools{opacity:0;pointer-events:none}}
 .ch.has-unread{position:relative;font-weight:var(--fw-2)}
