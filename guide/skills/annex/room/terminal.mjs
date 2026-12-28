@@ -27,12 +27,14 @@ async function ttysOf(folders) {
 // contents 는 AppleScript 가 다른 뜻으로 읽어서 history(지난 글까지)를 받아 끝 300줄만 쓴다
 const SCRIPT = ['on run argv', 'if application "Terminal" is not running then return ""', 'tell application "Terminal"', 'repeat with w in windows', 'repeat with t in tabs of w',
   'if tty of t is (item 1 of argv) then return history of t', 'end repeat', 'end repeat', 'end tell', 'return ""', 'end run'];
+// Codex 는 입력칸을 창 맨 아래에 그려서 사이가 빈 줄로 남는다. 보기에서는 연달은 빈 줄을 한 줄로 줄인다
+export const squeeze = (screen) => String(screen).split(/\r\n|[\r\n]/).map((l) => l.trimEnd()).join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
 export async function readTerminal(folder) {
   const tty = (await ttysOf([folder])).get(folder);
   if (!tty) return { found: false };
   const r = await run(process.env.ANNEX_OSASCRIPT || 'osascript', [...SCRIPT.flatMap((l) => ['-e', l]), tty]);
   if (!r.ok) return { found: true, denied: true };
-  return { found: true, text: r.out.replace(/\s+$/, '').split('\n').slice(-300).join('\n') };
+  return { found: true, text: squeeze(r.out).split('\n').slice(-300).join('\n') };
 }
 
 // 화면 맨 끝이 승인 창이면 { id, text, selected, no } 를 돌려준다. 맨 끝 줄이 승인 창 안내(esc to cancel)가 아니면
