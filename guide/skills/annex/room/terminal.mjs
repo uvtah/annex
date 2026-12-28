@@ -1,6 +1,7 @@
-// 방에서 만든 AI 의 터미널 화면 글자를 읽어 온다. 보기만 하고, 키 입력이나 명령은 보내지 않는다.
+// 방에서 만든 AI 의 터미널 화면 글자를 읽어 온다. 누르는 것은 승인 창에 떠 있는 번호 선택지뿐이고, 글이나 명령은 보내지 않는다.
 // Mac 의 터미널 앱만 된다. AI 폴더에서 돌고 있는 claude, codex 의 tty 를 찾아, 그 tty 를 쓰는 창의 글자를 가져온다
 import { execFile } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 
 const run = (cmd, args) => new Promise((resolve) => execFile(cmd, args, { timeout: 8000, maxBuffer: 4 * 1024 * 1024 }, (e, out) => resolve({ ok: !e, out: String(out || '') })));
@@ -34,24 +35,65 @@ export async function readTerminal(folder) {
   return { found: true, text: r.out.replace(/\s+$/, '').split('\n').slice(-300).join('\n') };
 }
 
-// 화면 끝부분으로 상태를 본다. Claude Code 와 Codex 모두 일하는 동안 아래에 "esc to interrupt" 를 보여 주고,
-// 허락을 물을 때는 질문과 "1. Yes" 선택지를 보여 준다
+// 화면 맨 끝이 승인 창이면 { id, text, selected, no } 를 돌려준다. 맨 끝 줄이 승인 창 안내(esc to cancel)가 아니면
+// AI 가 글로 흉내 낸 것일 수 있어 승인 창으로 보지 않는다
+export function promptOfScreen(screen) {
+  const lines = String(screen).split(/[\r\n]/).map((l) => l.replace(/^\s*│\s?|\s*│\s*$/g, '').trimEnd()).filter((l) => l.trim());
+  if (!/esc to cancel/i.test(lines.at(-1) || '')) return null;
+  let q = -1;
+  for (let i = lines.length - 1; i >= Math.max(0, lines.length - 20); i--) if (/(Do you want to|Would you like to) .*\?/.test(lines[i])) { q = i; break; }
+  if (q < 0) return null;
+  // Codex 는 질문 아래에, Claude Code 는 질문 위(가로줄 아래)에 무엇을 하려는지 적는다
+  const options = [];
+  let first = -1;
+  for (let i = q + 1; i < lines.length; i++) {
+    const m = /^\s*([❯›])?\s*([1-9])\.\s+(.*)$/.exec(lines[i]);
+    if (m) { if (first < 0) first = i; options.push({ n: Number(m[2]), on: !!m[1], label: m[3] }); }
+  }
+  const selected = options.find((o) => o.on), no = options.find((o) => /^No\b/.test(o.label));
+  if (options[0]?.n !== 1 || !/^Yes\b/.test(options[0].label) || !selected || !no) return null;
+  let start = q;
+  for (let i = q - 1; i >= Math.max(0, q - 30); i--) if (/^\s*─{10,}/.test(lines[i])) { start = i + 1; break; }
+  if (/Would you like to/.test(lines[q])) start = q;
+  const text = lines.slice(start, first).filter((l) => !/^\s*[╌─-]{10,}\s*$/.test(l)).join('\n');
+  return { id: crypto.createHash('sha256').update(text).digest('hex').slice(0, 16), text, selected: selected.n, no: no.n, options: options.map((o) => ({ n: o.n, label: o.label })) };
+}
+// 화면 끝부분으로 상태를 본다. Claude Code 와 Codex 모두 일하는 동안 아래에 "esc to interrupt" 를 보여 준다
 export function stateOfScreen(text) {
-  const lines = String(text).split('\n').map((l) => l.trimEnd()).filter(Boolean);
-  const tail = lines.slice(-20).join('\n');
-  if (/(Do you want to|Would you like to) /.test(tail) && /^\W*1\.\s*Yes/m.test(tail)) return 'permission';
+  if (promptOfScreen(text)) return 'permission';
+  const lines = String(text).split(/[\r\n]/).map((l) => l.trimEnd()).filter(Boolean);
   return /esc to interrupt/i.test(lines.slice(-10).join('\n')) ? 'working' : 'idle';
 }
 const TAILS = ['on run argv', 'if application "Terminal" is not running then return ""', 'set out to ""', 'tell application "Terminal"', 'repeat with w in windows',
   'repeat with i from 1 to count of tabs of w', 'set t to tab i of w', 'if argv contains (tty of t) then', 'set h to history of t', 'set p to paragraphs of h', 'set n to count of p', 'set s to n - 60', 'if s < 1 then set s to 1',
   'set out to out & "@@TTY " & (tty of t) & linefeed', 'repeat with k from s to n', 'set out to out & (item k of p) & linefeed', 'end repeat', 'end if', 'end repeat', 'end repeat', 'end tell', 'return out', 'end run'];
-// 폴더 목록 → { 폴더: 'working' | 'permission' | 'idle' }. 화면을 읽지 못한 폴더는 빠진다
+// 폴더 목록 → { 폴더: { state, ask } }. 화면을 읽지 못한 폴더는 빠진다
 export async function terminalStates(folders) {
   const ttys = await ttysOf(folders), out = new Map();
   if (!ttys.size) return out;
   const r = await run(process.env.ANNEX_OSASCRIPT || 'osascript', [...TAILS.flatMap((l) => ['-e', l]), ...ttys.values()]);
   if (!r.ok) return out;
   const screens = new Map(r.out.split('@@TTY ').slice(1).map((b) => [b.slice(0, b.indexOf('\n')), b.slice(b.indexOf('\n') + 1)]));
-  for (const [folder, tty] of ttys) if (screens.has(tty)) out.set(folder, stateOfScreen(screens.get(tty)));
+  for (const [folder, tty] of ttys) if (screens.has(tty)) { const sc = screens.get(tty); out.set(folder, { state: stateOfScreen(sc), ask: promptOfScreen(sc) }); }
   return out;
+}
+
+// 읽은 뒤 화면이 바뀌었으면(길이가 달라졌으면) 누르지 않는다. 같은 osascript 안에서 확인하고 바로 누른다
+const PRESS = ['on run argv', 'tell application "Terminal"', 'repeat with w in windows', 'repeat with i from 1 to count of tabs of w', 'set t to tab i of w', 'if tty of t is (item 1 of argv) then',
+  'set h to history of t', 'if ((count of h) as text) is not (item 2 of argv) then return "changed"', 'do script (item 3 of argv) in t', 'return "ok"', 'end if', 'end repeat', 'end repeat', 'end tell', 'return "gone"', 'end run'];
+const READ = ['on run argv', 'if application "Terminal" is not running then return ""', 'tell application "Terminal"', 'repeat with w in windows', 'repeat with i from 1 to count of tabs of w', 'set t to tab i of w', 'if tty of t is (item 1 of argv) then',
+  'set h to history of t', 'return ((count of h) as text) & linefeed & h', 'end if', 'end repeat', 'end repeat', 'end tell', 'return ""', 'end run'];
+// id 는 사람이 화면에서 본 요청. 지금 떠 있는 것과 같을 때만 누른다. 고른 번호까지 화살표로 옮겨 Enter 를 누른다
+export async function answerPrompt(folder, id, choice) {
+  const tty = (await ttysOf([folder])).get(folder);
+  if (!tty) return 'gone';
+  const osa = process.env.ANNEX_OSASCRIPT || 'osascript';
+  const r = await run(osa, [...READ.flatMap((l) => ['-e', l]), tty]);
+  if (!r.ok) return 'denied';
+  const cut = r.out.indexOf('\n'), ask = promptOfScreen(r.out.slice(cut + 1));
+  if (!ask || ask.id !== id) return 'changed';
+  if (!ask.options.some((o) => o.n === choice)) return 'changed';
+  const keys = (choice > ask.selected ? '\x1b[B' : '\x1b[A').repeat(Math.abs(choice - ask.selected));
+  const p = await run(osa, [...PRESS.flatMap((l) => ['-e', l]), tty, r.out.slice(0, cut), keys]);
+  return p.ok ? p.out.trim() : 'denied';
 }

@@ -4,7 +4,7 @@ import http from 'node:http';
 import { execFile } from 'node:child_process';
 import { detectProfile, accountEmail } from './detect.mjs';
 import { renameState, renameInRules } from './rename.mjs';
-import { readTerminal, terminalStates } from './terminal.mjs';
+import { readTerminal, terminalStates, answerPrompt, promptOfScreen } from './terminal.mjs';
 import { allowSend, dropSend } from './codexrules.mjs';
 import './public/labels.js';
 import crypto from 'node:crypto';
@@ -368,14 +368,16 @@ async function screenStates() {
   if (Date.now() - screens.at > 2000) screens = { at: Date.now(), got: terminalStates(Object.keys(readState().agents || {}).map((n) => path.join(AI_ROOT(), n))).catch(() => new Map()) };
   return screens.got;
 }
-async function workingIn(team) {
+async function workingIn(team, owner) {
   const seen = await screenStates(), out = [];
   for (const { name, types } of await listMembers(team)) {
     if (types.includes('human')) continue;
-    const at = working.get(workKey(team, name)) || 0, fresh = Date.now() - at < WORK_TTL, state = seen.get(path.join(AI_ROOT(), name));
+    const at = working.get(workKey(team, name)) || 0, fresh = Date.now() - at < WORK_TTL, { state, ask } = seen.get(path.join(AI_ROOT(), name)) || {};
     // 마지막으로 글을 받은 채널에만 보여 준다
     const here = (lastTeam.get(name) || team) === team;
-    if (state === 'working' || state === 'permission') { if (here) out.push({ name, state }); continue; }
+    // 승인 요청은 놓치면 AI 가 멈춰 있으므로 그 AI 가 있는 모든 채널에 보여 준다. 요청 내용은 방 주인에게만
+    if (state === 'permission') { out.push({ name, state, ...(owner && ask ? { ask: { id: ask.id, text: ask.text, no: ask.no } } : {}) }); continue; }
+    if (state === 'working') { if (here) out.push({ name, state }); continue; }
     if (state === 'idle' && Date.now() - at >= JUST) { working.delete(workKey(team, name)); continue; }
     if (fresh && agentConns.get(name) > 0) out.push({ name, state: 'working' });
   }
@@ -853,7 +855,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         }
         if (u.pathname === '/api/working' && req.method === 'GET') {
           const wt = String(u.searchParams.get('team') || '');
-          return send(res, 200, NAME_RE.test(wt) && (await listTeams()).includes(wt) ? await workingIn(wt) : []);
+          return send(res, 200, NAME_RE.test(wt) && (await listTeams()).includes(wt) ? await workingIn(wt, me.role === 'owner') : []);
         }
         // AI 터미널 보기: 방 주인만, 방에서 만든 AI 의 창만, 글자를 읽기만 한다
         if (u.pathname === '/api/terminal' && req.method === 'GET') {
@@ -863,7 +865,21 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           const got = await readTerminal(path.join(AI_ROOT(), tn));
           if (!got.found) return send(res, 404, { error: '열려 있는 터미널 창을 찾지 못했어요' });
           if (got.denied) return send(res, 500, { error: 'Mac의 시스템 설정, 개인정보 보호 및 보안, 자동화에서 터미널 제어를 허용해 주세요' });
-          return send(res, 200, { text: got.text }, { 'cache-control': 'no-store' });
+          const ask = promptOfScreen(got.text);
+          return send(res, 200, { text: got.text, ...(ask ? { ask: { id: ask.id, options: ask.options } } : {}) }, { 'cache-control': 'no-store' });
+        }
+        // 승인 요청에 답하기: 방 주인만. 화면에서 본 것과 같은 요청일 때 떠 있는 번호 선택지만 누른다
+        if (u.pathname === '/api/permission' && req.method === 'POST') {
+          if (me.role !== 'owner') return send(res, 403, { error: '승인은 방 주인만 할 수 있어요' });
+          if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+          const { name: pn, id: pid, choice } = JSON.parse((await readBody(req, 1024)) || '{}');
+          if (!NAME_RE.test(String(pn)) || !Object.hasOwn(readState().agents || {}, pn)) return send(res, 404, { error: '이 방에서 만든 AI가 아니에요' });
+          if (!/^[0-9a-f]{16}$/.test(String(pid)) || !Number.isInteger(choice) || choice < 1 || choice > 9) return send(res, 400, { error: '요청이 올바르지 않아요' });
+          const got = await answerPrompt(path.join(AI_ROOT(), pn), pid, choice);
+          screens.at = 0;
+          if (got !== 'ok') return send(res, got === 'denied' ? 500 : 409, { error: got === 'denied' ? 'Mac의 시스템 설정, 개인정보 보호 및 보안, 자동화에서 터미널 제어를 허용해 주세요' : '요청이 바뀌었어요. 다시 확인해 주세요' });
+          try { fs.appendFileSync(path.join(CONF, 'permissions.log'), JSON.stringify({ at: new Date().toISOString(), by: me.name, ai: pn, choice, id: pid }) + '\n', { mode: 0o600 }); } catch {}
+          return send(res, 200, { ok: true });
         }
         if (u.pathname === '/api/agent-open' && req.method === 'POST') {
           if (me.role !== 'owner') return send(res, 403, { error: '터미널은 방 주인만 열 수 있어요' });

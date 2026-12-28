@@ -263,36 +263,65 @@ function drawWorking(list) {
     const who = `${Avatar.html(x.name, { size: 20 })}<span class="dm-n">${esc(disp(x.name))}</span>`;
     if (x.state !== 'permission') return `<div class="wk">${who}<span class="shimmer">Working…</span></div>`;
     const wait = `${who}<i class="wk-dot"></i><span>Waiting for permission</span>`;
-    return me.role === 'owner' ? `<button type="button" class="wk" data-view="${esc(x.name)}">${wait}</button>` : `<div class="wk">${wait}</div>`;
+    if (me.role !== 'owner') return `<div class="wk">${wait}</div>`;
+    const answer = x.ask ? `<pre class="wk-ask">${esc(x.ask.text)}</pre><div class="wk-btns" data-ai="${esc(x.name)}" data-id="${x.ask.id}"><button type="button" class="wk-yes" data-choice="1">Allow once</button><button type="button" class="wk-no" data-choice="${x.ask.no}">Deny</button></div>` : '';
+    return `<button type="button" class="wk" data-view="${esc(x.name)}">${wait}</button>${answer}`;
   };
-  const key = mine.length ? mine.map((x) => x.name + x.state).join() + JSON.stringify(Avatar.seeds) : '';
+  const key = mine.length ? mine.map((x) => x.name + x.state + (x.ask?.id || '')).join() + JSON.stringify(Avatar.seeds) : '';
   for (const id of ['working', 'rworking']) {
     const box = $(id);
     if (box.dataset.key === key) continue;
     box.dataset.key = key; box.hidden = !key; box.innerHTML = mine.map(row).join('');
   }
 }
-for (const id of ['working', 'rworking']) $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) { e.stopPropagation(); openTerm(b.dataset.view); } });
+for (const id of ['working', 'rworking']) $(id).addEventListener('click', async (e) => {
+  const view = e.target.closest('[data-view]'), ans = e.target.closest('[data-choice]');
+  if (view) { e.stopPropagation(); return openTerm(view.dataset.view); }
+  if (!ans) return;
+  e.stopPropagation();
+  const row = ans.parentElement, btns = [...row.querySelectorAll('button')];
+  btns.forEach((b) => { b.disabled = true; });
+  try { await answer(row.dataset.ai, row.dataset.id, +ans.dataset.choice); $('err').textContent = ''; await refresh(); }
+  catch (er) { $('err').textContent = er.message; btns.forEach((b) => { b.disabled = false; }); }
+});
+const answer = (name, id, choice) => api('/api/permission', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, id, choice }) });
 // ---------- AI 터미널 보기(읽기만) ----------
 const term = document.createElement('div'); term.id = 'term'; term.hidden = true; term.setAttribute('role', 'dialog'); term.setAttribute('aria-modal', 'true'); term.setAttribute('aria-label', 'Terminal'); document.body.appendChild(term);
 let termName = '', termTimer = 0;
 function closeTerm() { term.hidden = true; termName = ''; clearTimeout(termTimer); }
 function openTerm(name) {
   termName = name; clearTimeout(termTimer);
-  term.innerHTML = `<div class="term-head"><b class="dm-n">${esc(disp(name))}</b><small>View only</small><button type="button" class="term-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div><p class="term-err" role="alert"></p><pre tabindex="0"></pre>`;
+  term.innerHTML = `<div class="term-head"><b class="dm-n">${esc(disp(name))}</b><small>Choices only</small><button type="button" class="term-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div><p class="term-err" role="alert"></p><pre tabindex="0"></pre><div class="term-ask" hidden></div>`;
   term.hidden = false; term.querySelector('.term-x').focus(); pollTerm(name);
 }
 async function pollTerm(name) {
   const pre = term.querySelector('pre'), err = term.querySelector('.term-err');
   try {
-    const { text } = await api('/api/terminal?name=' + encodeURIComponent(name));
+    const { text, ask } = await api('/api/terminal?name=' + encodeURIComponent(name));
     if (termName !== name) return;
     err.textContent = '';
+    drawTermAsk(ask);
     if (pre.textContent !== text) { const bottom = !pre.textContent || pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40; pre.textContent = text; if (bottom) pre.scrollTop = pre.scrollHeight; }
   } catch (e) { if (termName !== name) return; err.textContent = e.message; }
   clearTimeout(termTimer); termTimer = setTimeout(() => pollTerm(name), 1500);
 }
-term.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.closest('.term-x')) closeTerm(); });
+// 승인 창이 떠 있으면 선택지를 버튼으로 보여 준다. 한 번만 허용하는 것과 거절이 아닌 선택은 두 번 눌러야 한다
+function drawTermAsk(ask) {
+  const box = term.querySelector('.term-ask'), key = ask ? ask.id : '';
+  if (box.dataset.key === key) return;
+  box.dataset.key = key; box.hidden = !ask;
+  box.innerHTML = ask ? ask.options.map((o) => `<button type="button" data-n="${o.n}"${o.n === 1 || /^No\b/.test(o.label) ? '' : ' data-twice'}><b>${o.n}</b><span>${esc(o.label)}</span></button>`).join('') : '';
+}
+term.addEventListener('click', async (e) => {
+  e.stopPropagation();
+  if (e.target.closest('.term-x')) return closeTerm();
+  const b = e.target.closest('.term-ask button'); if (!b) return;
+  if (b.hasAttribute('data-twice') && !b.dataset.sure) { b.dataset.sure = '1'; b.insertAdjacentHTML('beforeend', '<em>Click again to choose</em>'); return; }
+  const box = b.parentElement, btns = [...box.children];
+  btns.forEach((x) => { x.disabled = true; });
+  try { await answer(termName, box.dataset.key, +b.dataset.n); box.hidden = true; }
+  catch (er) { term.querySelector('.term-err').textContent = er.message; box.dataset.key = '-'; }
+});
 term.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeTerm(); } });
 
 async function refresh() {

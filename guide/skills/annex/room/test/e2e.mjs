@@ -475,6 +475,17 @@ setTimeout(()=>process.exit(0),9000);
         const { stateOfScreen } = await import(path.join(path.dirname(SRV), 'terminal.mjs'));
         assert.equal(stateOfScreen(claudeBusy), 'working'); assert.equal(stateOfScreen(codexAsk), 'permission');
         assert.equal(stateOfScreen('Do you want to know more? esc to interrupt\n' + 'x\n'.repeat(30) + '> '), 'idle'); pass('터미널 화면에서 일하는 중, 허락 대기, 쉼을 가린다');
+        const { promptOfScreen } = await import(path.join(path.dirname(SRV), 'terminal.mjs'));
+        const claudeAsk = '⏺ 1 shell command\n' + '─'.repeat(60) + '\n Bash command\n touch made.txt\n Do you want to proceed?\n ❯ 1. Yes\n   2. Yes, and always allow\n   3. Yes, and switch to auto mode\n   4. No\n tab to amend · esc to cancel';
+        const c1 = promptOfScreen(claudeAsk), c2x = promptOfScreen(codexAsk.replace('  2. No', '  2. Yes, and don\'t ask again (p)\n  3. No, and tell Codex what to do differently (esc)'));
+        assert.equal(c1.selected, 1); assert.equal(c1.no, 4); assert.ok(c1.text.includes('touch made.txt') && !c1.text.includes('1 shell command'));
+        assert.equal(c2x.no, 3); assert.deepEqual(c1.options.map((o) => o.n), [1, 2, 3, 4]); assert.ok(c2x.text.includes('$ curl x')); assert.notEqual(c1.id, c2x.id); pass('승인 창에서 요청 내용과 거절 번호를 읽는다');
+        assert.equal(promptOfScreen(claudeAsk + '\n> '), null); assert.equal(promptOfScreen(claudeAsk.replace('4. No', '4. Maybe')), null); pass('화면 끝이 승인 창이 아니면 답하지 않는다');
+        const perm = (body, who = h) => fetch(b2 + '/api/permission', { method: 'POST', ...who, body: JSON.stringify(body) });
+        assert.equal((await fetch(b2 + '/api/permission', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 401);
+        assert.equal((await perm({ name: 'fresh', id: 'x', choice: 1 })).status, 400);
+        assert.equal((await perm({ name: 'nobody', id: '0'.repeat(16), choice: 1 })).status, 404);
+        assert.equal((await perm({ name: 'fresh', id: '0'.repeat(16), choice: 1 })).status, 409); pass('승인은 로그인, 올바른 값, 열린 창이 있어야 한다');
         ac.abort(); await pump;
       }
       const ft = JSON.parse(fs.readFileSync(path.join(c2, 'agents', 'fresh.json'), 'utf8')).token;
