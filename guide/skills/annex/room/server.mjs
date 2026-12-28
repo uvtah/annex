@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process';
 import { detectProfile, accountEmail } from './detect.mjs';
 import { renameState, renameInRules } from './rename.mjs';
 import { allowSend, dropSend } from './codexrules.mjs';
+import './public/labels.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -313,6 +314,30 @@ function tooMany(ip) {
 // ---------- AI 창구 ----------
 // AI 하나가 토큰으로 연결을 하나 열면, 그 AI가 속한 모든 방의 글을 이 연결로 받는다. 방에 새로 들어가도 연결을 다시 열 필요가 없다.
 const AGENT_NAME_OK = (n) => NAME_RE.test(String(n || ''));
+// ---------- 한글 닉네임 ----------
+const labelsOf = () => readState().labels || {};
+const shown = (n) => labelsOf()[n] || n;
+function checkLabel(label, id) {
+  const fail = (m, code = 400) => { throw Object.assign(new Error(m), { code }); };
+  if (!AnnexLabels.valid(label)) fail('닉네임은 빈칸 없이 한글, 영문, 숫자, -, _ 로 32자까지 입력해주세요');
+  if (Object.entries(labelsOf()).some(([k, v]) => k !== id && v.toLowerCase() === label.toLowerCase())) fail('이미 있는 닉네임이에요', 409);
+}
+// 지금 있는 이름들(사람, AI, 초대)
+async function allNames() {
+  const s = readState(), out = [...Object.keys(s.agents || {}), ...s.sessions.map((x) => x.name), ...s.links.map((x) => x.name), ...Object.values(s.invites || {}).flat().map((x) => x.name)];
+  for (const t of await listTeams()) out.push(...(await listMembers(t)).map((m) => m.name));
+  return out;
+}
+// 한글 닉네임으로 새 AI를 초대할 때 내부 이름(codex-2 같은)을 만든다. 지운 AI가 남긴 폴더와 파일도 피한다
+async function newIdFor(type, label) {
+  if (!AI_CMD[type]) throw Object.assign(new Error('Claude Code나 Codex만 고를 수 있어요'), { code: 400 });
+  checkLabel(label, '');
+  const ls = (d) => { try { return fs.readdirSync(d); } catch { return []; } };
+  const taken = new Set([...await allNames(), ...Object.keys(labelsOf()), ...ls(AI_ROOT()), ...ls(AGENT_DIR()).map((f) => f.split('.')[0])].map((n) => String(n).toLowerCase()));
+  let n = 1; while (taken.has(`${AI_CMD[type]}-${n}`)) n += 1;
+  const id = `${AI_CMD[type]}-${n}`, s = readState(); (s.labels ||= {})[id] = label; writeState(s);
+  return id;
+}
 function agentOf(req) {
   const m = /^Bearer (\S{20,200})$/.exec(req.headers.authorization || '');
   if (!m) return null;
@@ -440,6 +465,7 @@ async function renameMember(from, to, me) {
   if (move) fs.renameSync(oldFolder, newFolder);
   try { store.rename(from, to, move ? oldFolder : '', move ? newFolder : ''); }
   catch (e) { if (move) fs.renameSync(newFolder, oldFolder); throw e; }
+  if (s.labels) { delete s.labels[from]; delete s.labels[to]; }
   writeState(renameState(s, from, to));
   if (!human) { try { const home = accountDir(s.accounts?.[from] || s.accounts?.[to]); if (dropSend(from, home)) allowSend(to, home); } catch {} }
   for (const [a, b] of files) if (fs.existsSync(a)) fs.renameSync(a, b);
@@ -467,6 +493,7 @@ async function removeAgent(team, name, all) {
   if (s.profiles) delete s.profiles[name];
   try { dropSend(name, accountDir(s.accounts?.[name])); } catch {}
   if (s.accounts) delete s.accounts[name];
+  if (s.labels) delete s.labels[name];
   writeState(s);
 }
 // general 은 기본 채널이다. 없으면 방 주인이 들어올 때 만든다
@@ -554,7 +581,10 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         }
         if (u.pathname === '/api/agent/send' && req.method === 'POST') {
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
-          const { team: tm, to, body } = JSON.parse((await readBody(req)) || '{}');
+          const { team: tm, to: rawTo, body: rawBody } = JSON.parse((await readBody(req)) || '{}');
+          const labels = labelsOf(), idOf = (n) => Object.keys(labels).find((k) => labels[k] === String(n).normalize('NFC')) || String(n);
+          const to = Array.isArray(rawTo) ? rawTo.map(idOf) : rawTo;
+          const body = typeof rawBody === 'string' ? AnnexLabels.toIds(rawBody, labels) : rawBody;
           if (!NAME_RE.test(String(tm)) || !(await roomsOf(ag.name)).includes(tm)) return send(res, 404, { error: '이 AI가 속한 방이 아니에요' });
           if (typeof body !== 'string' || !body.trim() || body.length > 4000) return send(res, 400, { error: '메시지는 1~4000자여야 합니다' });
           const members = (await listMembers(tm)).map((x) => x.name);
@@ -602,7 +632,21 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
       if (u.pathname.startsWith('/api/')) {
         const me = sessionOf(req);
         if (!me) return send(res, 401, { error: '로그인이 필요합니다' });
-        if (u.pathname === '/api/me') return send(res, 200, { name: me.name, role: me.role });
+        if (u.pathname === '/api/me') return send(res, 200, { name: me.name, role: me.role, ...(Object.keys(labelsOf()).length ? { labels: labelsOf() } : {}) });
+        if ((u.pathname === '/api/label' || u.pathname === '/api/label-id') && req.method === 'POST') {
+          if (me.role !== 'owner') return send(res, 403, { error: '닉네임은 방 주인만 바꿀 수 있어요' });
+          if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+          const b = JSON.parse((await readBody(req, 1024)) || '{}'), label = String(b.label || '').normalize('NFC').trim();
+          try {
+            if (u.pathname === '/api/label-id') return send(res, 200, { id: await newIdFor(String(b.type), label) });
+            const id = String(b.id || '');
+            if (!(await allNames()).includes(id)) return send(res, 404, { error: '없는 이름이에요' });
+            const clear = !label || label === id;
+            if (!clear) checkLabel(label, id);
+            const s = readState(); (s.labels ||= {}); if (clear) delete s.labels[id]; else s.labels[id] = label; writeState(s);
+            return send(res, 200, { id, label: clear ? '' : label });
+          } catch (e) { const known = e.code >= 400 && e.code < 500; return send(res, known ? e.code : 500, { error: known ? e.message : '닉네임을 바꾸지 못했어요' }); }
+        }
         if (u.pathname === '/api/rename' && req.method === 'POST') {
           if (me.role !== 'owner') return send(res, 403, { error: '이름은 방 주인만 바꿀 수 있어요' });
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
@@ -715,7 +759,11 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
             if (!NAME_RE.test(String(bt)) || !NAME_RE.test(String(name))) return send(res, 400, { error: '채널이나 이름이 올바르지 않아요' });
             if (!(await listTeams()).includes(bt)) return send(res, 404, { error: '없는 채널이에요' });
             const fresh = readState(); fresh.invites = fresh.invites || {}; let list = fresh.invites[bt] || [];
-            if (req.method === 'DELETE') list = list.filter((x) => x.name !== name);
+            if (req.method === 'DELETE') {
+              list = list.filter((x) => x.name !== name);
+              // 아직 가입하지 않은 AI 의 초대를 취소하면 닉네임도 지운다
+              if (fresh.labels?.[name] && !fresh.agents?.[name]) delete fresh.labels[name];
+            }
             else {
               if (!['claude-code', 'codex'].includes(type)) return send(res, 400, { error: 'Claude Code나 Codex만 고를 수 있어요' });
               if ((await listMembers(bt)).some((m) => m.name === name)) return send(res, 400, { error: '이미 채널에 있는 이름이에요' });
@@ -936,7 +984,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           if (!NAME_RE.test(et)) return send(res, 400, { error: '채널 이름이 올바르지 않아요' });
           if (!(await listTeams()).includes(et)) return send(res, 404, { error: '없는 채널이에요' });
           const groups = groupMessages(await listMessages(et, 5000));
-          const md = [`# #${et}`, '', `내보낸 날: ${new Date().toISOString().slice(0, 10)} · 글 ${groups.length}개 · 사진 파일은 들어 있지 않아요`, ''].concat(groups.map((g) => `### ${g.from} → ${[...new Set(g.to)].map((x) => '@' + x).join(' ')} · ${g.at}\n\n${String(g.body).trim()}\n`)).join('\n');
+          const md = [`# #${et}`, '', `내보낸 날: ${new Date().toISOString().slice(0, 10)} · 글 ${groups.length}개 · 사진 파일은 들어 있지 않아요`, ''].concat(groups.map((g) => `### ${shown(g.from)} → ${[...new Set(g.to)].map((x) => '@' + shown(x)).join(' ')} · ${g.at}\n\n${String(AnnexLabels.toLabels(g.body, labelsOf())).trim()}\n`)).join('\n');
           res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8', 'content-disposition': `attachment; filename="${et}-${new Date().toISOString().slice(0, 10)}.md"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
           return res.end(md);
         }
@@ -952,7 +1000,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         if (m[2] === 'messages' && req.method === 'POST') {
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
           const { body: raw, reply_to, images } = JSON.parse((await readBody(req)) || '{}');
-          const body = raw;
+          const body = typeof raw === 'string' ? AnnexLabels.toIds(raw, labelsOf()) : raw;
           if (typeof body !== 'string' || !body.trim() || body.length > 4000) return send(res, 400, { error: '메시지는 1~4000자여야 합니다' });
           const members = await run('api', ['get', 'teams', team, 'members']).then(jsonl);
           const mine = members.find((x) => x.name === me.name);
