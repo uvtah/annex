@@ -1154,3 +1154,16 @@ form.compose:has(#atts:not([hidden])){height:auto;max-height:none}
 #rpick button{display:flex;justify-content:space-between;gap:var(--s2);flex:none;min-height:var(--ctl);align-items:center;padding:0 var(--s4);border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;text-align:left}
 #rpick button:hover{background:var(--hover)}
 #rpick small{color:var(--dim)}
+/* 글 목록 오른쪽 스크롤 막대를 늘 보이게 */
+#list,#th-body{overflow-y:scroll}
+#list::-webkit-scrollbar,#th-body::-webkit-scrollbar{width:8px}
+#list::-webkit-scrollbar-track,#th-body::-webkit-scrollbar-track{background:transparent}
+#list::-webkit-scrollbar-thumb,#th-body::-webkit-scrollbar-thumb{background:var(--line);border-radius:999px}
+#list::-webkit-scrollbar-thumb:hover,#th-body::-webkit-scrollbar-thumb:hover{background:var(--dim)}
+@supports not selector(::-webkit-scrollbar){#list,#th-body{scrollbar-width:thin;scrollbar-color:var(--line) transparent}}
+/* 키보드가 올라온 동안에는 아래 안전 여백을 뺀다 */
+#thread.kb #rf .row.pill{height:var(--bar);min-height:var(--bar);padding-bottom:14px}
+/* 여럿이 일할 때 줄 사이에 선 */
+.working{row-gap:0}
+.working>.wk{justify-self:stretch;min-height:32px}
+.working>.wk+.wk{border-top:1px solid var(--line)}

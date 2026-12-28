@@ -707,6 +707,17 @@ rpick.addEventListener('click', (e) => {
 $('rt').addEventListener('input', () => { if ($('rt').value && rTyped()) openReplyPick(); else closeReplyPick(); });
 $('rt').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !rpick.hidden) { e.preventDefault(); e.stopPropagation(); closeReplyPick(); } });
 document.addEventListener('click', (e) => { if (!rpick.hidden && !rpick.contains(e.target) && !rAt.contains(e.target) && e.target !== $('rt')) closeReplyPick(); });
+// 휴대폰 키보드는 화면을 줄이지 않고 덮는다. 스레드를 보이는 높이에 맞춰 첫 글이 가려지지 않게 한다
+function fitThread() {
+  const vv = window.visualViewport, box = $('thread');
+  const up = !!vv && matchMedia('(max-width:760px)').matches && innerHeight - vv.height > 120;
+  const opened = up && !box.classList.contains('kb');
+  box.classList.toggle('kb', up);
+  Object.assign(box.style, up ? { top: `${vv.offsetTop}px`, height: `${vv.height}px`, bottom: 'auto' } : { top: '', height: '', bottom: '' });
+  if (opened) $('th-body').scrollTop = 0;
+}
+window.visualViewport?.addEventListener('resize', fitThread);
+window.visualViewport?.addEventListener('scroll', fitThread);
 let sending = false;
 $('f').onsubmit = async (e) => {
   e.preventDefault();
