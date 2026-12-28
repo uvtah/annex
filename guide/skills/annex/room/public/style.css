@@ -706,7 +706,7 @@ form.compose button,form.compose a,form.compose input{cursor:pointer}
 .inv-kinds input:checked+span{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:var(--fw-2)}
 .inv-kinds input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
 .inv-kinds input:disabled+span{opacity:.4;cursor:default}
-#inv #inv-go{flex:1;justify-content:center;height:var(--ctl)}
+#inv #inv-go,#inv #inv-done{flex:1;justify-content:center;height:var(--ctl)}
 .mem .mem-more{margin-left:auto;flex:none;width:28px;height:28px;border:0;border-radius:50%;background:none;color:var(--dim);display:grid;place-items:center;padding:0;cursor:pointer}
 .mem .stt+.mem-more{margin-left:0}
 .mem .mem-more:hover{background:var(--chip);color:var(--ink)}
@@ -719,7 +719,7 @@ form.compose button,form.compose a,form.compose input{cursor:pointer}
 .inv-how{margin:0;padding:0 var(--s4) var(--s2) var(--s5);font-size:var(--fs-2);color:var(--dim);display:grid;gap:var(--s1);margin-left:var(--s3)}
 .inv-run{padding:var(--s2) var(--s4);display:grid;gap:var(--s1);font-size:var(--fs-2)}
 .inv-run p{margin:0;font-size:var(--fs-1);color:var(--dim)}
-.inv-cmd{display:flex;align-items:center;gap:var(--s1);padding:var(--s2) var(--s2) var(--s2) var(--s4);border:1px solid var(--line);border-radius:calc(var(--ctl) / 2 + var(--s2));background:var(--card)}
+.inv-cmd{display:flex;align-items:center;gap:var(--s1);padding:var(--s2) var(--s2) var(--s2) var(--s4);border:1px solid var(--line);border-radius:var(--r-md);background:var(--card)}
 .inv-cmd code{flex:1;min-width:0;overflow-wrap:anywhere;font-size:var(--fs-2);user-select:all}
 .inv-cmd code .cmd{color:var(--code-cmd)}
 .inv-cmd code .arg{color:var(--code-arg)}
