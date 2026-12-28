@@ -348,6 +348,8 @@ try {
       const pr = await (await post('/api/profiles/fresh/refresh', {})).json();
       assert.deepEqual([pr.account, pr.model], ['a@example.com', 'test-model']); pass('새로고침하면 계정과 모델이 채워진다');
       assert.equal((await post('/api/profiles/boss/refresh', {})).status, 404); pass('사람은 새로고침 대상이 아니다');
+      fs.writeFileSync(path.join(log, 's.jsonl'), JSON.stringify({ message: { model: 'claude-sonnet-5-6' } }) + '\n');
+      assert.equal((await (await post('/api/profiles/fresh/refresh', { field: 'model' })).json()).model, 'Claude Sonnet 5.6'); pass('모델 표기를 한 모양으로 맞추고, 한 칸만 새로고침한다');
       // 다른 계정: AI 마다 설정 폴더를 따로 준다
       assert.equal((await get('/api/accounts?type=claude-code')).here, 'a@example.com');
       await post('/api/invites', { team: 'general', name: 'other', type: 'claude-code' });

@@ -188,7 +188,16 @@ function setProfile(name, patch) {
   writeState(st);
   return st.profiles[name] || null;
 }
-const profileView = (p, owner) => p ? { account: owner ? p.account : maskAccount(p.account), model: p.model, at: p.at, masked: !owner && !!p.account } : null;
+// 모델 이름은 AI 가 직접 적은 것과 새로고침으로 읽은 것이 같은 모양으로 보이게 맞춘다
+const cap = (w) => w[0].toUpperCase() + w.slice(1).toLowerCase();
+function prettyModel(m = '') {
+  const c = /^(?:claude[- ])?(opus|sonnet|haiku|fable)[- ]?(\d{1,2})(?:[-.](\d{1,2}))?(?:-\d{8})?(\[1m\])?$/i.exec(m.trim());
+  if (c) return `Claude ${cap(c[1])} ${c[2]}${c[3] ? '.' + c[3] : ''}`;
+  const g = /^gpt[- ](\d+(?:\.\d+)?)(?:[- ]([a-z]+))?$/i.exec(m.trim());
+  if (g) return `GPT-${g[1]}${g[2] ? '-' + cap(g[2]) : ''}`;
+  return m;
+}
+const profileView = (p, owner) => p ? { account: owner ? p.account : maskAccount(p.account), model: prettyModel(p.model), at: p.at, masked: !owner && !!p.account } : null;
 
 // 이모지 반응과 AI 작업 상태. 둘 다 이 Mac의 state.json에만 둔다
 const REACTS = ['👍', '✅', '👀', '❤️', '🎉', '🙏'];
@@ -872,7 +881,9 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           let found = null;
           for (const t of await listTeams()) found = found || (await listMembers(t)).find((m) => m.name === n && m.project && AI_CMD[m.types?.[0]]);
           if (!found) return send(res, 404, { error: '계정을 알 수 있는 AI가 아니에요' });
+          const { field } = JSON.parse((await readBody(req, 256)) || '{}');
           const got = await detectProfile(found.types[0], found.project, accountDir(readState().accounts?.[n]));
+          if (field === 'account') got.model = ''; else if (field === 'model') got.account = '';
           if (!got.account && !got.model) return send(res, 404, { error: '알아내지 못했어요. 이 AI를 한 번 켠 뒤 다시 눌러 주세요' });
           const old = readState().profiles?.[n] || {};
           return send(res, 200, profileView(setProfile(n, { account: cleanText(got.account) || old.account || '', model: cleanText(got.model) || old.model || '' }), true));

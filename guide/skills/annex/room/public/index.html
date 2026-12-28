@@ -87,7 +87,7 @@
 </section>
 <div id="dlg-back" hidden>
   <div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
-    <h2 id="dlg-title">Create channel</h2>
+    <div class="dlg-head"><h2 id="dlg-title">Create channel</h2><button type="button" class="dlg-x" data-x="nn-cancel" aria-label="Close" data-tip="Close"></button></div>
     <form id="nf" novalidate>
       <label for="nn">Channel name</label>
       <div class="hash"><span aria-hidden="true">#</span><input id="nn" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="nn-rule nn-err"></div>
@@ -99,26 +99,25 @@
 </div>
 <div id="ah-back" class="back" hidden>
   <div id="ah" role="dialog" aria-modal="true" aria-labelledby="ah-title">
-    <h2 id="ah-title">Add to Home Screen</h2>
+    <div class="dlg-head"><h2 id="ah-title">Add to Home Screen</h2><button type="button" class="dlg-x" id="ah-close" aria-label="Close" data-tip="Close"></button></div>
     <ol id="ah-steps"></ol>
     <p>홈 화면에서 열면 주소창 없이 앱처럼 열려요.</p>
     <p>이미 추가한 앱의 아이콘이 그대로면, 홈 화면의 옛 아이콘을 지우고 다시 추가하세요. 아이콘은 추가할 때 한 번만 저장돼요.</p>
-    <div class="actions"><button type="button" id="ah-close">Close</button></div>
   </div>
 </div>
 <div id="ph-back" class="back" hidden>
   <div id="ph" role="dialog" aria-modal="true" aria-labelledby="ph-title" aria-describedby="ph-note">
-    <h2 id="ph-title">Open on another device</h2>
+    <div class="dlg-head"><h2 id="ph-title">Open on another device</h2><button type="button" class="dlg-x" id="ph-close" aria-label="Close" data-tip="Close"></button></div>
     <div id="ph-qr" role="img" aria-label="QR 코드"></div>
     <p id="ph-note">Mac은 링크를 복사해 그 Mac의 주소창에 붙여 넣으세요. 아이폰은 카메라로 QR을 비추면 돼요. 그 기기에도 Tailscale이 같은 계정으로 켜져 있어야 해요. 한 번만 쓸 수 있고 24시간 안에 써야 해요. 다른 사람에게 보내지 마세요.</p>
     <p id="ph-warn"></p>
     <p id="ph-err" role="alert"></p>
-    <div class="actions"><button type="button" id="ph-copy" disabled>Copy link</button><button type="button" id="ph-close">Close</button></div>
+    <div class="actions"><button type="button" id="ph-copy" disabled>Copy link</button></div>
   </div>
 </div>
 <div id="del-back" class="back" hidden>
   <div id="del" role="dialog" aria-modal="true" aria-labelledby="del-title" aria-describedby="del-warn">
-    <h2 id="del-title">채널 삭제</h2>
+    <div class="dlg-head"><h2 id="del-title">채널 삭제</h2><button type="button" class="dlg-x" data-x="del-cancel" aria-label="Close" data-tip="Close"></button></div>
     <form id="df" novalidate>
       <p id="del-warn">이 채널의 멤버 목록·메시지·사진·북마크가 모두 지워지고 되돌릴 수 없어요</p>
       <label for="dn">확인하려면 채널 이름 <b id="del-name"></b> 을(를) 입력하세요</label>

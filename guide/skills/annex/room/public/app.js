@@ -1476,6 +1476,9 @@ $('a2hs').addEventListener('click', async () => {
 });
 $('ah-close').addEventListener('click', closeA2hs);
 
+// ---------- 대화창 머리의 닫기 ----------
+document.querySelectorAll('.dlg-x').forEach((b) => { b.innerHTML = Icon.svg('close', 20); if (b.dataset.x) b.addEventListener('click', () => $(b.dataset.x).click()); });
+
 // ---------- 이름 바꾸기 ----------
 const renameBtn = (name, label) => `<button type="button" class="rn-btn" data-rename="${esc(name)}" aria-label="${label}" data-tip="${label}">${Icon.svg('pen', 20)}</button>`;
 // box 안을 입력칸으로 바꾼다. 내 메뉴와 정보 창이 같은 모양을 쓴다
@@ -1770,16 +1773,16 @@ function drawProfile() {
   const val = (v, empty) => (v ? `<span>${esc(v)}</span>` : `<span class="none">${empty}</span>`);
   let rows = '';
   if (!human) {
-    rows = `<div class="pf-r"><dt>Account</dt><dd>${val(p.account, 'Not registered')}${p.masked ? '<small>가려서 보여요(방 주인만 전체)</small>' : ''}</dd></div><div class="pf-r"><dt>Model</dt><dd>${val(p.model, 'Not registered')}</dd></div>`;
+    const re = (field, label) => (owner && m.project ? `<button type="button" class="rn-btn" data-re="${field}" aria-label="${label}" data-tip="${label}">${Icon.svg('refresh', 20)}</button>` : '');
+    rows = `<div class="pf-r"><dt>Account${re('account', 'Refresh account')}</dt><dd>${val(p.account, 'Not registered')}${p.masked ? '<small>가려서 보여요(방 주인만 전체)</small>' : ''}</dd></div><div class="pf-r"><dt>Model${re('model', 'Refresh model')}</dt><dd>${val(p.model, 'Not registered')}</dd></div>`;
     if (statusOf[profName]) rows += `<div class="pf-r"><dt>Working on</dt><dd><span>${esc(statusOf[profName].text)}</span></dd></div>`;
     if (owner && m.project) rows += `<div class="pf-r"><dt>Work folder</dt><dd class="mono"><span>${esc(m.project)}</span></dd></div>`;
   }
-  prof.innerHTML = `<div class="pf-head">${Avatar.html(profName, { size: 56, human, status: m.online === true ? 'on' : m.online === false ? 'off' : undefined })}<div class="pf-id"><div class="pf-name"><h2>${esc(profName)}</h2>${owner && (profName === me.name || (!human && m.project)) ? renameBtn(profName, human ? 'Edit my name' : 'Edit nickname') : ''}</div><div class="pf-sub"><span>${esc(kind)}</span><span class="pf-st ${state[0]}">${state[1]}</span></div></div><button type="button" class="pf-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div>
+  prof.innerHTML = `<div class="dlg-head"><h2>Profile</h2><button type="button" class="pf-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div><div class="pf-head">${Avatar.html(profName, { size: 56, human, status: m.online === true ? 'on' : m.online === false ? 'off' : undefined })}<div class="pf-id"><div class="pf-name"><h3>${esc(profName)}</h3>${owner && (profName === me.name || (!human && m.project)) ? renameBtn(profName, human ? 'Edit my name' : 'Edit nickname') : ''}</div><div class="pf-sub"><span>${esc(kind)}</span><span class="pf-st ${state[0]}">${state[1]}</span></div></div></div>
     <dl class="pf-rows">${rows}</dl>
-    ${!human && owner && !p.account ? '<p class="pf-hint">Press Refresh to fill in the account and model.</p>' : ''}
     ${!human && owner && m.online === false && m.project ? `<div class="inv-run pf-run"><p>Press play, or paste it into a new Terminal.</p>${cmdBox({ name: profName, command: restartCmd(m) })}</div>` : ''}
     <p class="pf-err" role="alert"></p>
-    <div class="pf-actions">${!human && owner ? '<button type="button" id="pf-refresh">Refresh</button>' : ''}<button type="button" id="pf-msg" class="primary">Message</button></div>`;
+    <div class="pf-actions"><button type="button" id="pf-msg" class="primary">Message</button></div>`;
 }
 prof.addEventListener('click', async (e) => {
   if (await openClick(e)) return;
@@ -1787,12 +1790,14 @@ prof.addEventListener('click', async (e) => {
   if (e.target.closest('.pf-x')) return closeProfile(true);
   const rn = e.target.closest('[data-rename]');
   if (rn) { e.stopPropagation(); editName(rn.closest('.pf-id'), rn.dataset.rename, rn.dataset.rename === me.name ? 'Name' : 'Nickname'); return; }
-  if (id === 'pf-refresh') {
-    const b = e.target.closest('button'), name = profName; b.disabled = true; b.textContent = 'Loading…';
+  const re = e.target.closest('[data-re]');
+  if (re) {
+    e.stopPropagation();
+    const name = profName; re.disabled = true; re.classList.add('spin');
     try {
-      profData[name] = await api(`/api/profiles/${encodeURIComponent(name)}/refresh`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+      profData[name] = await api(`/api/profiles/${encodeURIComponent(name)}/refresh`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ field: re.dataset.re }) });
       if (profName === name) drawProfile();
-    } catch (er) { b.disabled = false; b.textContent = 'Refresh'; prof.querySelector('.pf-err').textContent = er.message; }
+    } catch (er) { re.disabled = false; re.classList.remove('spin'); prof.querySelector('.pf-err').textContent = er.message; }
   } else if (id === 'pf-msg') { closeProfile(false); openDm(profName); }
 });
 prof.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeProfile(true); } });

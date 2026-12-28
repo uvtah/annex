@@ -940,3 +940,15 @@ body:has(#side.open) #to{display:none}
 .rn-btns button{min-height:var(--ctl);padding:0 var(--s4);border:1px solid var(--line);border-radius:var(--r-md);background:none;color:var(--ink);font-size:var(--fs-2);cursor:pointer}
 .rn-btns button.primary{border-color:var(--acc);background:var(--acc);color:var(--accink)}
 .rn.bad input:focus,.rn.bad input:focus-visible{outline-color:var(--err)}
+/* 대화창 머리: 제목과 닫기가 한 줄. 모든 대화창이 같은 모양 */
+.dlg-head{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin-bottom:var(--s3)}
+.dlg-head h2,#dlg .dlg-head h2,#ah .dlg-head h2,#del .dlg-head h2,#ph .dlg-head h2{margin:0;font-size:var(--fs-4)}
+.dlg-x,#prof .dlg-head .pf-x{display:grid;place-items:center;flex:none;width:var(--ctl);height:var(--ctl);margin:0 calc(-1 * var(--s2)) 0 0;padding:0;border:0;border-radius:50%;background:none;color:var(--dim);cursor:pointer;align-self:center}
+.dlg-x:hover{background:var(--hover);color:var(--ink)}
+.pf-name h3{margin:0;font-size:var(--fs-4);font-weight:var(--fw-2);line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-r dt{display:flex;align-items:center;gap:var(--s1);min-height:32px}
+.pf-r{gap:0}
+.pf-actions button{flex:1}
+.rn-btn.spin svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.rn-btn.spin svg{animation:none}}
