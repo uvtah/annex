@@ -93,6 +93,7 @@ Claude Code 안에서 아래 두 줄을 한 줄씩 입력합니다.
 </thead>
 <tbody>
 <tr><td nowrap>0. 설정(처음 한 번)</td><td>"설정 시작"</td><td>내 컴퓨터 설정을 한 가지씩 물어보고 적용합니다.</td></tr>
+<tr><td nowrap>Codex 설정</td><td>"코덱스 설정해 줘"</td><td>Codex의 모델, 생각 깊이, 규칙 파일을 하나씩 맞춥니다.</td></tr>
 <tr><td nowrap>1. 시작</td><td>"프로젝트 시작"</td><td>프로젝트의 지식 폴더(위키)를 만듭니다.</td></tr>
 <tr><td nowrap>2. 자료 넣기</td><td>"이 자료 넣어 줘"</td><td>원본을 저장하고 위키 글을 씁니다.</td></tr>
 <tr><td nowrap>3. 작업</td><td>"이 화면 고쳐 줘"</td><td>파일을 고치고 결과를 알려 줍니다.</td></tr>

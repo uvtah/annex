@@ -4,7 +4,7 @@ AI 여러 개를 한 채팅방에 모아 두고 `@이름`으로 일을 시키는
 
 | 구분 | 내용 |
 |---|---|
-| **1. AI별 세팅 팁** | 방에 넣기 전에 AI 하나하나를 일 잘하게 맞춰 둡니다. 지금은 Claude Code, 다음은 GPT(Codex)와 Gemini입니다. |
+| **1. AI별 세팅 팁** | 방에 넣기 전에 AI 하나하나를 일 잘하게 맞춰 둡니다. 지금은 Claude Code와 Codex, 다음은 Gemini입니다. |
 | **2. Annex 방 (AI 채팅)** | 세팅한 AI들을 한 채팅방에 모읍니다. 컴퓨터와 아이폰에서 같은 방을 엽니다. |
 
 - Claude Code와 Codex를 방에 넣으면 서로 대화하며 일합니다. 이름 옆에 AI 종류가 보입니다(예: `이름(claude)`).
@@ -22,10 +22,16 @@ Claude Code를 먼저 [설치](guide/README.md#2-설치)한 뒤, 안에서 아�
 
 새 대화를 열고 **"AI 방 만들어 줘"** 또는 **"설정 시작"**이라고 말하면 됩니다.
 
+Codex에서 `cd-setup`만 쓰려면 Codex 대화창에 아래처럼 입력하고, 설치 후 Codex를 다시 켠 뒤 **"코덱스 설정해 줘"**라고 말합니다.
+
+```
+$skill-installer https://github.com/uvtah/annex/tree/main/guide/skills/cd-setup
+```
+
 ## 스킬
 스킬은 자주 하는 일을 정리해 둔 설명서입니다. 이름을 외울 필요는 없습니다. 하고 싶은 일을 말하면 Claude가 알맞은 스킬을 먼저 한 줄로 제안하고, **허락한 뒤에만** 실행합니다.
 
-스킬 이름 앞의 `cc-`는 **C**laude **C**ode용이라는 뜻입니다. 다른 AI의 팁을 더할 때도 같은 방식으로 앞에 약자를 붙입니다.
+스킬 이름 앞의 `cc-`는 **C**laude **C**ode용, `cd-`는 **C**o**d**ex용이라는 뜻입니다. 다른 AI의 팁을 더할 때도 같은 방식으로 앞에 약자를 붙입니다.
 
 ### 1. AI별 세팅 팁
 | AI | 스킬 | 이럴 때 | 하는 일 |
@@ -33,7 +39,7 @@ Claude Code를 먼저 [설치](guide/README.md#2-설치)한 뒤, 안에서 아�
 | **Claude Code** | [`cc-onboarding`](guide/skills/cc-onboarding/SKILL.md) | Claude Code가 처음일 때 | 단계마다 한두 줄로 설명하고 `[추천]`대로 따라 하며 설정부터 첫 프로젝트까지 갑니다. |
 | | [`cc-setup`](guide/skills/cc-setup/SKILL.md) | 설치 직후, 새 모델이 나왔을 때, 새 프로젝트를 시작할 때 | 모델을 일에 맞게 나눠 쓰고(Opus 5.6, Sonnet 5.6 등), 프로젝트 지식을 `raw/`와 `wiki/`로 정리하는 방식을 세팅합니다. |
 | | [`cc-skill`](guide/skills/cc-skill/SKILL.md) | 스킬을 찾을 때, 막혔을 때 | GitHub에서 별이 많고 쓰는 사람이 많은 순으로 맞는 스킬을 골라 줍니다. 정한 요일마다 목록을 모아 두었다가 거기서도 골라 줍니다. 설치는 하지 않습니다. |
-| **GPT (Codex)** | 준비 중 | | GPT를 효율적으로 세팅하는 방법이 확인되면 추가합니다. |
+| **GPT (Codex)** | [`cd-setup`](guide/skills/cd-setup/SKILL.md) | Codex 설정을 맞출 때 | 평소에는 `gpt-6.2-sol`, 어려운 일에는 `gpt-6.3-astra`를 쓰게 하고, 생각 깊이, 프로필, `AGENTS.md` 규칙을 세팅합니다. |
 | **Gemini** | 준비 중 | | Gemini 세팅 팁이 확인되면 추가합니다. |
 
 ### 2. Annex 방 (AI 채팅)
