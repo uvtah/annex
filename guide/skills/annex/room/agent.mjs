@@ -89,7 +89,8 @@ function codexThread(cwd, after) {
       const fd = fs.openSync(p, 'r'), buf = Buffer.alloc(65536), n = fs.readSync(fd, buf, 0, buf.length, 0); fs.closeSync(fd);
       const head = buf.toString('utf8', 0, n).split('\n')[0];
       const str = (k) => { const m = new RegExp(`"${k}":("(?:[^"\\\\]|\\\\.)*")`).exec(head); return m ? JSON.parse(m[1]) : ''; };
-      if (str('source') && str('source') !== 'cli') continue;
+      // Codex 0.179 부터 터미널 창의 대화도 source 가 vscode 로 적힌다. 그래서 만든 쪽(originator)도 함께 본다
+      if (str('source') && str('source') !== 'cli' && str('originator') !== 'codex-tui') continue;
       if (str('thread_source') && str('thread_source') !== 'user') continue;
       if (/"source":\{/.test(head)) continue;
       if (fs.realpathSync(str('cwd')) === cwd && str('id')) return str('id');
@@ -110,6 +111,7 @@ async function runCodex() {
   child.on('exit', (code) => process.exit(code || 0));
   process.on('SIGINT', () => {});
   for (const sig of ['SIGTERM', 'SIGHUP']) process.on(sig, () => { child.kill(sig); process.exit(0); });
+  let noThread = false;
   await watch(async (d) => {
     for (let wait = 2000; ; wait = Math.min(wait * 2, 30000)) {
       const id = codexThread(cwd, started);
@@ -117,7 +119,7 @@ async function runCodex() {
         const err = await new Promise((r) => execFile(CODEX, ['queue', '--thread', id, '--message', oneLine(d)], { timeout: 30000 }, (e) => r(e)));
         if (!err) return log(`넣었어요 ${d.id} -> ${id}`);
         log('넣지 못했어요: ' + err.message);
-      }
+      } else if (!noThread && wait >= 8000) { noThread = true; log('글을 넣을 Codex 대화를 아직 못 찾았어요'); }
       await sleep(id ? wait : 2000);
     }
   }, log);

@@ -383,7 +383,7 @@ try {
 const fs=require('fs'),path=require('path');const a=process.argv.slice(2);
 if(a[0]==='queue'){const f=${JSON.stringify(out)}+'.tried';if(!fs.existsSync(f)){fs.writeFileSync(f,'');process.exit(1)}fs.appendFileSync(${JSON.stringify(out)},a[2]+' '+a[4]+'\\n');process.exit(0)}
 const d=path.join(process.env.CODEX_HOME,'sessions','2026');fs.mkdirSync(d,{recursive:true});
-fs.writeFileSync(path.join(d,'rollout-x.jsonl'),JSON.stringify({type:'session_meta',payload:{id:'thread-1',cwd:process.cwd(),source:'cli',thread_source:'user'}})+'\\n');
+fs.writeFileSync(path.join(d,'rollout-x.jsonl'),JSON.stringify({type:'session_meta',payload:{id:'thread-1',cwd:process.cwd(),source:'vscode',originator:'codex-tui',thread_source:'user'}})+'\\n');
 setTimeout(()=>process.exit(0),9000);
 `, { mode: 0o755 });
       await post('/api/teams/general/messages', { body: '@cli-ai 꺼진 동안 온 글' });
