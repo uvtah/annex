@@ -377,7 +377,7 @@ async function addAgent(team, name, type, human, url) {
   if (!wantOwn()) fail('agmsg를 쓰는 방에서는 AI 창에서 직접 가입해요');
   if (!AGENT_NAME_OK(name)) fail('이름이 올바르지 않아요');
   if (!AI_CMD[type]) fail('Claude Code나 Codex만 고를 수 있어요');
-  if (!(await listTeams()).includes(team)) fail('없는 방입니다', 404);
+  if (!(await listTeams()).includes(team)) fail('없는 채널이에요', 404);
   const s = readState();
   // Mac 디스크는 대소문자를 가리지 않아서, 대소문자만 다른 이름은 폴더와 접속 정보 파일을 덮어쓴다
   const low = name.toLowerCase(), same = (n) => String(n).toLowerCase() === low;
@@ -387,7 +387,7 @@ async function addAgent(team, name, type, human, url) {
   const half = !s.agents?.[name] && (await ownStore()).registrationOf(name)?.project === folder;
   const others = [...Object.keys(s.agents || {})];
   for (const t of await listTeams()) others.push(...(await listMembers(t)).map((m) => m.name));
-  if (others.some((n) => same(n) && !(half && n === name))) fail('이미 있는 이름이에요', 409);
+  if (others.some((n) => same(n) && !(half && n === name))) fail('이미 있는 닉네임이에요', 409);
   fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
   // 이미 있는 규칙 파일은 지우지 않고 .bak 으로 옮긴 뒤 새로 만든다
   const stamp = Date.now();
@@ -590,30 +590,30 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         }
         if (u.pathname === '/api/version') { const latest = await latestVersion(); const update = !!(CURRENT && latest && isNewer(latest, CURRENT)); return send(res, 200, { current: CURRENT, latest, update, notes: update ? await changeNotes(latest) : [] }); }
         if (u.pathname === '/api/teams' && req.method === 'POST') {
-          if (me.role !== 'owner') return send(res, 403, { error: '방을 만드는 건 방 주인만 할 수 있어요' });
+          if (me.role !== 'owner') return send(res, 403, { error: '채널을 만드는 건 방 주인만 할 수 있어요' });
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
           const { name } = JSON.parse((await readBody(req)) || '{}');
-          if (typeof name !== 'string' || !TEAM_RE.test(name)) return send(res, 400, { error: '이름은 소문자, 숫자, -, _ 만 쓰고 1~32자로 적어 주세요' });
+          if (typeof name !== 'string' || !TEAM_RE.test(name)) return send(res, 400, { error: '이름은 소문자, 숫자, -, _ 만 쓰고 1~32자로 입력해주세요' });
           cache.clear();
-          if ((await listTeams()).includes(name)) return send(res, 409, { error: '이미 있는 방이에요' });
+          if ((await listTeams()).includes(name)) return send(res, 409, { error: '이미 있는 채널이에요' });
           await run('join.sh', [name, me.name, 'agmsg-app', CONF]);
           cache.clear();
           return send(res, 200, { ok: true, name });
         }
         const tm = u.pathname.match(/^\/api\/teams\/([^/]+)$/);
         if (tm && req.method === 'DELETE') {
-          if (me.role !== 'owner') return send(res, 403, { error: '방을 지우는 건 방 주인만 할 수 있어요' });
+          if (me.role !== 'owner') return send(res, 403, { error: '채널을 지우는 건 방 주인만 할 수 있어요' });
           const t = decodeURIComponent(tm[1]);
-          if (!NAME_RE.test(t)) return send(res, 400, { error: '방 이름이 올바르지 않아요' });
+          if (!NAME_RE.test(t)) return send(res, 400, { error: '채널 이름이 올바르지 않아요' });
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
           let body; try { body = JSON.parse((await readBody(req)) || '{}'); } catch { return send(res, 400, { error: 'json only' }); }
           if (t === 'general') return send(res, 403, { error: 'general은 기본 채널이라 지울 수 없어요' });
-          if (body.confirm !== t) return send(res, 400, { error: '확인용 방 이름이 맞지 않아요' });
+          if (body.confirm !== t) return send(res, 400, { error: '확인용 채널 이름이 맞지 않아요' });
           cache.clear();
-          if (!(await listTeams()).includes(t)) return send(res, 404, { error: '없는 방입니다' });
-          try { await run('team.sh', [t, '--delete', '--force', '--purge-messages', '--yes']); } catch (e) { return send(res, 500, { error: '방을 지우지 못했어요' }); }
+          if (!(await listTeams()).includes(t)) return send(res, 404, { error: '없는 채널이에요' });
+          try { await run('team.sh', [t, '--delete', '--force', '--purge-messages', '--yes']); } catch (e) { return send(res, 500, { error: '채널을 지우지 못했어요' }); }
           cache.clear();
-          if ((await listTeams()).includes(t)) return send(res, 500, { error: '방을 지우지 못했어요' });
+          if ((await listTeams()).includes(t)) return send(res, 500, { error: '채널을 지우지 못했어요' });
           try { fs.rmSync(path.join(UPLOADS, t), { recursive: true, force: true }); } catch {}
           const st = readState();
           for (const n of Object.keys(st.bookmarks || {})) st.bookmarks[n] = st.bookmarks[n].filter((b) => b.team !== t);
@@ -635,7 +635,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         if (u.pathname === '/api/teams') return send(res, 200, await listTeams());
         if (u.pathname === '/api/upload' && req.method === 'POST') {
           const ut = u.searchParams.get('team') || '';
-          if (!NAME_RE.test(ut) || !(await listTeams()).includes(ut)) return send(res, 404, { error: '없는 방입니다' });
+          if (!NAME_RE.test(ut) || !(await listTeams()).includes(ut)) return send(res, 404, { error: '없는 채널이에요' });
           let buf;
           try { buf = await readRaw(req, IMG_MAX); } catch (e) { return send(res, e.big ? 413 : 400, { error: e.big ? '사진은 5MB까지 보낼 수 있어요' : '업로드를 읽지 못했어요' }); }
           const ext = sniffImage(buf);
@@ -657,7 +657,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         if (u.pathname === '/api/read' && req.method === 'POST') {
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
           const { team: rt, gid, all } = JSON.parse((await readBody(req)) || '{}');
-          if (!NAME_RE.test(String(rt)) || !(await listTeams()).includes(rt)) return send(res, 404, { error: '없는 방입니다' });
+          if (!NAME_RE.test(String(rt)) || !(await listTeams()).includes(rt)) return send(res, 404, { error: '없는 채널이에요' });
           if (!all && !GID_RE.test(String(gid))) return send(res, 400, { error: '읽은 글을 알 수 없어요' });
           const st = readState(); st.reads = st.reads || {}; st.reads[me.name] = st.reads[me.name] || {};
           const r = st.reads[me.name][rt] = st.reads[me.name][rt] || { upto: '', gids: [] };
@@ -670,7 +670,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         if (u.pathname === '/api/invites') {
           const it = req.method === 'GET' ? u.searchParams.get('team') : null;
           if (req.method === 'GET') {
-            if (!NAME_RE.test(String(it))) return send(res, 400, { error: '방을 알 수 없어요' });
+            if (!NAME_RE.test(String(it))) return send(res, 400, { error: '채널을 알 수 없어요' });
             const have = new Set((await listMembers(it)).map((m) => m.name));
             const st = readState(); const list = ((st.invites || {})[it] || []).filter((x) => !have.has(x.name));
             if (list.length !== ((st.invites || {})[it] || []).length) { const f = readState(); f.invites = f.invites || {}; f.invites[it] = list; writeState(f); }
@@ -679,13 +679,13 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           if (req.method === 'POST' || req.method === 'DELETE') {
             if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
             const { team: bt, name, type } = JSON.parse((await readBody(req)) || '{}');
-            if (!NAME_RE.test(String(bt)) || !NAME_RE.test(String(name))) return send(res, 400, { error: '방이나 이름이 올바르지 않아요' });
-            if (!(await listTeams()).includes(bt)) return send(res, 404, { error: '없는 방입니다' });
+            if (!NAME_RE.test(String(bt)) || !NAME_RE.test(String(name))) return send(res, 400, { error: '채널이나 이름이 올바르지 않아요' });
+            if (!(await listTeams()).includes(bt)) return send(res, 404, { error: '없는 채널이에요' });
             const fresh = readState(); fresh.invites = fresh.invites || {}; let list = fresh.invites[bt] || [];
             if (req.method === 'DELETE') list = list.filter((x) => x.name !== name);
             else {
               if (!['claude-code', 'codex'].includes(type)) return send(res, 400, { error: 'Claude Code나 Codex만 고를 수 있어요' });
-              if ((await listMembers(bt)).some((m) => m.name === name)) return send(res, 400, { error: '이미 방에 있는 이름이에요' });
+              if ((await listMembers(bt)).some((m) => m.name === name)) return send(res, 400, { error: '이미 채널에 있는 이름이에요' });
               if (list.some((x) => x.name === name)) return send(res, 200, list);
               if (list.length >= 10) return send(res, 400, { error: '초대는 10명까지 걸어 둘 수 있어요' });
               list.push({ name, type, by: me.name, at: new Date().toISOString() });
@@ -701,7 +701,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           if (me.role !== 'owner') return send(res, 403, { error: 'AI를 내보내는 건 방 주인만 할 수 있어요' });
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
           const [t, n] = [rmm[1], rmm[2]];
-          if (!NAME_RE.test(t) || !NAME_RE.test(n)) return send(res, 400, { error: '방이나 이름이 올바르지 않아요' });
+          if (!NAME_RE.test(t) || !NAME_RE.test(n)) return send(res, 400, { error: '채널이나 이름이 올바르지 않아요' });
           try { await removeAgent(t, n, u.searchParams.get('all') === '1'); } catch (e) { const known = e.code >= 400 && e.code < 600; return send(res, known ? e.code : 500, { error: known ? e.message : '내보내지 못했어요' }); }
           return send(res, 200, { ok: true });
         }
@@ -717,8 +717,8 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           if (me.role !== 'owner') return send(res, 403, { error: 'AI를 넣는 건 방 주인만 할 수 있어요' });
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
           const { team: jt, name: jn } = JSON.parse((await readBody(req, 4096)) || '{}');
-          if (!NAME_RE.test(String(jt)) || !NAME_RE.test(String(jn))) return send(res, 400, { error: '방이나 이름이 올바르지 않아요' });
-          if (!(await listTeams()).includes(jt)) return send(res, 404, { error: '없는 방입니다' });
+          if (!NAME_RE.test(String(jt)) || !NAME_RE.test(String(jn))) return send(res, 400, { error: '채널이나 이름이 올바르지 않아요' });
+          if (!(await listTeams()).includes(jt)) return send(res, 404, { error: '없는 채널이에요' });
           const half = wantOwn() && !readState().agents?.[jn] && (readState().invites?.[jt] || []).some((x) => x.name === jn);
           if (!half && (await listMembers(jt)).some((m) => m.name === jn)) return send(res, 200, { joined: true, already: true });
           const reg = half ? null : registrationOf(jn);
@@ -751,14 +751,14 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         if (u.pathname === '/api/reactions') {
           const rt = u.searchParams.get('team');
           if (req.method === 'GET') {
-            if (!NAME_RE.test(String(rt))) return send(res, 400, { error: '방을 알 수 없어요' });
+            if (!NAME_RE.test(String(rt))) return send(res, 400, { error: '채널을 알 수 없어요' });
             return send(res, 200, readState().reactions?.[rt] || {});
           }
           if (req.method === 'POST') {
             if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
             const { team: bt, gid, emoji } = JSON.parse((await readBody(req, 4096)) || '{}');
             if (!NAME_RE.test(String(bt)) || !GID_RE.test(String(gid)) || !REACTS.includes(emoji)) return send(res, 400, { error: '반응을 알 수 없어요' });
-            if (!(await listTeams()).includes(bt)) return send(res, 404, { error: '없는 방입니다' });
+            if (!(await listTeams()).includes(bt)) return send(res, 404, { error: '없는 채널이에요' });
             return send(res, 200, toggleReaction(bt, gid, emoji, me.name));
           }
           return send(res, 405, { error: 'method' });
@@ -767,14 +767,14 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           const st = readState(); st.pins = st.pins || {};
           const pt = u.searchParams.get('team');
           if (req.method === 'GET') {
-            if (!NAME_RE.test(String(pt))) return send(res, 400, { error: '방을 알 수 없어요' });
+            if (!NAME_RE.test(String(pt))) return send(res, 400, { error: '채널을 알 수 없어요' });
             return send(res, 200, st.pins[pt] || []);
           }
           if (req.method === 'POST') {
             if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
             const { team: bt, gid } = JSON.parse((await readBody(req)) || '{}');
             if (!NAME_RE.test(String(bt)) || !GID_RE.test(String(gid))) return send(res, 400, { error: '고정할 글을 알 수 없어요' });
-            if (!(await listTeams()).includes(bt)) return send(res, 404, { error: '없는 방입니다' });
+            if (!(await listTeams()).includes(bt)) return send(res, 404, { error: '없는 채널이에요' });
             const mine = (readState().pins?.[bt] || []).slice(), at = mine.findIndex((x) => x.gid === gid);
             if (at >= 0) mine.splice(at, 1);
             else {
@@ -824,7 +824,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
             if (me.role !== 'owner') return send(res, 403, { error: '주제는 방 주인만 적을 수 있어요' });
             if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
             const b = JSON.parse((await readBody(req, 4096)) || '{}');
-            if (!NAME_RE.test(String(b.team))) return send(res, 400, { error: '방을 알 수 없어요' });
+            if (!NAME_RE.test(String(b.team))) return send(res, 400, { error: '채널을 알 수 없어요' });
             const fresh = readState(); fresh.topics = fresh.topics || {};
             const v = typeof b.topic === 'string' ? b.topic.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120) : '';
             if (v) fresh.topics[b.team] = v; else delete fresh.topics[b.team];
@@ -878,7 +878,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
             if (req.method === 'DELETE') {
               if (at >= 0) mine.splice(at, 1);
             } else if (at < 0) {
-              if (!(await listTeams()).includes(bt)) return send(res, 404, { error: '없는 방입니다' });
+              if (!(await listTeams()).includes(bt)) return send(res, 404, { error: '없는 채널이에요' });
               const g = groupMessages(await listMessages(bt, 300)).find((x) => x.gid === gid);
               if (!g) return send(res, 404, { error: '그 글을 찾지 못했어요(너무 오래됐을 수 있어요)' });
               if (mine.length >= 500) return send(res, 400, { error: '북마크는 500개까지 둘 수 있어요' });
@@ -898,8 +898,8 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         if (ex && req.method === 'GET') {
           // 대화를 글 파일(.md)로 내려받는다(백업). 사진 파일은 들어가지 않고 글만 들어간다
           const et = decodeURIComponent(ex[1]);
-          if (!NAME_RE.test(et)) return send(res, 400, { error: '방 이름이 올바르지 않아요' });
-          if (!(await listTeams()).includes(et)) return send(res, 404, { error: '없는 방입니다' });
+          if (!NAME_RE.test(et)) return send(res, 400, { error: '채널 이름이 올바르지 않아요' });
+          if (!(await listTeams()).includes(et)) return send(res, 404, { error: '없는 채널이에요' });
           const groups = groupMessages(await listMessages(et, 5000));
           const md = [`# #${et}`, '', `내보낸 날: ${new Date().toISOString().slice(0, 10)} · 글 ${groups.length}개 · 사진 파일은 들어 있지 않아요`, ''].concat(groups.map((g) => `### ${g.from} → ${[...new Set(g.to)].map((x) => '@' + x).join(' ')} · ${g.at}\n\n${String(g.body).trim()}\n`)).join('\n');
           res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8', 'content-disposition': `attachment; filename="${et}-${new Date().toISOString().slice(0, 10)}.md"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
@@ -908,7 +908,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         const m = u.pathname.match(/^\/api\/teams\/([^/]+)\/(members|messages)$/);
         if (!m) return send(res, 404, { error: 'not found' });
         const team = decodeURIComponent(m[1]);
-        if (!NAME_RE.test(team) || !(await listTeams()).includes(team)) return send(res, 404, { error: '없는 방입니다' });
+        if (!NAME_RE.test(team) || !(await listTeams()).includes(team)) return send(res, 404, { error: '없는 채널이에요' });
         if (m[2] === 'members' && req.method === 'GET') return send(res, 200, await listMembers(team));
         if (m[2] === 'messages' && req.method === 'GET') {
           const limit = Math.min(Math.max(parseInt(u.searchParams.get('limit') || '100', 10) || 100, 1), 300);
@@ -921,7 +921,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           if (typeof body !== 'string' || !body.trim() || body.length > 4000) return send(res, 400, { error: '메시지는 1~4000자여야 합니다' });
           const members = await run('api.sh', ['get', 'teams', team, 'members']).then(jsonl);
           const mine = members.find((x) => x.name === me.name);
-          if (mine && !mine.types.includes('agmsg-app')) return send(res, 409, { error: '이 이름은 이미 AI가 쓰고 있어요' });
+          if (mine && !mine.types.includes('agmsg-app')) return send(res, 409, { error: '이 닉네임은 이미 AI가 쓰고 있어요' });
           const names = new Set();
           for (const x of body.matchAll(/@([A-Za-z0-9][A-Za-z0-9_-]*)/g)) names.add(x[1]);
           let parent = null;
@@ -932,7 +932,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
             // 받는 사람을 안 적었으면 그 글을 쓴 사람과 받은 사람에게 간다
             if (!names.size) for (const n of [parent.from, ...parent.to]) if (n !== me.name && members.some((x) => x.name === n)) names.add(n);
           }
-          if (!names.size) return send(res, 400, { error: '@이름 또는 @all 로 누구를 부를지 적어 주세요' });
+          if (!names.size) return send(res, 400, { error: '@이름 또는 @all 로 누구를 부를지 입력해주세요' });
           let targets;
           if (names.has('all')) targets = members.map((x) => x.name).filter((n) => n !== me.name);
           else {
@@ -944,7 +944,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           if (!targets.length) return send(res, 400, { error: '보낼 대상이 없어요' });
           // 사진: 이 방에 올린 파일 이름만, 최대 4장
           const imgs = Array.isArray(images) ? images : [];
-          if (imgs.length > 4 || !imgs.every((n) => typeof n === 'string' && IMG_NAME.test(n) && fs.existsSync(path.join(UPLOADS, team, n)))) return send(res, 400, { error: '사진은 이 방에 올린 것만 4장까지 붙일 수 있어요' });
+          if (imgs.length > 4 || !imgs.every((n) => typeof n === 'string' && IMG_NAME.test(n) && fs.existsSync(path.join(UPLOADS, team, n)))) return send(res, 400, { error: '사진은 이 채널에 올린 것만 4장까지 붙일 수 있어요' });
           const dkey = `${me.name}|${team}|${body}|${imgs.join(',')}`, nowMs = Date.now();
           if ((recent.get(dkey) || 0) > nowMs - 3000) return send(res, 200, { ok: true, dup: true, to: [] });
           recent.set(dkey, nowMs);
@@ -1010,7 +1010,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     // 방 이름 검사: 방을 만들기 전에(AI가 처음 가입하기 전에) 부른다. 통과하면 0, 아니면 2
     const n = rest[0] || '';
     if (TEAM_RE.test(n)) console.log('방 이름으로 쓸 수 있어요');
-    else { console.error('방 이름은 소문자 영문, 숫자, -, _ 만 쓰고 1~32자로 적어 주세요(대문자와 한글은 안 돼요)' + (n && /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(n) ? `. 소문자로 바꾸면 ${n.toLowerCase()} 예요` : '')); process.exit(2); }
+    else { console.error('방 이름은 소문자 영문, 숫자, -, _ 만 쓰고 1~32자로 입력해주세요(대문자와 한글은 안 돼요)' + (n && /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(n) ? `. 소문자로 바꾸면 ${n.toLowerCase()} 예요` : '')); process.exit(2); }
   } else if (cmd === 'profile') {
     // AI가 자기 계정과 모델을 등록한다: profile set <이름> --account "<계정>" --model "<모델>" / profile show [이름] / profile clear <이름>
     const sub = rest[0], n = rest[1];
