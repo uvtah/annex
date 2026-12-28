@@ -318,7 +318,8 @@ try {
   // 새 AI 가입과 general (자체 저장소만)
   if (OWNMODE) {
     const c2 = fs.mkdtempSync(path.join(os.tmpdir(), 'annex-new-')), p2 = port + 600, b2 = `http://127.0.0.1:${p2}`;
-    const e2 = { ...process.env, ANNEX_ROOM_HOME: c2, ANNEX_STORE: 'own', ANNEX_AI_DIR: path.join(c2, 'ai'), ANNEX_AGENT_DIR: path.join(c2, 'agents'), ANNEX_NO_UPDATE_CHECK: '1', ANNEX_OSASCRIPT: 'true' };
+    const e2 = { ...process.env, ANNEX_ROOM_HOME: c2, ANNEX_STORE: 'own', ANNEX_AI_DIR: path.join(c2, 'ai'), ANNEX_AGENT_DIR: path.join(c2, 'agents'), ANNEX_NO_UPDATE_CHECK: '1', ANNEX_OSASCRIPT: 'true', ANNEX_CLAUDE_BIN: path.join(c2, 'fake-claude'), CLAUDE_CONFIG_DIR: path.join(c2, 'cc') };
+    fs.writeFileSync(e2.ANNEX_CLAUDE_BIN, `#!/bin/sh\necho '{"email":"a@example.com"}'\n`, { mode: 0o755 });
     delete e2.ANNEX_STORE_FILE;
     const s2 = spawn('node', [SRV, 'serve', '--port', String(p2)], { env: e2, stdio: 'ignore' });
     try {
@@ -341,6 +342,19 @@ try {
       assert.equal((await fetch(b2 + '/api/agent-open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"fresh"}' })).status, 401); pass('로그인 없이는 터미널을 열 수 없다');
       assert.equal((await post('/api/agent-open', { name: 'nobody' })).status, 404);
       assert.equal((await post('/api/agent-open', { name: '../x' })).status, 400); pass('만들지 않은 이름이나 이상한 이름은 열지 않는다');
+      const log = path.join(c2, 'cc', 'projects', fs.realpathSync(path.join(c2, 'ai', 'fresh')).replace(/[^A-Za-z0-9]/g, '-'));
+      fs.mkdirSync(log, { recursive: true }); fs.writeFileSync(path.join(log, 's.jsonl'), JSON.stringify({ message: { model: 'test-model' } }) + '\n');
+      const pr = await (await post('/api/profiles/fresh/refresh', {})).json();
+      assert.deepEqual([pr.account, pr.model], ['a@example.com', 'test-model']); pass('새로고침하면 계정과 모델이 채워진다');
+      assert.equal((await post('/api/profiles/boss/refresh', {})).status, 404); pass('사람은 새로고침 대상이 아니다');
+      // 대기 연결이 있을 때만 온라인
+      const onl = async () => (await get('/api/teams/general/members')).find((m) => m.name === 'fresh').online;
+      assert.equal(await onl(), false);
+      const tok = JSON.parse(fs.readFileSync(path.join(c2, 'agents', 'fresh.json'), 'utf8')).token, ac = new AbortController();
+      const sr = await fetch(b2 + '/api/agent/stream', { headers: { authorization: 'Bearer ' + tok }, signal: ac.signal }); assert.equal(sr.status, 200); // 받은 것을 붙잡아 두어야 연결이 유지된다
+      await new Promise((x) => setTimeout(x, 1200)); assert.equal(await onl(), true);
+      assert.equal((await post('/api/agent-open', { name: 'fresh' })).status, 409);
+      assert.ok(sr.body); ac.abort(); await new Promise((x) => setTimeout(x, 1200)); assert.equal(await onl(), false); pass('방에 대기 중일 때만 온라인으로 보인다');
       assert.equal((await post('/api/agent-open', { name: 'fresh' })).status, 200);
       assert.equal((await post('/api/agent-open', { name: 'fresh' })).status, 429); pass('만든 AI의 창을 열고, 바로 또 누르면 막는다');
       await post('/api/teams', { name: 'review' });

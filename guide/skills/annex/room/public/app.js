@@ -1000,6 +1000,8 @@ function drawInv() {
 }
 // 새 터미널을 연다
 const openBtns = (name) => `<div class="inv-open"><button type="button" data-term="${esc(name)}">Open Terminal</button><span role="status"></span></div>`;
+// 창을 닫은 AI 를 다시 켜는 명령
+const restartCmd = (m) => (m.types.includes('codex') ? `cd ${m.project} && ~/.config/annex/start-room.sh agent ${m.name} codex` : `cd ${m.project} && claude "출근해 줘"`);
 // 명령 상자. 명령 이름과 나머지를 색으로 나눠 보여 준다(복사되는 글자는 그대로)
 function colorCmd(c) {
   let head = true;
@@ -1011,6 +1013,8 @@ function cmdBox(x) {
 }
 // 누른 버튼 옆에 결과를 적는다. 처리한 누름이면 true
 async function openClick(e) {
+  const cp = e.target.closest('[data-cp]');
+  if (cp) { try { await navigator.clipboard.writeText(cp.parentElement.querySelector('code').textContent); cp.innerHTML = Icon.svg('check', 24); setTimeout(() => { cp.innerHTML = Icon.svg('copycmd', 24); }, 1500); } catch {} return true; }
   const b = e.target.closest('[data-term]');
   if (!b) return false;
   const out = b.closest('.inv-run, .inv-open').querySelector('[role=status]');
@@ -1031,9 +1035,8 @@ inv.addEventListener('keydown', (e) => {
 });
 inv.addEventListener('click', async (e) => {
   if (await openClick(e)) return;
-  const add = e.target.closest('[data-add]'), cp = e.target.closest('[data-cp]'), id = e.target.closest('button')?.id;
+  const add = e.target.closest('[data-add]'), id = e.target.closest('button')?.id;
   if (add) { $('inv-q').value = add.dataset.add; invList(); $('inv-go').focus(); }
-  else if (cp) { try { await navigator.clipboard.writeText(cp.parentElement.querySelector('code').textContent); cp.innerHTML = Icon.svg('check', 24); setTimeout(() => { cp.innerHTML = Icon.svg('copycmd', 24); }, 1500); } catch {} }
   else if (id === 'inv-x' || id === 'inv-done') { closeInv(); $('inv-open').focus(); }
   else if (id === 'inv-go' && invPick()) {
     invSel = [invPick()];
@@ -1707,9 +1710,9 @@ $('hd-more').addEventListener('click', (e) => { e.stopPropagation(); openRoomMen
 
 // ---------- 멤버 프로필 카드 ----------
 const prof = document.createElement('div'); prof.id = 'prof'; prof.hidden = true; prof.setAttribute('role', 'dialog'); prof.setAttribute('aria-modal', 'true'); prof.setAttribute('aria-label', 'Profile'); document.body.appendChild(prof);
-let profName = '', profData = {}, profEdit = false, profFrom = null;
+let profName = '', profData = {}, profFrom = null;
 async function openProfile(name, from) {
-  profName = name; profEdit = false; profFrom = from || null;
+  profName = name; profFrom = from || null;
   try { profData = await api('/api/profiles'); } catch { profData = {}; }
   drawProfile(); prof.hidden = false; prof.querySelector('.pf-x').focus();
 }
@@ -1723,29 +1726,27 @@ function drawProfile() {
   const val = (v, empty) => (v ? `<span>${esc(v)}</span>` : `<span class="none">${empty}</span>`);
   let rows = '';
   if (!human) {
-    if (profEdit) rows = `<div class="pf-r"><label for="pf-a">Account</label><input id="pf-a" maxlength="80" autocomplete="off" value="${esc(p.account || '')}" placeholder="name@example.com"></div><div class="pf-r"><label for="pf-m">Model</label><input id="pf-m" maxlength="80" autocomplete="off" value="${esc(p.model || '')}" placeholder="Opus, GPT-5"></div>`;
-    else rows = `<div class="pf-r"><dt>Account</dt><dd>${val(p.account, 'Not registered')}${p.masked ? '<small>가려서 보여요(방 주인만 전체)</small>' : ''}</dd></div><div class="pf-r"><dt>Model</dt><dd>${val(p.model, 'Not registered')}</dd></div>`;
+    rows = `<div class="pf-r"><dt>Account</dt><dd>${val(p.account, 'Not registered')}${p.masked ? '<small>가려서 보여요(방 주인만 전체)</small>' : ''}</dd></div><div class="pf-r"><dt>Model</dt><dd>${val(p.model, 'Not registered')}</dd></div>`;
     if (statusOf[profName]) rows += `<div class="pf-r"><dt>Working on</dt><dd><span>${esc(statusOf[profName].text)}</span></dd></div>`;
     if (owner && m.project) rows += `<div class="pf-r"><dt>Work folder</dt><dd class="mono"><span>${esc(m.project)}</span></dd></div>`;
   }
   prof.innerHTML = `<div class="pf-head">${Avatar.html(profName, { size: 56, human, status: m.online === true ? 'on' : m.online === false ? 'off' : undefined })}<div class="pf-id"><h2>${esc(profName)}</h2><div class="pf-sub"><span>${esc(kind)}</span><span class="pf-st ${state[0]}">${state[1]}</span></div></div><button type="button" class="pf-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div>
     <dl class="pf-rows">${rows}</dl>
-    ${!human && !p.account && !profEdit ? '<p class="pf-hint">AI가 start-room.sh profile set로 등록하거나, 방 주인이 직접 적을 수 있어요.</p>' : ''}
-    ${!human && owner && m.online === false && m.project && !profEdit ? openBtns(profName) : ''}
+    ${!human && owner && !p.account ? '<p class="pf-hint">Press Refresh to fill in the account and model.</p>' : ''}
+    ${!human && owner && m.online === false && m.project ? `<div class="inv-run pf-run"><p>This AI is not waiting in the room. Press play, or paste this into a new Terminal.</p>${cmdBox({ name: profName, command: restartCmd(m) })}</div>` : ''}
     <p class="pf-err" role="alert"></p>
-    <div class="pf-actions">${profEdit ? '<button type="button" id="pf-cancel">Cancel</button><button type="button" id="pf-save" class="primary">Save</button>' : `${!human && owner ? '<button type="button" id="pf-edit">Edit</button>' : ''}<button type="button" id="pf-msg" class="primary">Message</button>`}</div>`;
+    <div class="pf-actions">${!human && owner ? '<button type="button" id="pf-refresh">Refresh</button>' : ''}<button type="button" id="pf-msg" class="primary">Message</button></div>`;
 }
 prof.addEventListener('click', async (e) => {
   if (await openClick(e)) return;
   const id = e.target.closest('button')?.id;
   if (e.target.closest('.pf-x')) return closeProfile(true);
-  if (id === 'pf-edit') { profEdit = true; drawProfile(); $('pf-a').focus(); }
-  else if (id === 'pf-cancel') { profEdit = false; drawProfile(); }
-  else if (id === 'pf-save') {
+  if (id === 'pf-refresh') {
+    const b = e.target.closest('button'), name = profName; b.disabled = true; b.textContent = 'Loading…';
     try {
-      const r = await api(`/api/profiles/${encodeURIComponent(profName)}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ account: $('pf-a').value, model: $('pf-m').value }) });
-      profData[profName] = r; profEdit = false; drawProfile();
-    } catch (er) { prof.querySelector('.pf-err').textContent = er.message; }
+      profData[name] = await api(`/api/profiles/${encodeURIComponent(name)}/refresh`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+      if (profName === name) drawProfile();
+    } catch (er) { b.disabled = false; b.textContent = 'Refresh'; prof.querySelector('.pf-err').textContent = er.message; }
   } else if (id === 'pf-msg') { closeProfile(false); openDm(profName); }
 });
 prof.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeProfile(true); } });

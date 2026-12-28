@@ -3,6 +3,7 @@
 // agmsg는 scripts/ 를 통해서만 읽고 쓴다(docs/building-on-agmsg.md 규칙).
 import http from 'node:http';
 import { execFile } from 'node:child_process';
+import { detectProfile } from './detect.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -155,7 +156,10 @@ const procScan = () => cached('procs', 4000, async () => {
 });
 async function withPresence(members) {
   const sc = await procScan();
+  // 이 방에서 만든 AI 는 실제로 방에 붙어 대기 중일 때만 온라인이다. 프로그램만 떠 있는 것(예: Codex 백그라운드 서버)은 세지 않는다
+  const own = wantOwn() ? readState().agents || {} : {};
   return members.map((m) => {
+    if (own[m.name]) return { ...m, online: (agentConns.get(m.name) || 0) > 0 };
     const names = PROC[m.types?.[0]];
     let online = null; // null = 알 수 없음(점을 붙이지 않는다)
     if (sc && names && m.project) {
@@ -788,6 +792,20 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           const st = readState(); const out = {};
           for (const [n, p] of Object.entries(st.profiles || {})) out[n] = profileView(p, me.role === 'owner');
           return send(res, 200, out);
+        }
+        const rf = u.pathname.match(/^\/api\/profiles\/([^/]+)\/refresh$/);
+        if (rf && req.method === 'POST') {
+          if (me.role !== 'owner') return send(res, 403, { error: '프로필은 방 주인만 고칠 수 있어요' });
+          if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+          const n = rf[1];
+          if (!NAME_RE.test(n)) return send(res, 400, { error: '이름이 올바르지 않아요' });
+          let found = null;
+          for (const t of await listTeams()) found = found || (await listMembers(t)).find((m) => m.name === n && m.project && AI_CMD[m.types?.[0]]);
+          if (!found) return send(res, 404, { error: '계정을 알 수 있는 AI가 아니에요' });
+          const got = await detectProfile(found.types[0], found.project);
+          if (!got.account && !got.model) return send(res, 404, { error: '알아내지 못했어요. 이 AI를 한 번 켠 뒤 다시 눌러 주세요' });
+          const old = readState().profiles?.[n] || {};
+          return send(res, 200, profileView(setProfile(n, { account: cleanText(got.account) || old.account || '', model: cleanText(got.model) || old.model || '' }), true));
         }
         const pm = u.pathname.match(/^\/api\/profiles\/([^/]+)$/);
         if (pm && req.method === 'PUT') {

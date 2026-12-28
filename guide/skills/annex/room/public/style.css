@@ -730,7 +730,7 @@ form.compose button,form.compose a,form.compose input{cursor:pointer}
 .inv-open button{justify-content:center;height:var(--ctl);padding:0 var(--s4);border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink);font-size:var(--fs-2);cursor:pointer}
 #prof .inv-open button:first-child{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:var(--fw-2)}
 .inv-open button[disabled]{opacity:.45;cursor:default}
-#prof .inv-open{padding:0 var(--s4)}
+#prof .pf-run{padding:var(--s2) 0}
 .inv-steps{list-style:none;margin:0;padding:var(--s2) var(--s4);display:grid;gap:var(--s1)}
 .inv-step{display:flex;align-items:center;gap:var(--s3);min-height:44px}
 .inv-step small{margin-left:auto;font-size:var(--fs-1);color:var(--dim)}
