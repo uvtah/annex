@@ -918,7 +918,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       if (!process.env.ANNEX_STORE && wantOwn()) { fs.mkdirSync(CONF, { recursive: true, mode: 0o700 }); fs.writeFileSync(path.join(CONF, 'store-own'), 'own\n'); }
       // 같은 컴퓨터의 AI가 붙을 주소를 적어 둔다 (--tailscale 로 켜면 127.0.0.1 로는 붙을 수 없다)
       const st = readState(); st.local = `http://${bind === '0.0.0.0' ? '127.0.0.1' : bind.includes(':') ? `[${bind}]` : bind}:${port}`; writeState(st);
-      console.log(`Annex 방 실행 중: http://${bind}:${port}  (agmsg: ${SCRIPTS})`);
+      console.log(`Annex 방 실행 중: http://${bind}:${port}  (${wantOwn() ? '자체 저장소' : 'agmsg: ' + SCRIPTS})`);
       if (!prune(readState()).sessions.length) console.log('아직 로그인한 사람이 없어요. 다른 터미널에서: ' + (process.env.ANNEX_LAUNCHER || 'node server.mjs') + ' link <내이름(영문)> --owner');
     });
   } else if (cmd === 'link') {
