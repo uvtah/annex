@@ -85,7 +85,7 @@ button.send:disabled{opacity:.5}
 /* 입장·안내 화면(서버가 그리는 페이지도 같은 부품을 쓴다) */
 body.page{display:block;overflow:auto}
 html:has(body.page){overflow:auto}
-.card{max-width:420px;margin:12vh auto 0;padding:24px;background:var(--card);border:1px solid var(--line);border-radius:16px}
+.card{max-width:420px;margin:12vh auto 0;padding:24px;background:var(--card);border:1px solid var(--line);border-radius:calc(var(--r-md) + var(--s5))}
 .card .brand{height:auto;margin:0;padding:0 0 12px;border:0;background:none;position:static}
 .card h2{margin:0 0 8px;font-size:var(--fs-4)}
 .card p{color:var(--dim);margin:0 0 16px}
@@ -139,7 +139,7 @@ html:has(body.page){overflow:auto}
 /* 방 만들기 창 */
 #dlg-back{position:fixed;inset:0;z-index:10;background:#0006;display:grid;place-items:center;padding:16px}
 #dlg-back[hidden]{display:none}
-#dlg{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:20px}
+#dlg{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:calc(var(--r-md) + 20px);box-shadow:var(--shadow);padding:20px}
 #dlg h2{margin:0 0 12px;font-size:var(--fs-4)}
 #dlg label{display:block;font-size:var(--fs-1);color:var(--dim);margin-bottom:4px}
 .hash{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:0 12px}
@@ -213,7 +213,7 @@ form.compose.drag::after{content:"여기에 놓으면 사진 첨부";position:ab
 #a2hs[hidden]{display:none}
 #a2hs:hover{background:var(--hover)}
 #a2hs:focus-visible,#ah button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-#ah{width:100%;max-width:340px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:20px}
+#ah{width:100%;max-width:340px;background:var(--card);border:1px solid var(--line);border-radius:calc(var(--r-md) + 20px);box-shadow:var(--shadow);padding:20px}
 #ah h2{margin:0 0 12px;font-size:var(--fs-4)}
 #ah ol{margin:0 0 12px;padding-left:20px;font-size:var(--fs-2)}
 #ah li{margin:4px 0}
@@ -227,7 +227,7 @@ form.compose.drag::after{content:"여기에 놓으면 사진 첨부";position:ab
 #who:hover,#who[aria-expanded="true"]{background:var(--hover)}
 #who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .me-foot{position:relative}
-#me-menu{position:absolute;left:8px;right:8px;bottom:calc(100% + 6px);background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px;z-index:30}
+#me-menu{position:absolute;left:8px;right:8px;bottom:calc(100% + 6px);background:var(--card);border:1px solid var(--line);border-radius:calc(var(--r-md) + 6px);box-shadow:var(--shadow);padding:6px;z-index:30}
 #me-menu .mm-head{display:flex;align-items:center;gap:8px;padding:8px 10px;font-weight:var(--fw-2);color:var(--ink);font-size:var(--fs-3)}
 #me-menu .mm-badge{font-size:var(--fs-1);background:var(--hover);border-radius:4px;padding:2px 8px;font-weight:var(--fw-2)}
 #me-menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
@@ -265,7 +265,7 @@ form.compose.drag::after{content:"여기에 놓으면 사진 첨부";position:ab
 .ch-more:focus-visible,#ch-menu button:focus-visible,#del button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .back{position:fixed;inset:0;z-index:10;background:#0006;display:grid;place-items:center;padding:16px}
 .back[hidden]{display:none}
-#del{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:20px}
+#del{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:calc(var(--r-md) + 20px);box-shadow:var(--shadow);padding:20px}
 #del h2{margin:0 0 12px;font-size:var(--fs-4)}
 #del p{margin:0 0 12px;font-size:var(--fs-2)}
 #del label{display:block;font-size:var(--fs-1);color:var(--dim);margin-bottom:4px;word-break:break-all}
@@ -400,7 +400,7 @@ header{align-items:center;min-height:var(--bar);padding:10px var(--s4) 10px;padd
 /* AI 초대 */
 .sec-row #inv-open{border:0;background:none;width:32px;height:32px;margin:-8px -6px -8px 0;border-radius:50%;display:grid;place-items:center;padding:0;color:var(--dim);cursor:pointer}
 .sec-row #inv-open:hover{background:var(--hover)}
-#inv{position:fixed;z-index:70;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 16px));max-height:calc(100vh - 32px);overflow:auto;padding:var(--s4);border-radius:16px;background:var(--card);border:1px solid var(--line);background-clip:padding-box;box-shadow:0 24px 60px -12px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:var(--s2)}
+#inv{position:fixed;z-index:70;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 16px));max-height:calc(100vh - 32px);overflow:auto;padding:var(--s4);border-radius:calc(var(--r-md) + var(--s4));background:var(--card);border:1px solid var(--line);background-clip:padding-box;box-shadow:0 24px 60px -12px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:var(--s2)}
 #inv[hidden]{display:none}
 #inv h2{margin:0 0 var(--s1);font-size:var(--fs-4)}
 .inv-types{display:flex;gap:var(--s2)}
@@ -556,7 +556,7 @@ button svg,.mem svg{flex:none}
 #tip{font-weight:var(--fw-2)}
 /* 설정 줄(내 계정 메뉴) */
 #me-menu .mm-row{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);padding:var(--s1) var(--s3);font-size:var(--fs-2)}
-#me-menu .seg{display:flex;gap:2px;background:var(--chip);border-radius:var(--r-md);padding:2px}
+#me-menu .seg{display:flex;gap:2px;background:var(--chip);border-radius:calc(var(--r-sm) + 2px);padding:2px}
 #me-menu .seg button{width:auto;padding:4px 10px;border-radius:4px;font-size:var(--fs-1);justify-content:center}
 #me-menu .seg button[aria-pressed="true"]{background:var(--acc);color:var(--accink);font-weight:var(--fw-2)}
 
@@ -612,7 +612,7 @@ aside .sec-cat .n{font-weight:var(--fw-1)}
 /* 멤버 프로필 카드 */
 .mem[data-prof]{cursor:pointer}
 .mem[data-prof]:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-#prof{position:fixed;z-index:70;left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,calc(100vw - 16px));max-height:calc(100vh - 32px);overflow:auto;padding:var(--s5);border-radius:var(--r-lg);background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
+#prof{position:fixed;z-index:70;left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,calc(100vw - 16px));max-height:calc(100vh - 32px);overflow:auto;padding:var(--s5);border-radius:calc(var(--r-md) + var(--s5));background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
 #prof[hidden]{display:none}
 .pf-head{display:flex;align-items:center;gap:var(--s4)}
 .pf-id{flex:1;min-width:0}
@@ -719,7 +719,7 @@ form.compose button,form.compose a,form.compose input{cursor:pointer}
 .inv-how{margin:0;padding:0 var(--s4) var(--s2) var(--s5);font-size:var(--fs-2);color:var(--dim);display:grid;gap:var(--s1);margin-left:var(--s3)}
 .inv-run{padding:var(--s2) var(--s4);display:grid;gap:var(--s1);font-size:var(--fs-2)}
 .inv-run p{margin:0;font-size:var(--fs-1);color:var(--dim)}
-.inv-cmd{display:flex;align-items:center;gap:var(--s1);padding:var(--s2) var(--s2) var(--s2) var(--s4);border:1px solid var(--line);border-radius:var(--r-lg);background:var(--card)}
+.inv-cmd{display:flex;align-items:center;gap:var(--s1);padding:var(--s2) var(--s2) var(--s2) var(--s4);border:1px solid var(--line);border-radius:calc(var(--ctl) / 2 + var(--s2));background:var(--card)}
 .inv-cmd code{flex:1;min-width:0;overflow-wrap:anywhere;font-size:var(--fs-2);user-select:all}
 .inv-cmd code .cmd{color:var(--code-cmd)}
 .inv-cmd code .arg{color:var(--code-arg)}
@@ -918,3 +918,6 @@ body:has(#side.open) #to{display:none}
 #hd-tools .ch-more::before{content:"";position:absolute;left:50%;top:50%;width:32px;height:32px;margin:-16px 0 0 -16px;border-radius:50%;background:none;z-index:0}
 #hd-tools .ch-more:hover::before,#hd-tools .ch-more:focus-visible::before{background:var(--hover)}
 #hd-tools .ch-more svg{position:relative;z-index:1}
+
+/* 모서리: 바깥 R = 안쪽 R + 둘 사이 간격 (DESIGN.md). 팝업 아래의 큰 버튼도 다른 팝업 버튼과 같은 R을 쓴다 */
+#inv #inv-go,#inv #inv-done{border-radius:var(--r-md)}

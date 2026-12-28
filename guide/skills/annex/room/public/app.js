@@ -275,13 +275,14 @@ let chPrefs = { pinned: [], order: [] }, teamList = [], justDragged = false;
 function sortTeams(list) {
   const idx = (t) => { const k = chPrefs.order.indexOf(t); return k < 0 ? 1e6 : k; };
   const pin = (t) => chPrefs.pinned.includes(t);
-  return list.map((t, n) => [t, n]).sort((x, y) => (pin(y[0]) - pin(x[0])) || (idx(x[0]) - idx(y[0])) || (x[1] - y[1])).map((x) => x[0]);
+  return list.map((t, n) => [t, n]).sort((x, y) => ((y[0] === 'general') - (x[0] === 'general')) || (pin(y[0]) - pin(x[0])) || (idx(x[0]) - idx(y[0])) || (x[1] - y[1])).map((x) => x[0]);
 }
 function drawTeams() {
-  const row = (t, i) => { const p = chPrefs.pinned.includes(t); return `<div class="ch-row" data-room="${esc(t)}" data-pin="${p ? 1 : 0}"><button type="button" class="ch ${t === team && !dm ? 'on' : ''}" id="ch-${i}" data-t="${esc(t)}"># ${esc(t)}${p ? `<span class="ch-pin" role="button" tabindex="0" aria-label="Unpin channel" data-tip="Unpin channel" data-unpin="${esc(t)}">${Icon.svg('pin', 20)}</span>` : ''}</button><button type="button" class="ch-more" data-room="${esc(t)}" aria-label="채널 메뉴" aria-describedby="ch-${i}" aria-haspopup="menu" aria-expanded="false">${Icon.svg('more', 20)}</button></div>`; };
-  const un = [], pn = [];
-  teamList.forEach((t, i) => (chPrefs.pinned.includes(t) ? pn : un).push(row(t, i)));
-  $('chs').innerHTML = ((pn.length ? `<div class="sec sec-cat"><span>Pinned</span><span class="n">${pn.length}</span></div><div class="pin-grp">${pn.join('')}</div>` : '') + un.join('')) || '<div class="meta" style="padding:6px 16px">No channels yet</div>';
+  const row = (t, i) => { const p = t !== 'general' && chPrefs.pinned.includes(t); return `<div class="ch-row" data-room="${esc(t)}" data-pin="${p ? 1 : 0}"><button type="button" class="ch ${t === team && !dm ? 'on' : ''}" id="ch-${i}" data-t="${esc(t)}"># ${esc(t)}${p ? `<span class="ch-pin" role="button" tabindex="0" aria-label="Unpin channel" data-tip="Unpin channel" data-unpin="${esc(t)}">${Icon.svg('pin', 20)}</span>` : ''}</button><button type="button" class="ch-more" data-room="${esc(t)}" aria-label="채널 메뉴" aria-describedby="ch-${i}" aria-haspopup="menu" aria-expanded="false">${Icon.svg('more', 20)}</button></div>`; };
+  // general 은 기본 채널이라 고정 묶음보다 위에 둔다
+  const un = [], pn = [], base = [];
+  teamList.forEach((t, i) => (t === 'general' ? base : chPrefs.pinned.includes(t) ? pn : un).push(row(t, i)));
+  $('chs').innerHTML = (base.join('') + (pn.length ? `<div class="sec sec-cat"><span>Pinned</span><span class="n">${pn.length}</span></div><div class="pin-grp">${pn.join('')}</div>` : '') + un.join('')) || '<div class="meta" style="padding:6px 16px">No channels yet</div>';
   $('chs').querySelectorAll('.ch').forEach((c) => c.onclick = (e) => { if (justDragged) return; const u = e.target.closest('[data-unpin]'); if (u) { e.stopPropagation(); toggleChPin(u.dataset.unpin); return; } pickTeam(c.dataset.t); });
   $('chs').querySelectorAll('[data-unpin]').forEach((u) => u.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggleChPin(u.dataset.unpin); } });
   syncHead();
@@ -1553,7 +1554,7 @@ function openRoomMenu(btn) {
   const t = btn.dataset.room, row = btn.parentElement, pinned = row.dataset.pin === '1';
   const sib = [...$('chs').querySelectorAll(`.ch-row[data-pin="${row.dataset.pin}"]`)], k = sib.indexOf(row);
   const item = (act, label, icon) => `<button type="button" role="menuitem" data-act="${act}">${Icon.svg(icon, 20)}<span>${label}</span></button>`;
-  btn.insertAdjacentHTML('afterend', `<div id="ch-menu" role="menu">${item('pin', pinned ? 'Unpin channel' : 'Pin channel', 'pin')}${item('export', 'Export chat', 'download')}${me.role === 'owner' ? item('del', 'Delete room', 'trash').replace('<button ', '<button class="danger" ') : ''}</div>`);
+  btn.insertAdjacentHTML('afterend', `<div id="ch-menu" role="menu">${t === 'general' ? '' : item('pin', pinned ? 'Unpin channel' : 'Pin channel', 'pin')}${item('export', 'Export chat', 'download')}${me.role === 'owner' && t !== 'general' ? item('del', 'Delete room', 'trash').replace('<button ', '<button class="danger" ') : ''}</div>`);
   btn.setAttribute('aria-expanded', 'true');
   const menu = $('ch-menu');
   menu.addEventListener('click', async (e) => {
@@ -1677,7 +1678,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
   const stop = () => { clearTimeout(timer); if (row) { row.classList.remove('drag'); row.style.transform = ''; } $('chs').classList.remove('dragging'); row = null; active = false; };
   const begin = () => { active = true; row.classList.add('drag'); $('chs').classList.add('dragging'); closeRoomMenu(false); navigator.vibrate?.(8); };
   $('chs').addEventListener('pointerdown', (e) => {
-    const r = e.target.closest('.ch-row'); if (!r || e.target.closest('.ch-more') || e.button > 0) return;
+    const r = e.target.closest('.ch-row'); if (!r || r.dataset.room === 'general' || e.target.closest('.ch-more') || e.button > 0) return;
     row = r; startY = e.clientY; pid = e.pointerId; active = false; pen = e.pointerType !== 'mouse';
     if (pen) timer = setTimeout(begin, 350);
   });
@@ -1688,7 +1689,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
     e.preventDefault();
     row.style.transform = `translateY(${dy}px)`;
     const mid = (el) => { const b = el.getBoundingClientRect(); return b.top + b.height / 2; };
-    const same = rows().filter((x) => x.dataset.pin === row.dataset.pin && x !== row);
+    const same = rows().filter((x) => x.dataset.pin === row.dataset.pin && x !== row && x.dataset.room !== 'general');
     const me_ = row.getBoundingClientRect(), cy = me_.top + me_.height / 2;
     const before = same.find((x) => mid(x) > cy);
     const anchor = before || (same.length ? same[same.length - 1].nextSibling : null);

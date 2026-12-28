@@ -330,6 +330,7 @@ try {
       const get = async (p) => (await fetch(b2 + p, h)).json();
       const post = (p, body) => fetch(b2 + p, { method: 'POST', ...h, body: JSON.stringify(body) });
       assert.deepEqual(await get('/api/teams'), ['general']); pass('빈 방에 방 주인이 들어오면 general 이 생긴다');
+      assert.equal((await fetch(b2 + '/api/teams/general', { method: 'DELETE', ...h, body: JSON.stringify({ confirm: 'general' }) })).status, 403); pass('general 은 지울 수 없다');
       assert.equal((await post('/api/join-existing', { team: 'general', name: 'nobody' })).status, 404); pass('초대하지 않은 이름은 가입시키지 않는다');
       await post('/api/invites', { team: 'general', name: 'fresh', type: 'claude-code' });
       const j = await (await post('/api/join-existing', { team: 'general', name: 'fresh' })).json();

@@ -394,7 +394,7 @@ async function addAgent(team, name, type, human, url) {
   for (const f of ['CLAUDE.md', 'AGENTS.md']) { const p = path.join(folder, f); if (fs.existsSync(p)) fs.renameSync(p, `${p}.${stamp}.bak`); }
   await new Promise((resolve, reject) => execFile('bash', [MAKE_RULES, '기본', folder, human, 'own', name], { timeout: 15000 }, (e) => (e ? reject(e) : resolve())));
   await run('join.sh', [team, name, type, folder]);
-  // general 은 전체 명단이다. 다른 채널에서 만든 AI 도 함께 넣는다(지운 general 은 다시 만들지 않는다)
+  // general 은 전체 명단이다. 다른 채널에서 만든 AI 도 함께 넣는다(general 이 아직 없으면 건너뛴다)
   if (team !== 'general' && (await ownStore()).teams().includes('general')) await run('join.sh', ['general', name, type, folder]);
   cache.clear();
   const token = await issueAgentToken(name);
@@ -444,10 +444,10 @@ async function removeAgent(team, name, all) {
   if (s.profiles) delete s.profiles[name];
   writeState(s);
 }
-// 채널이 하나도 없으면 방 주인이 처음 들어올 때 general 을 만든다
+// general 은 기본 채널이다. 없으면 방 주인이 들어올 때 만든다
 async function ensureGeneral(owner) {
   cache.delete('teams');
-  if ((await listTeams()).length) return;
+  if ((await listTeams()).includes('general')) return;
   await run('join.sh', ['general', owner, 'agmsg-app', CONF]);
   cache.clear();
 }
@@ -607,6 +607,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           if (!NAME_RE.test(t)) return send(res, 400, { error: '방 이름이 올바르지 않아요' });
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
           let body; try { body = JSON.parse((await readBody(req)) || '{}'); } catch { return send(res, 400, { error: 'json only' }); }
+          if (t === 'general') return send(res, 403, { error: 'general은 기본 채널이라 지울 수 없어요' });
           if (body.confirm !== t) return send(res, 400, { error: '확인용 방 이름이 맞지 않아요' });
           cache.clear();
           if (!(await listTeams()).includes(t)) return send(res, 404, { error: '없는 방입니다' });
