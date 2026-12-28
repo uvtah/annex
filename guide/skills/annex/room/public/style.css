@@ -1086,3 +1086,6 @@ aside #chs .ch-row .ch.has-unread.has-draft{padding-right:100px}
 #list .msg:focus-visible,#th-body .msg:focus-visible{outline-offset:-2px}
 #th-root{padding-bottom:0}
 @media(hover:hover) and (max-width:760px){#list>.msg:first-child .tools,#th-root .msg .tools{top:0}}
+
+/* 채널 제목줄 아이콘 간격을 똑같이: 목록의 더보기 위치 값(right)이 따라오지 않게 한다 */
+#hd-tools .ch-more{right:auto}

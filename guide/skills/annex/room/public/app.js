@@ -1433,6 +1433,16 @@ function paintUnread() {
   document.querySelectorAll('#chs .ch[data-t]').forEach((el) => badge(el, list.filter((x) => x.team === el.dataset.t).length));
   document.querySelectorAll('#dms .ch[data-dm]').forEach((el) => badge(el, list.filter((x) => x.team === team && x.from === el.dataset.dm).length));
 }
+// 채널 메뉴의 모두 읽음: 내게 온 글과 새 답글 표시를 함께 지운다
+async function readChannel(t) {
+  const keys = (activity ? activity.items : []).filter((x) => x.team === t && isUnread(x)).map(actKey);
+  keys.forEach((k) => readHere.add(k)); drawActivity();
+  const mark = { base: new Date().toISOString().replace(/\.\d+Z$/, 'Z'), t: {} };
+  if (t === team) { seen = mark; saveSeen(); lastSig = ''; render(); }
+  else { try { localStorage.setItem('seen:' + t, JSON.stringify(mark)); } catch {} }
+  try { await markRead({ team: t, all: true }); }
+  catch (er) { keys.forEach((k) => readHere.delete(k)); drawActivity(); $('err').textContent = `읽음 처리를 못 했어요. ${er.message}`; }
+}
 // 글을 누르거나 초점을 주면 읽음
 function readMsg(e) {
   const m = e.target.closest('.msg.is-unread'); if (!m) return;
@@ -1756,13 +1766,14 @@ function openRoomMenu(btn) {
   const t = btn.dataset.room, row = btn.parentElement, pinned = row.dataset.pin === '1';
   const sib = [...$('chs').querySelectorAll(`.ch-row[data-pin="${row.dataset.pin}"]`)], k = sib.indexOf(row);
   const item = (act, label, icon) => `<button type="button" role="menuitem" data-act="${act}">${Icon.svg(icon, 20)}<span>${label}</span></button>`;
-  btn.insertAdjacentHTML('afterend', `<div id="ch-menu" role="menu">${t === 'general' ? '' : item('pin', pinned ? 'Unpin channel' : 'Pin channel', 'pin')}${item('export', 'Export chat', 'download')}${me.role === 'owner' && t !== 'general' ? item('del', 'Delete room', 'trash').replace('<button ', '<button class="danger" ') : ''}</div>`);
+  btn.insertAdjacentHTML('afterend', `<div id="ch-menu" role="menu">${item('read', 'Mark all read', 'check')}${t === 'general' ? '' : item('pin', pinned ? 'Unpin channel' : 'Pin channel', 'pin')}${item('export', 'Export chat', 'download')}${me.role === 'owner' && t !== 'general' ? item('del', 'Delete room', 'trash').replace('<button ', '<button class="danger" ') : ''}</div>`);
   btn.setAttribute('aria-expanded', 'true');
   const menu = $('ch-menu');
   menu.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (b.dataset.act === 'del') return openDelete(t);
     closeRoomMenu(false);
+    if (b.dataset.act === 'read') { await readChannel(t); moreButton(t)?.focus(); return; }
     if (b.dataset.act === 'export') { const l = document.createElement('a'); l.href = `/api/teams/${encodeURIComponent(t)}/export`; l.download = ''; document.body.appendChild(l); l.click(); l.remove(); return; }
     const rows = [...$('chs').querySelectorAll('.ch-row')];
     if (b.dataset.act === 'pin') { row.dataset.pin = pinned ? '0' : '1'; const rest = rows.filter((r) => r !== row); const last = [...rest].reverse().find((r) => r.dataset.pin === row.dataset.pin); $('chs').insertBefore(row, last ? last.nextSibling : null); }
