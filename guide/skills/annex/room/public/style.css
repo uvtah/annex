@@ -1004,8 +1004,12 @@ body:has(#side.open) #to{display:none}
 .term-ask em{margin-left:auto;flex:none;font-style:normal;font-size:var(--fs-1);color:#e8912d}
 #term pre{flex:1;min-height:0;margin:0;padding:var(--s2) var(--s4) var(--s4);overflow:auto;white-space:pre;font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
 
-/* 글 도구 버튼: 글을 가리지 않게 윗선에 걸쳐 둔다 */
-@media(hover:hover) and (min-width:761px){.msg .tools{top:-18px;z-index:2}#list>:first-child .tools,#list>:first-child+.msg .tools,#th-root .tools{top:-8px}}
+/* 글 도구 버튼: 이름 줄에 같은 높이로 둔다. 본문은 그 아래라 가리지 않는다 */
+@media(hover:hover) and (min-width:761px){
+  .msg .meta,.msg.marked .meta{min-height:28px;line-height:28px;padding-right:136px}
+  .msg .tools{top:var(--s3);right:var(--s3)}
+  .msg .tools button{height:28px;min-height:28px;min-width:28px}
+}
 
 /* 내 메뉴 머리: 아바타와 이름. 이름과 연필은 붙여 둔다 */
 #me-menu .mm-head{gap:var(--s3)}
