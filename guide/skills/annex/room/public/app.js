@@ -998,12 +998,8 @@ function drawInv() {
     if ($('inv-out')) $('inv-out').value = invMessage();
   }
 }
-// 새 터미널을 직접 열거나, 이미 켜져 있는 Claude Code 에게 부탁한다
-const helperFor = (name) => members.find((m) => m.name !== name && m.online === true && m.types.includes('claude-code'))?.name;
-function openBtns(name) {
-  const h = helperFor(name);
-  return `<div class="inv-open"><button type="button" data-term="${esc(name)}">Open Terminal</button>${h ? `<button type="button" data-ask="${esc(name)}" data-helper="${esc(h)}">Ask ${esc(h)}</button>` : ''}<span role="status"></span></div>`;
-}
+// 새 터미널을 연다
+const openBtns = (name) => `<div class="inv-open"><button type="button" data-term="${esc(name)}">Open Terminal</button><span role="status"></span></div>`;
 // 명령 상자. 명령 이름과 나머지를 색으로 나눠 보여 준다(복사되는 글자는 그대로)
 function colorCmd(c) {
   let head = true;
@@ -1011,22 +1007,17 @@ function colorCmd(c) {
 }
 function cmdBox(x) {
   const icon = (attr, name, label) => `<button type="button" ${attr} aria-label="${label}" data-tip="${label}">${Icon.svg(name, 24)}</button>`;
-  const h = helperFor(x.name);
-  return `<div class="inv-cmd"><code>${colorCmd(x.command)}</code>${icon(`data-term="${esc(x.name)}"`, 'play', 'Open Terminal')}${icon('data-cp', 'copycmd', 'Copy')}</div><div class="inv-open">${h ? `<button type="button" data-ask="${esc(x.name)}" data-helper="${esc(h)}">Ask ${esc(h)}</button>` : ''}<span role="status"></span></div>`;
+  return `<div class="inv-cmd"><code>${colorCmd(x.command)}</code>${icon(`data-term="${esc(x.name)}"`, 'play', 'Open Terminal')}${icon('data-cp', 'copycmd', 'Copy')}</div><div class="inv-open"><span role="status"></span></div>`;
 }
 // 누른 버튼 옆에 결과를 적는다. 처리한 누름이면 true
 async function openClick(e) {
-  const term = e.target.closest('[data-term]'), ask = e.target.closest('[data-ask]'), b = term || ask;
+  const b = e.target.closest('[data-term]');
   if (!b) return false;
-  const out = b.closest('.inv-run, .inv-open').querySelector('[role=status]'), J = { 'content-type': 'application/json' };
+  const out = b.closest('.inv-run, .inv-open').querySelector('[role=status]');
   b.disabled = true; out.textContent = '';
   try {
-    if (term) { await api('/api/agent-open', { method: 'POST', headers: J, body: JSON.stringify({ name: term.dataset.term }) }); out.textContent = 'Check the new Terminal window.'; setTimeout(() => { b.disabled = false; }, 1500); }
-    else {
-      const n = ask.dataset.ask, kind = members.find((m) => m.name === n)?.types.includes('codex') ? 'codex' : 'claude';
-      await api(`/api/teams/${team}/messages`, { method: 'POST', headers: J, body: JSON.stringify({ body: `@${ask.dataset.helper} ${n}의 창을 열어 주세요. 이 명령만 실행해 주세요: ~/.config/annex/open-window.sh ai ${kind} ${n}` }) });
-      out.textContent = 'Request sent.';
-    }
+    await api('/api/agent-open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: b.dataset.term }) });
+    out.textContent = 'Check the new Terminal window.'; setTimeout(() => { b.disabled = false; }, 1500);
   } catch (er) { out.textContent = er.message; b.disabled = false; }
   return true;
 }
