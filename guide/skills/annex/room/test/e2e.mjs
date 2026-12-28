@@ -302,6 +302,43 @@ try {
   assert.equal((wout.match(/꺼진 동안 온 글/g) || []).length, 1); pass('같은 글이 두 번 나오지 않는다');
   w.kill();
   const noCfg = spawnSync('bash', [SR, 'agent', 'nobody', 'inbox'], { env: { ...aenv, ANNEX_PLUGIN_CACHE: cache }, encoding: 'utf8' }); assert.notEqual(noCfg.status, 0); assert.match(noCfg.stderr, /agent-setup nobody/); pass('접속 정보가 없으면 방 주인이 할 일을 알려 준다');
+  // 새 AI 가입과 general (자체 저장소만)
+  if (OWNMODE) {
+    const c2 = fs.mkdtempSync(path.join(os.tmpdir(), 'annex-new-')), p2 = port + 600, b2 = `http://127.0.0.1:${p2}`;
+    const e2 = { ...process.env, ANNEX_ROOM_HOME: c2, ANNEX_STORE: 'own', ANNEX_AI_DIR: path.join(c2, 'ai'), ANNEX_AGENT_DIR: path.join(c2, 'agents'), ANNEX_NO_UPDATE_CHECK: '1' };
+    delete e2.ANNEX_STORE_FILE;
+    const s2 = spawn('node', [SRV, 'serve', '--port', String(p2)], { env: e2, stdio: 'ignore' });
+    try {
+      await new Promise((x) => setTimeout(x, 800));
+      const u2 = execFileSync('node', [SRV, 'link', 'boss', '--owner', '--port', String(p2)], { env: e2, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      const l2 = await fetch(b2 + '/login', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 't=' + new URL(u2).searchParams.get('t') });
+      const h = J((l2.headers.get('set-cookie') || '').split(';')[0]);
+      const get = async (p) => (await fetch(b2 + p, h)).json();
+      const post = (p, body) => fetch(b2 + p, { method: 'POST', ...h, body: JSON.stringify(body) });
+      assert.deepEqual(await get('/api/teams'), ['general']); pass('빈 방에 방 주인이 들어오면 general 이 생긴다');
+      assert.equal((await post('/api/join-existing', { team: 'general', name: 'nobody' })).status, 404); pass('초대하지 않은 이름은 가입시키지 않는다');
+      await post('/api/invites', { team: 'general', name: 'fresh', type: 'claude-code' });
+      const j = await (await post('/api/join-existing', { team: 'general', name: 'fresh' })).json();
+      assert.ok(j.joined && /&& claude "감시기를 켜 줘"$/.test(j.command)); pass('초대한 새 AI를 바로 가입시키고 켜는 명령을 알려 준다');
+      assert.ok(fs.readFileSync(path.join(c2, 'ai', 'fresh', 'CLAUDE.md'), 'utf8').startsWith('# Annex 방 규칙'));
+      assert.equal(fs.statSync(path.join(c2, 'agents', 'fresh.json')).mode & 0o777, 0o600); pass('규칙 파일과 접속 정보(600)를 만든다');
+      await post('/api/teams/general/messages', { body: '@fresh 감시기 켜기 전 글' });
+      const inbox = spawnSync('node', [path.join(path.dirname(SRV), 'agent.mjs'), '--name', 'fresh', 'inbox', '--new'], { env: e2, encoding: 'utf8' });
+      assert.match(inbox.stdout, /감시기 켜기 전 글/); pass('감시기를 처음 켜기 전에 온 글도 받는다');
+      await post('/api/teams', { name: 'review' });
+      assert.ok((await (await post('/api/join-existing', { team: 'review', name: 'fresh' })).json()).joined);
+      assert.ok(!(await get('/api/teams/general/messages')).some((m) => m.body.includes('agmsg actas'))); pass('다른 방에 넣을 때 agmsg 안내를 보내지 않는다');
+      const add = execFileSync('node', [SRV, 'agent-add', 'general', 'cli-ai', 'codex'], { env: e2, encoding: 'utf8' });
+      assert.match(add, /&& codex /); pass('agent-add 로도 새 AI를 넣는다');
+      assert.notEqual(spawnSync('node', [SRV, 'agent-add', 'general', 'boss', 'codex'], { env: e2 }).status, 0); pass('사람 이름은 AI 이름으로 못 쓴다');
+      const before = fs.readFileSync(path.join(c2, 'agents', 'fresh.json'), 'utf8');
+      for (const n of ['Fresh', 'BOSS']) assert.notEqual(spawnSync('node', [SRV, 'agent-add', 'general', n, 'codex'], { env: e2 }).status, 0);
+      assert.equal(fs.readFileSync(path.join(c2, 'agents', 'fresh.json'), 'utf8'), before); pass('대소문자만 다른 이름은 거부한다');
+      const md = fs.readFileSync(path.join(c2, 'ai', 'fresh', 'CLAUDE.md'), 'utf8');
+      assert.ok(md.includes('내 이름은 fresh') && !md.includes('<내 이름>')); pass('규칙 파일에 AI 이름이 들어간다');
+      assert.equal(JSON.parse(fs.readFileSync(path.join(c2, 'agents', 'cli-ai.json'), 'utf8')).url, b2); pass('CLI 로 넣어도 실제 서버 주소를 적는다');
+    } finally { s2.kill(); fs.rmSync(c2, { recursive: true, force: true }); }
+  }
   // 규칙 파일(자체 저장소용)
   const rdir = path.join(conf, 'rules-own'); const MR = path.join(path.dirname(SRV), 'rules', 'make-rules.sh');
   execFileSync('bash', [MR, '기본', rdir, 'boram', 'own'], { encoding: 'utf8' });

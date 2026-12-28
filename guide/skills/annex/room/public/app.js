@@ -976,7 +976,8 @@ function drawInv() {
     const joined = (n) => members.some((m) => m.name === n) || invSel.some((x) => x.name === n && x.joined);
     const steps = invSel.map((x) => `<li class="inv-step ${joined(x.name) ? 'ok' : ''}">${Avatar.html(x.name, { size: 28 })}<span class="inv-n">${esc(x.name)}</span><small>${joined(x.name) ? 'Joined' : invSent ? 'Waiting for the AI window' : 'Invited'}</small></li>`).join('');
     const allIn = invSel.length > 0 && invSel.every((x) => joined(x.name));
-    inv.innerHTML = `${head}<ul class="inv-steps">${steps}</ul><p class="inv-hint">${allIn ? '방에 추가했어요. AI가 원래 받던 방으로 "새 방도 받아 줘"라는 알림을 보냈어요. AI가 확인하는 데 1~2분 걸려요. 새 터미널은 필요 없어요. 인사가 안 오면 그 AI 창에 `/agmsg actas 이름`(Codex는 `$agmsg actas 이름`)을 입력해 주세요.' : invSent ? `${esc(helper)}에게 요청을 보냈어요. ${esc(helper)}가 창을 열기 전에 Mac의 ${esc(helper)} 창에서 허락을 물어요. 허락하면 AI가 방에 들어와요.` : helper ? `${esc(helper)}가 Mac에서 폴더와 창을 준비해요. 아래 버튼으로 요청을 보내 주세요.` : '이 방에 Claude Code가 없어서 직접 보낼 수 없어요. 요청 글을 복사해서 AI 창에 붙여 넣어 주세요.'}</p>${invMsg ? `<p class="inv-hint">${esc(invMsg)}</p>` : ''}${allIn ? '' : '<details class="inv-det"><summary>요청 글 보기</summary><textarea id="inv-out" rows="8" readonly></textarea></details>'}<div class="sn-btns inv-foot">${allIn ? '' : '<button type="button" id="inv-copy">Copy</button>'}${helper && !invSent && !allIn ? '<button type="button" id="inv-send" class="sn-save">Send to ' + esc(helper) + '</button>' : '<button type="button" id="inv-done" class="sn-save">Done</button>'}</div>`;
+    const cmds = invSel.filter((x) => x.command).map((x) => `<p class="inv-hint">${esc(x.name)}: Mac의 새 터미널에서 <code>${esc(x.command)}</code> 를 실행하면 방에서 답해요.</p>`).join('');
+    inv.innerHTML = `${head}<ul class="inv-steps">${steps}</ul>${cmds}<p class="inv-hint">${allIn && !invSel.some((x) => x.told) ? '방에 추가했어요.' : allIn ? '방에 추가했어요. AI가 원래 받던 방으로 "새 방도 받아 줘"라는 알림을 보냈어요. AI가 확인하는 데 1~2분 걸려요. 새 터미널은 필요 없어요. 인사가 안 오면 그 AI 창에 `/agmsg actas 이름`(Codex는 `$agmsg actas 이름`)을 입력해 주세요.' : invSent ? `${esc(helper)}에게 요청을 보냈어요. ${esc(helper)}가 창을 열기 전에 Mac의 ${esc(helper)} 창에서 허락을 물어요. 허락하면 AI가 방에 들어와요.` : helper ? `${esc(helper)}가 Mac에서 폴더와 창을 준비해요. 아래 버튼으로 요청을 보내 주세요.` : '이 방에 Claude Code가 없어서 직접 보낼 수 없어요. 요청 글을 복사해서 AI 창에 붙여 넣어 주세요.'}</p>${invMsg ? `<p class="inv-hint">${esc(invMsg)}</p>` : ''}${allIn ? '' : '<details class="inv-det"><summary>요청 글 보기</summary><textarea id="inv-out" rows="8" readonly></textarea></details>'}<div class="sn-btns inv-foot">${allIn ? '' : '<button type="button" id="inv-copy">Copy</button>'}${helper && !invSent && !allIn ? '<button type="button" id="inv-send" class="sn-save">Send to ' + esc(helper) + '</button>' : '<button type="button" id="inv-done" class="sn-save">Done</button>'}</div>`;
     if ($('inv-out')) $('inv-out').value = invMessage();
   }
 }
@@ -999,8 +1000,11 @@ inv.addEventListener('click', async (e) => {
     try {
       for (const x of invSel) {
         // 다른 방에 이미 있는 AI는 초대 없이 바로 넣는다(AI 창이 직접 가입하는 것과 같은 일을 서버가 한다)
-        if (x.existing && me.role === 'owner') { try { await api('/api/join-existing', { method: 'POST', headers: J, body: JSON.stringify({ team, name: x.name }) }); x.joined = true; } catch {} }
+        const join = () => api('/api/join-existing', { method: 'POST', headers: J, body: JSON.stringify({ team, name: x.name }) });
+        if (x.existing && me.role === 'owner') { try { x.told = (await join()).told; x.joined = true; } catch {} }
         if (!x.joined) invites = await api('/api/invites', { method: 'POST', headers: J, body: JSON.stringify({ team, name: x.name, type: x.type }) });
+        // agmsg 없이 쓰는 방은 새 AI도 서버가 바로 가입시킨다. agmsg 방은 실패하고 초대 상태로 남는다
+        if (!x.joined && !x.existing && me.role === 'owner') { try { x.command = (await join()).command; x.joined = true; invites = invites.filter((i) => i.name !== x.name); } catch (err) { if (!/찾지 못했어요/.test(err.message)) invMsg = err.message; } }
       }
     } catch (err) { invMsg = err.message; }
     const added = invSel.filter((x) => x.joined).map((x) => x.name);
@@ -1035,8 +1039,9 @@ $('mems').addEventListener('click', async (e) => {
   const ac = e.target.closest('[data-accept]');
   if (ac) {
     try {
-      await api('/api/join-existing', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team, name: ac.dataset.accept }) });
+      const r = await api('/api/join-existing', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team, name: ac.dataset.accept }) });
       lastSig = ''; await refresh();
+      if (r.command) $('err').textContent = `${ac.dataset.accept}: Mac의 새 터미널에서 ${r.command} 를 실행해 주세요.`;
     } catch (err) { $('err').textContent = err.message; }
     return;
   }
