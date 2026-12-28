@@ -405,6 +405,7 @@ try {
       fs.writeFileSync(fake, `#!/usr/bin/env node
 const fs=require('fs'),path=require('path');const a=process.argv.slice(2);
 if(a[0]==='app-server'){process.stdin.on('data',d=>{for(const l of String(d).split('\\n').filter(Boolean)){const o=JSON.parse(l);if(o.method==='thread/name/set')fs.writeFileSync(${JSON.stringify(out)}+'.name',o.params.threadId+' '+o.params.name);if(o.id)process.stdout.write(JSON.stringify({id:o.id,result:{}})+'\\n')}});return}
+if(a[0]==='archive'){fs.appendFileSync(${JSON.stringify(out)}+'.arch',a[1]+'\\n');process.exit(0)}
 if(a[0]==='queue'){const f=${JSON.stringify(out)}+'.tried';if(!fs.existsSync(f)){fs.writeFileSync(f,'');process.exit(1)}fs.appendFileSync(${JSON.stringify(out)},a[2]+' '+a[4]+'\\n');process.exit(0)}
 const d=path.join(process.env.CODEX_HOME,'sessions','2026');fs.mkdirSync(d,{recursive:true});
 fs.writeFileSync(path.join(d,'rollout-x.jsonl'),JSON.stringify({type:'session_meta',payload:{id:'thread-1',cwd:process.cwd(),source:'vscode',originator:'codex-tui',thread_source:'user'}})+'\\n');
@@ -418,6 +419,8 @@ setTimeout(()=>process.exit(0),9000);
       const q = fs.readFileSync(out, 'utf8').trim().split('\n');
       assert.equal(q.length, 2); assert.ok(q[0].startsWith('thread-1 [annex #general] boss') && q[0].includes('꺼진 동안') && q[1].includes('켠 뒤')); pass('Codex 전달기: 실패하면 다시 넣고, 순서대로 한 번씩 넣는다'); pass('agent-add 로도 새 AI를 넣는다');
       assert.equal(fs.readFileSync(out + '.name', 'utf8'), 'thread-1 annex 대기'); pass('Codex 대화 제목을 annex 대기 로 붙인다');
+      for (let i = 0; i < 40 && !fs.existsSync(out + '.arch'); i++) await new Promise((x) => setTimeout(x, 250));
+      assert.equal(fs.readFileSync(out + '.arch', 'utf8'), 'thread-1\n'); pass('창이 닫히면 그 대화만 보관 처리한다');
       assert.notEqual(spawnSync('node', [SRV, 'agent-add', 'general', 'boss', 'codex'], { env: e2 }).status, 0); pass('사람 이름은 AI 이름으로 못 쓴다');
       // 한글 닉네임
       const msgs = async () => get('/api/teams/general/messages');
@@ -452,6 +455,9 @@ setTimeout(()=>process.exit(0),9000);
         assert.equal((await fetch(b2 + '/api/teams/review/members/fresh', { method: 'DELETE', ...h })).status, 200);
         await post('/api/join-existing', { team: 'review', name: 'fresh' });
         assert.equal(await mine('review'), undefined); pass('내보냈다가 다시 넣으면 옛 역할이 남지 않는다');
+        const roll = await post('/api/avatars', { name: 'fresh' }); assert.equal(roll.status, 200);
+        assert.ok((await get('/api/avatars')).fresh > 0);
+        assert.equal((await post('/api/avatars', { name: 'nobody-here' })).status, 404); pass('방 주인은 아바타를 다시 뽑고, 없는 이름은 거부');
       }
       const ft = JSON.parse(fs.readFileSync(path.join(c2, 'agents', 'fresh.json'), 'utf8')).token;
       const sent = await fetch(b2 + '/api/agent/send', { method: 'POST', headers: { authorization: 'Bearer ' + ft, 'content-type': 'application/json' }, body: JSON.stringify({ team: 'general', to: ['하늘이'], body: '@하늘이 봐 줘' }) });

@@ -714,7 +714,16 @@ form.compose button,form.compose a,form.compose input{cursor:pointer}
 #mem-menu button{display:flex;align-items:center;gap:var(--s2);height:var(--ctl);padding:0 var(--s3);border:0;border-radius:var(--r-box);background:none;font-size:var(--fs-2);text-align:left;cursor:pointer}
 #mem-menu button:hover{background:var(--hover)}
 #mem-menu button.danger{color:var(--err)}
-.mem-role{font-size:var(--fs-1);color:var(--dim);white-space:nowrap}
+.role-tag{flex:none;display:inline-block;padding:0 var(--s2);border-radius:var(--r-box);background:var(--chip);color:var(--ink);font-size:var(--fs-1);font-weight:var(--fw-2);line-height:1.6;white-space:nowrap}
+.meta .role-tag{margin-left:var(--s1)}
+.pf-av{position:relative;flex:none;display:grid;place-items:center;width:80px;height:80px;border:1px solid var(--line);border-radius:50%}
+#pf-shuffle{position:absolute;inset:-1px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;opacity:0;cursor:pointer}
+.pf-av:hover #pf-shuffle,#pf-shuffle:focus-visible{opacity:1}
+#pf-shuffle:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (hover:none){#pf-shuffle{inset:auto -2px -2px auto;width:32px;height:32px;opacity:1}#pf-shuffle svg{width:18px;height:18px}.pf-av .avatar-s{right:auto;left:-1px}}
+.inv-kinds.pf-roles{margin:var(--s1) 0 0}
+.pf-roles button{display:flex;align-items:center;justify-content:center;height:var(--ctl);padding:0;border:1px solid var(--line);border-radius:var(--r-box);background:none;color:var(--ink);font-size:var(--fs-1);cursor:pointer}
+.pf-roles button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:var(--fw-2)}
 #mem-menu .mem-roles{display:grid;border-block:1px solid var(--line);padding:var(--s1) 0}
 #mem-menu .mem-roles small{padding:var(--s1) var(--s3);font-size:var(--fs-1);color:var(--dim)}
 #mem-menu .mem-roles button[aria-checked="true"]{color:var(--acc);font-weight:var(--fw-2)}

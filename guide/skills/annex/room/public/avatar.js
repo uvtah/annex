@@ -16,8 +16,11 @@
     return d;
   }
   const N = 8; // 8x8 칸, 좌우 대칭
+  // 이름별로 새로 뽑은 번호(서버가 저장). 있으면 모양과 색이 바뀐다
+  let seeds = {};
+  const key = (name) => (seeds[name] ? name + '~' + seeds[name] : name);
   function cells(name) {
-    const r = rng(hash(name));
+    const r = rng(hash(key(name)));
     const g = Array.from({ length: N }, () => Array(N).fill(0));
     for (let y = 1; y < N - 1; y++) for (let x = 0; x < N / 2; x++) g[y][x] = r() < 0.62 ? 1 : 0;
     // 얼굴 자리는 항상 채운다. 눈(가로 1칸 x 세로 2칸, 사람 아바타와 같은 모양)의 둘레 8방향이 모두 몸이어야 하므로 눈 위아래 줄까지 채운다
@@ -27,7 +30,7 @@
     return g;
   }
   // 색: 밝기와 채도는 고정(진하고 선명하게), 색상만 이름마다 다르게
-  const hue = (name) => hash(name + '#') % 360;
+  const hue = (name) => hash(key(name) + '#') % 360;
   const color = (name) => `hsl(${hue(name)} 94% 52%)`;
   // 유리(리퀴드 글래스) 느낌: 모양은 그대로 픽셀이고, 색 위에 빛·그림자 덮개만 겹친다. 덮개는 문서에 한 번만 두고 모든 아바타가 같이 쓴다
   function defs() {
@@ -68,5 +71,5 @@
     const dot = st ? `<i class="avatar-s" title="${st[1]}" style="background:${st[0]};width:${Math.max(6, Math.round(size * 0.22))}px;height:${Math.max(6, Math.round(size * 0.22))}px"></i>` : '';
     return `<span class="avatar" style="width:${size}px;height:${size}px">${inner}${dot}</span>`;
   }
-  window.Avatar = { html, color };
+  window.Avatar = { html, color, setSeeds: (s) => { seeds = s || {}; }, get seeds() { return seeds; } };
 })();

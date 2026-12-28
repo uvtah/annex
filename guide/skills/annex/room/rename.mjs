@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 // 이름을 열쇠로 쓰는 묶음
-const KEYED = ['reads', 'bookmarks', 'chprefs', 'snippets', 'status', 'profiles', 'agents', 'accounts'];
+const KEYED = ['reads', 'bookmarks', 'chprefs', 'snippets', 'status', 'profiles', 'agents', 'accounts', 'avatars'];
 export function renameState(st, from, to) {
   for (const k of KEYED) if (st[k] && Object.hasOwn(st[k], from)) { st[k][to] = st[k][from]; delete st[k][from]; }
   for (const list of [st.sessions, st.links, ...Object.values(st.invites || {})]) for (const x of list || []) for (const k of ['name', 'by']) if (x[k] === from) x[k] = to;

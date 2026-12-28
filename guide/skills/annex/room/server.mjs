@@ -507,6 +507,7 @@ async function removeAgent(team, name, all) {
   try { dropSend(name, accountDir(s.accounts?.[name])); } catch {}
   if (s.accounts) delete s.accounts[name];
   if (s.labels) delete s.labels[name];
+  if (s.avatars) delete s.avatars[name];
   writeState(s);
 }
 // general 은 기본 채널이다. 없으면 방 주인이 들어올 때 만든다
@@ -856,6 +857,20 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         }
         // 고정한 글: 방마다 공용(최대 5개). 고정할 때의 글을 같이 저장해서 오래돼도 보인다
         if (u.pathname === '/api/status' && req.method === 'GET') return send(res, 200, liveStatus());
+        // 아바타 다시 뽑기: 방 주인은 누구든, 다른 사람은 자기 것만
+        if (u.pathname === '/api/avatars') {
+          if (req.method === 'GET') return send(res, 200, readState().avatars || {});
+          if (req.method !== 'POST') return send(res, 405, { error: 'method' });
+          if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+          const { name: an } = JSON.parse((await readBody(req, 1024)) || '{}');
+          if (!NAME_RE.test(String(an))) return send(res, 400, { error: '이름이 올바르지 않아요' });
+          if (me.role !== 'owner' && an !== me.name) return send(res, 403, { error: '내 아바타만 바꿀 수 있어요' });
+          let known = an === me.name;
+          for (const t of await listTeams()) known = known || (await listMembers(t)).some((m) => m.name === an);
+          if (!known) return send(res, 404, { error: '없는 이름이에요' });
+          const st = readState(); (st.avatars ||= {})[an] = crypto.randomInt(1, 2 ** 31); writeState(st);
+          return send(res, 200, st.avatars);
+        }
         if (u.pathname === '/api/reactions') {
           const rt = u.searchParams.get('team');
           if (req.method === 'GET') {

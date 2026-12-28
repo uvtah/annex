@@ -161,7 +161,7 @@ function msgHtml(g, { human, names, inList }) {
   const on = marked(g.gid);
   const tools = `<div class="tools"><button type="button" data-act="rxpick" data-gid="${g.gid}" aria-haspopup="true" aria-label="React" data-tip="React">${Icon.svg('smile', 20)}<span class="lbl">React</span></button>${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}" aria-label="Reply" data-tip="Reply">${Icon.svg('reply', 20)}<span class="lbl">Reply</span></button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}" aria-label="Bookmark" data-tip="Bookmark">${Icon.svg(on ? 'bookmarked' : 'bookmark', 20)}<span class="lbl">Bookmark</span></button>${inList ? `<button type="button" data-act="pin" data-gid="${g.gid}" aria-pressed="${isPinned(g.gid)}" aria-label="Pin" data-tip="Pin">${Icon.svg('pin', 20)}<span class="lbl">Pin</span></button>` : ''}</div>`;
   return `<div class="msg ${g.from === me.name ? 'me' : ''} ${on ? 'marked' : ''}" data-mid="${g.gid}" tabindex="-1"><div class="av">${Avatar.html(g.from, { size: 42, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</div>
-      <div class="main"><div class="meta"><b>${esc(disp(g.from))}</b>${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? `<span class="human" role="img" aria-label="Person">${Icon.svg('check', 16)}</span>` : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${rxHtml(g.gid)}${bundle}</div>${tools}</div>`;
+      <div class="main"><div class="meta"><b>${esc(disp(g.from))}</b>${roleTag(roleOfName(g.from))}${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? `<span class="human" role="img" aria-label="Person">${Icon.svg('check', 16)}</span>` : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${rxHtml(g.gid)}${bundle}</div>${tools}</div>`;
 }
 const people = () => ({ names: new Set(members.map((x) => x.name)), human: new Set(members.filter((x) => x.types.includes('human')).map((x) => x.name)) });
 
@@ -193,8 +193,8 @@ function render() {
   const base = dm ? roots.filter((r) => [r, ...r.replies].some((g) => dmTab(g))) : roots;
   const shown = query ? base.filter((r) => [r, ...r.replies].some((g) => (disp(g.from) + ' ' + g.from + ' ' + toL(g.body) + ' ' + g.body).toLowerCase().includes(query))) : base;
   const sig = JSON.stringify(shown) + JSON.stringify(dm) + JSON.stringify(reacts) + shown.map((r) => unread(r)) + [...human] + query + JSON.stringify(stateOf) + shown.map((r) => marked(r.gid)) + shown.map((r) => isPinned(r.gid));
-  if (sig === lastSig) return;
-  lastSig = sig;
+  if (sig + lookSig() === lastSig) return;
+  lastSig = sig + lookSig();
   const list = $('list');
   const stick = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
   const top = list.scrollTop;
@@ -233,7 +233,7 @@ let stateOf = {};
 function memberList(ms) {
   stateOf = Object.fromEntries(ms.map((x) => [x.name, x.online]));
   const st = (x) => (x.online === true ? 'on' : x.online === false ? 'off' : undefined);
-  const row = (x) => `<div class="mem ${x.online === false ? 'off' : ''}" data-prof="${esc(x.name)}" role="button" tabindex="0" aria-haspopup="dialog">${Avatar.html(x.name, { size: 24, human: x.types.includes('human'), status: st(x) })}<span>${esc(disp(x.name))}</span>${roleName(x.role) ? `<small class="mem-role">${roleName(x.role)}</small>` : ''}${statusOf[x.name] ? `<small class="stt work" title="${esc(statusOf[x.name].text)}">${esc(statusOf[x.name].text)}</small>` : x.online === false ? '<small class="stt">Offline</small>' : ''}${x.types.includes('human') ? '' : `<button type="button" class="mem-more" data-more="${esc(x.name)}" aria-haspopup="menu" aria-label="More" data-tip="More">${Icon.svg('more', 20)}</button>`}</div>`;
+  const row = (x) => `<div class="mem ${x.online === false ? 'off' : ''}" data-prof="${esc(x.name)}" role="button" tabindex="0" aria-haspopup="dialog">${Avatar.html(x.name, { size: 24, human: x.types.includes('human'), status: st(x) })}<span>${esc(disp(x.name))}</span>${roleTag(x.role)}${statusOf[x.name] ? `<small class="stt work" title="${esc(statusOf[x.name].text)}">${esc(statusOf[x.name].text)}</small>` : x.online === false ? '<small class="stt">Offline</small>' : ''}${x.types.includes('human') ? '' : `<button type="button" class="mem-more" data-more="${esc(x.name)}" aria-haspopup="menu" aria-label="More" data-tip="More">${Icon.svg('more', 20)}</button>`}</div>`;
   // 내 이름은 보이지 않는다(왼쪽 아래 내 메뉴에서 본다). 다른 사람이 있으면 People 아래에 둔다
   const humans = ms.filter((x) => x.types.includes('human') && x.name.toLowerCase() !== (me.name || '').toLowerCase());
   const by = {};
@@ -262,6 +262,7 @@ async function refresh() {
   try {
     // 서버가 답글의 원글을 찾는 범위(300개)와 맞춘다
     const [ms, msgs, pn, iv, rx, stt, tp] = await Promise.all([api(`/api/teams/${t}/members`), api(`/api/teams/${t}/messages?limit=300`), api(`/api/pins?team=${t}`).catch(() => pins), api(`/api/invites?team=${t}`).catch(() => invites), api(`/api/reactions?team=${t}`).catch(() => reacts), api('/api/status').catch(() => statusOf), api('/api/topics').catch(() => topics)]);
+    applySeeds(await api('/api/avatars').catch(() => Avatar.seeds));
     const who = await api('/api/me').catch(() => null);
     if (t !== team) return;
     if (who) setLabels(who.labels || {});
@@ -791,7 +792,7 @@ function keepFocus(box, draw) {
 
 function drawRoot(root) {
   const { names, human } = people();
-  const sig = JSON.stringify([root.body, root.to, [...human], stateOf[root.from], marked(root.gid)]);
+  const sig = JSON.stringify([root.body, root.to, [...human], stateOf[root.from], marked(root.gid), lookSig()]);
   if (sig === rootSig) return;
   rootSig = sig;
   const box = $('th-root');
@@ -806,7 +807,7 @@ function drawThread() {
   drawRoot(root);
   drawChips(root); showHead();
   const { names, human } = people();
-  const sig = JSON.stringify([root.replies, [...human], stateOf, root.replies.map((g) => marked(g.gid))]);
+  const sig = JSON.stringify([root.replies, [...human], stateOf, root.replies.map((g) => marked(g.gid)), lookSig()]);
   if (sig !== repSig) {
     const box = $('th-body');
     const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
@@ -977,6 +978,15 @@ const invRadios = () => `<div class="inv-kinds" role="radiogroup" aria-label="AI
 const invInRoom = () => [...members.filter((m) => !m.types.includes('human')).map((m) => ({ name: m.name, tag: 'In this channel' })), ...invites.map((x) => ({ name: x.name, tag: 'Invited' }))];
 const ROLE_NAMES = [['', 'None'], ['do', 'Build'], ['review', 'Review'], ['research', 'Research'], ['oppose', 'Challenge']];
 const roleName = (id) => ROLE_NAMES.find(([v]) => v === id && v)?.[1] || '';
+const roleTag = (id) => (roleName(id) ? `<small class="role-tag">${roleName(id)}</small>` : '');
+const roleOfName = (n) => members.find((m) => m.name === n)?.role || '';
+// 역할이나 아바타가 바뀌면 글 목록을 다시 그린다
+const lookSig = () => members.map((m) => m.role || '').join() + JSON.stringify(Avatar.seeds);
+function applySeeds(next) {
+  if (JSON.stringify(next) === JSON.stringify(Avatar.seeds)) return;
+  Avatar.setSeeds(next);
+  if (me) $('who').querySelector('.avatar')?.replaceWith(document.createRange().createContextualFragment(Avatar.html(me.name, { size: 24, human: true })));
+}
 const setRole = (name, role) => api('/api/roles', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team, name, role }) });
 const invRoles = () => (me.role === 'owner' ? `<div class="inv-sec inv-role-h">Role in this channel</div><div class="inv-kinds inv-roles" role="radiogroup" aria-label="Role in this channel">${ROLE_NAMES.map(([v, l]) => `<label><input type="radio" name="inv-role" value="${v}"${v ? '' : ' checked'}><span>${l}</span></label>`).join('')}</div>` : '');
 const invKind = () => inv.querySelector('input[name="inv-kind"]:checked')?.value;
@@ -1531,6 +1541,7 @@ function closeMeMenu(focus) { $('me-menu').hidden = true; $('who').setAttribute(
 function openMeMenu() {
   const live = $('live').className !== 'off';
   $('me-menu').innerHTML = `<div class="mm-head">@${esc(disp(me.name))}${me.role === 'owner' ? renameBtn(me.name, 'Edit my name') : '<span class="mm-badge">member</span>'}</div><hr>
+    <button type="button" role="menuitem" id="mm-prof">Profile</button>
     <button type="button" role="menuitem" id="mm-phone">Open on another device</button><hr>
     <div class="mm-row"><span>Theme</span><span class="seg" data-set="theme">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${I18n.theme === v}">${l}</button>`).join('')}</span></div>
     <div class="mm-row"><span>Language</span><span class="seg" data-set="lang">${[['ko', '한국어'], ['en', 'English']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${I18n.lang === v}">${l}</button>`).join('')}</span></div><hr>
@@ -1538,7 +1549,8 @@ function openMeMenu() {
   $('me-menu').hidden = false; $('who').setAttribute('aria-expanded', 'true');
   $('me-menu').querySelector('[data-rename]')?.addEventListener('click', (e) => { e.stopPropagation(); const head = $('me-menu').querySelector('.mm-head'); editName(head, me.name, 'Name'); });
   if (!appVersion) api('/api/version').then((v) => { appVersion = v.current || ''; if ($('mm-ver') && appVersion) $('mm-ver').textContent = 'Version ' + appVersion; }).catch(() => {});
-  $('mm-phone').focus();
+  $('mm-prof').focus();
+  $('mm-prof').addEventListener('click', (e) => { e.stopPropagation(); closeMeMenu(false); openProfile(me.name, $('who')); });
   $('mm-phone').addEventListener('click', () => { closeMeMenu(false); openPhone(); });
   $('me-menu').querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
     I18n.set(b.parentNode.dataset.set, b.dataset.v);
@@ -1710,7 +1722,7 @@ function openMemMenu(btn) {
   const owner = me.role === 'owner';
   const item = (act, label, icon, cls = '') => `<button type="button" role="menuitem" class="${cls}" data-act="${act}">${Icon.svg(icon, 20)}<span>${label}</span></button>`;
   const menu = document.createElement('div'); menu.id = 'mem-menu'; menu.setAttribute('role', 'menu'); menu.dataset.name = name;
-  menu.innerHTML = item('msg', 'Message', 'reply') + item('prof', 'Profile', 'at')
+  menu.innerHTML = item('prof', 'Profile', 'at') + item('msg', 'Message', 'reply')
     + (owner && m.online === false && m.project ? item('term', 'Open Terminal', 'plus') : '')
     + (owner ? `<div class="mem-roles" role="group" aria-label="Role in this channel"><small>Role in this channel</small>${ROLE_NAMES.map(([v, l]) => `<button type="button" role="menuitemradio" aria-checked="${(m.role || '') === v}" data-role="${v}">${l}</button>`).join('')}</div>` : '')
     + (owner ? item('out', 'Remove from channel', 'close') + item('del', 'Delete AI', 'trash', 'danger') : '')
@@ -1795,7 +1807,7 @@ function drawProfile() {
   const m = members.find((x) => x.name === profName) || { name: profName, types: [] };
   const human = (m.types || []).includes('human'), p = profData[profName] || {};
   const owner = me.role === 'owner';
-  const state = m.online === true ? ['on', 'Online'] : m.online === false ? ['off', 'Offline'] : ['', 'Unknown'];
+  const state = m.online === true || profName === me.name ? ['on', 'Online'] : m.online === false ? ['off', 'Offline'] : ['', 'Unknown'];
   const kind = human ? 'Person' : (KIND_LABEL[(m.types || [])[0]] || cap((m.types || [])[0] || 'AI'));
   const val = (v, empty) => (v ? `<span>${esc(v)}</span>` : `<span class="none">${empty}</span>`);
   let rows = '';
@@ -1805,7 +1817,10 @@ function drawProfile() {
     if (statusOf[profName]) rows += `<div class="pf-r"><dt>Working on</dt><dd><span>${esc(statusOf[profName].text)}</span></dd></div>`;
     if (owner && m.project) rows += `<div class="pf-r"><dt>Work folder</dt><dd class="mono"><span>${esc(m.project)}</span></dd></div>`;
   }
-  prof.innerHTML = `<div class="dlg-head"><h2>Profile</h2><button type="button" class="pf-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div><div class="pf-head">${Avatar.html(profName, { size: 56, human, status: m.online === true ? 'on' : m.online === false ? 'off' : undefined })}<div class="pf-id"><div class="pf-name"><h3>${esc(disp(profName))}</h3>${owner && (profName === me.name || (!human && m.project)) ? renameBtn(profName, human ? 'Edit my name' : 'Edit nickname') : ''}</div><div class="pf-sub"><span>${esc(kind)}</span><span class="pf-st ${state[0]}">${state[1]}</span></div></div></div>
+  const mine = profName === me.name;
+  const shuffle = owner || mine ? `<button type="button" id="pf-shuffle" aria-label="Random avatar" data-tip="Random avatar">${Icon.svg('shuffle', 24)}</button>` : '';
+  if (!human && owner && m.types.length) rows = `<div class="pf-r"><dt>Role in this channel</dt><dd><div class="inv-kinds inv-roles pf-roles" role="group" aria-label="Role in this channel">${ROLE_NAMES.map(([v, l]) => `<button type="button" data-pf-role="${v}" aria-pressed="${(m.role || '') === v}">${l}</button>`).join('')}</div></dd></div>` + rows;
+  prof.innerHTML = `<div class="dlg-head"><h2>Profile</h2><button type="button" class="pf-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div><div class="pf-head"><div class="pf-av">${Avatar.html(profName, { size: 56, human, status: m.online === true ? 'on' : m.online === false ? 'off' : undefined })}${shuffle}</div><div class="pf-id"><div class="pf-name"><h3>${esc(disp(profName))}</h3>${roleTag(m.role)}${owner && (profName === me.name || (!human && m.project)) ? renameBtn(profName, human ? 'Edit my name' : 'Edit nickname') : ''}</div><div class="pf-sub"><span>${esc(kind)}</span><span class="pf-st ${state[0]}">${state[1]}</span></div></div></div>
     <dl class="pf-rows">${rows}</dl>
     ${!human && owner && m.online === false && m.project ? `<div class="inv-run pf-run"><p>Press play, or paste it into a new Terminal.</p>${cmdBox({ name: profName, command: restartCmd(m) })}</div>` : ''}
     <p class="pf-err" role="alert"></p>
@@ -1815,6 +1830,18 @@ prof.addEventListener('click', async (e) => {
   if (await openClick(e)) return;
   const id = e.target.closest('button')?.id;
   if (e.target.closest('.pf-x')) return closeProfile(true);
+  const pr = e.target.closest('[data-pf-role]'), sh = e.target.closest('#pf-shuffle');
+  if (pr || sh) {
+    e.stopPropagation();
+    const name = profName, btn = pr || sh; btn.disabled = true;
+    try {
+      if (pr) await setRole(name, pr.dataset.pfRole);
+      else applySeeds(await api('/api/avatars', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) }));
+      await refresh();
+      if (profName === name && !prof.hidden) { drawProfile(); prof.querySelector(pr ? `[data-pf-role="${pr.dataset.pfRole}"]` : '#pf-shuffle')?.focus(); }
+    } catch (er) { btn.disabled = false; prof.querySelector('.pf-err').textContent = er.message; }
+    return;
+  }
   const rn = e.target.closest('[data-rename]');
   if (rn) { e.stopPropagation(); editName(rn.closest('.pf-id'), rn.dataset.rename, rn.dataset.rename === me.name ? 'Name' : 'Nickname'); return; }
   const re = e.target.closest('[data-re]');

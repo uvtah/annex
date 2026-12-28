@@ -124,6 +124,16 @@ function nameThread(threadId) {
     send({ id: 1, method: 'initialize', params: { clientInfo: { name: 'annex', version: '1' } } });
   });
 }
+// 창을 닫으면 그 창의 대화를 보관 처리해 Codex 앱 목록에 쌓이지 않게 한다(codex unarchive 로 되돌릴 수 있다)
+const archive = (id) => new Promise((r) => execFile(CODEX, ['archive', id], { timeout: 30000 }, (e) => r(!e)));
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+// 이 도우미가 연 대화 번호. 갑자기 꺼져 보관하지 못한 것은 다음에 켤 때 보관한다
+const THREADS = () => path.join(DIR, NAME + '.threads');
+const readThreads = () => { try { return JSON.parse(fs.readFileSync(THREADS(), 'utf8')); } catch { return []; } };
+const writeThreads = (list) => { try { fs.writeFileSync(THREADS(), JSON.stringify(list), { mode: 0o600 }); } catch {} };
+async function archiveClosed() {
+  for (const t of readThreads().filter((x) => !alive(x.pid))) if (await archive(t.id)) writeThreads(readThreads().filter((x) => x.id !== t.id));
+}
 async function runCodex() {
   if (!NAME) { console.error('이름(--name)이 필요해요'); process.exit(2); }
   const cwd = fs.realpathSync(process.cwd()), started = Date.now() - 1000;
@@ -131,14 +141,21 @@ async function runCodex() {
   // Codex 화면을 망치지 않게 안내는 파일에만 적는다
   const log = (s) => { try { fs.appendFileSync(LOG, `${new Date().toISOString()} ${s}\n`, { mode: 0o600 }); } catch {} };
   if (!readCur()) writeCur({ since: new Date().toISOString(), ids: [] });
+  archiveClosed();
+  // 터미널이 닫혀도 끝까지 돌도록 따로 띄운다
+  let closing = false;
+  const finish = () => {
+    if (closing) return; closing = true;
+    spawn(process.execPath, [process.argv[1], '--name', NAME, 'codex-archive', String(process.pid)], { detached: true, stdio: 'ignore' }).unref();
+  };
   const child = spawn(CODEX, [...argv, 'annex 대기. 방의 글은 자동으로 입력돼요. 준비됐다고 한 줄만 답해 주세요.'], { stdio: 'inherit' });
   child.on('error', (e) => { console.error('codex 를 실행하지 못했어요: ' + e.message); process.exit(1); });
-  child.on('exit', (code) => process.exit(code || 0));
+  child.on('exit', (code) => { finish(); process.exit(code || 0); });
   process.on('SIGINT', () => {});
-  for (const sig of ['SIGTERM', 'SIGHUP']) process.on(sig, () => { child.kill(sig); process.exit(0); });
+  for (const sig of ['SIGTERM', 'SIGHUP']) process.on(sig, () => { child.kill(sig); finish(); process.exit(0); });
   let noThread = false, named = '';
   // 대화가 생기면 제목을 붙인다. 첫 답 뒤에 자동 제목이 붙을 수 있어 잠시 뒤 한 번 더 붙인다
-  const title = async (id) => { if (named === id) return; named = id; if (!(await nameThread(id))) log('대화 제목을 바꾸지 못했어요'); };
+  const title = async (id) => { if (named === id) return; named = id; if (!readThreads().some((x) => x.id === id)) writeThreads([...readThreads(), { id, pid: process.pid }]); if (!(await nameThread(id))) log('대화 제목을 바꾸지 못했어요'); };
   (async () => {
     for (let i = 0; i < 90; i++) {
       const id = codexThread(cwd, started);
@@ -161,6 +178,13 @@ async function runCodex() {
 
 if (cmd === 'watch') await watch((d) => console.log(oneLine(d)), (s, isError) => (isError ? console.error(s) : console.log(s)));
 else if (cmd === 'codex') await runCodex();
+else if (cmd === 'codex-archive') {
+  // 창을 닫은 뒤에 부른다. Codex 가 대화를 놓을 때까지 잠시 기다린다
+  const owner = Number(argv[0]);
+  for (let i = 0; i < 20 && alive(owner); i++) await sleep(500);
+  await sleep(2000);
+  await archiveClosed();
+}
 else if (cmd === 'inbox') {
   const c0 = NEW ? readCur() : null;
   const since = flag('--since', (c0 && c0.since) || '1970-01-01T00:00:00Z'), seen = new Set((c0 && c0.ids) || []);
