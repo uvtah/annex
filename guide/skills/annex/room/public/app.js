@@ -256,6 +256,35 @@ function setLabels(next) {
   delete $('pins').dataset.sig;
   drawWho();
 }
+// 일하는 중인 AI 를 입력칸 위에 보여 준다. 내용이 바뀔 때만 다시 그려 움직임이 끊기지 않게 한다
+function drawWorking(names) {
+  const box = $('working'), key = dm || !names.length ? '' : names.join() + JSON.stringify(Avatar.seeds);
+  if (box.dataset.key === key) return;
+  box.dataset.key = key; box.hidden = !key;
+  box.innerHTML = key ? names.map((n) => `<div class="wk">${Avatar.html(n, { size: 20 })}<span class="dm-n">${esc(disp(n))}</span><span class="shimmer">Working…</span></div>`).join('') : '';
+}
+// ---------- AI 터미널 보기(읽기만) ----------
+const term = document.createElement('div'); term.id = 'term'; term.hidden = true; term.setAttribute('role', 'dialog'); term.setAttribute('aria-modal', 'true'); term.setAttribute('aria-label', 'Terminal'); document.body.appendChild(term);
+let termName = '', termTimer = 0;
+function closeTerm() { term.hidden = true; termName = ''; clearTimeout(termTimer); }
+function openTerm(name) {
+  termName = name; clearTimeout(termTimer);
+  term.innerHTML = `<div class="term-head"><b class="dm-n">${esc(disp(name))}</b><small>View only</small><button type="button" class="term-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div><p class="term-err" role="alert"></p><pre tabindex="0"></pre>`;
+  term.hidden = false; term.querySelector('.term-x').focus(); pollTerm(name);
+}
+async function pollTerm(name) {
+  const pre = term.querySelector('pre'), err = term.querySelector('.term-err');
+  try {
+    const { text } = await api('/api/terminal?name=' + encodeURIComponent(name));
+    if (termName !== name) return;
+    err.textContent = '';
+    if (pre.textContent !== text) { const bottom = !pre.textContent || pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40; pre.textContent = text; if (bottom) pre.scrollTop = pre.scrollHeight; }
+  } catch (e) { if (termName !== name) return; err.textContent = e.message; }
+  clearTimeout(termTimer); termTimer = setTimeout(() => pollTerm(name), 1500);
+}
+term.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.closest('.term-x')) closeTerm(); });
+term.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeTerm(); } });
+
 async function refresh() {
   if (!team) return;
   const t = team;
@@ -263,6 +292,9 @@ async function refresh() {
     // 서버가 답글의 원글을 찾는 범위(300개)와 맞춘다
     const [ms, msgs, pn, iv, rx, stt, tp] = await Promise.all([api(`/api/teams/${t}/members`), api(`/api/teams/${t}/messages?limit=300`), api(`/api/pins?team=${t}`).catch(() => pins), api(`/api/invites?team=${t}`).catch(() => invites), api(`/api/reactions?team=${t}`).catch(() => reacts), api('/api/status').catch(() => statusOf), api('/api/topics').catch(() => topics)]);
     applySeeds(await api('/api/avatars').catch(() => Avatar.seeds));
+    const busyNow = await api(`/api/working?team=${t}`).catch(() => []);
+    if (t !== team) return;
+    drawWorking(busyNow);
     const who = await api('/api/me').catch(() => null);
     if (t !== team) return;
     if (who) setLabels(who.labels || {});
@@ -1724,6 +1756,7 @@ function openMemMenu(btn) {
   const menu = document.createElement('div'); menu.id = 'mem-menu'; menu.setAttribute('role', 'menu'); menu.dataset.name = name;
   menu.innerHTML = item('prof', 'Profile', 'at') + item('msg', 'Message', 'reply')
     + (owner && m.online === false && m.project ? item('term', 'Open Terminal', 'plus') : '')
+    + (owner && m.online === true && m.project ? item('view', 'View terminal', 'eye') : '')
     + (owner ? `<div class="mem-roles" role="group" aria-label="Role in this channel"><small>Role in this channel</small>${ROLE_NAMES.map(([v, l]) => `<button type="button" role="menuitemradio" aria-checked="${(m.role || '') === v}" data-role="${v}">${l}</button>`).join('')}</div>` : '')
     + (owner ? item('out', 'Remove from channel', 'close') + item('del', 'Delete AI', 'trash', 'danger') : '')
     + '<p role="alert"></p>';
@@ -1736,6 +1769,7 @@ function openMemMenu(btn) {
     const b = e.target.closest('button'); if (!b) return;
     const act = b.dataset.act, note = menu.querySelector('p');
     if (act === 'msg') { closeMemMenu(); return openDm(name); }
+    if (act === 'view') { closeMemMenu(); return openTerm(name); }
     if (act === 'prof') { closeMemMenu(); return openProfile(name, btn); }
     // 삭제는 되돌릴 수 없어서 한 번 더 누르게 한다
     if (act === 'del' && !b.dataset.sure) { b.dataset.sure = '1'; b.querySelector('span').textContent = 'Click again to delete'; return; }
@@ -1824,7 +1858,7 @@ function drawProfile() {
     <dl class="pf-rows">${rows}</dl>
     ${!human && owner && m.online === false && m.project ? `<div class="inv-run pf-run"><p>Press play, or paste it into a new Terminal.</p>${cmdBox({ name: profName, command: restartCmd(m) })}</div>` : ''}
     <p class="pf-err" role="alert"></p>
-    <div class="pf-actions"><button type="button" id="pf-msg" class="primary">Message</button></div>`;
+    <div class="pf-actions">${!human && owner && m.online === true && m.project ? '<button type="button" id="pf-view">View terminal</button>' : ''}<button type="button" id="pf-msg" class="primary">Message</button></div>`;
 }
 prof.addEventListener('click', async (e) => {
   if (await openClick(e)) return;
@@ -1853,6 +1887,7 @@ prof.addEventListener('click', async (e) => {
       if (profName === name) drawProfile();
     } catch (er) { re.disabled = false; re.classList.remove('spin'); prof.querySelector('.pf-err').textContent = er.message; }
   } else if (id === 'pf-msg') { closeProfile(false); openDm(profName); }
+  else if (id === 'pf-view') { e.stopPropagation(); closeProfile(false); openTerm(profName); }
 });
 prof.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeProfile(true); } });
 $('mems').addEventListener('click', (e) => { const r = e.target.closest('.mem[data-prof]'); if (r && !e.target.closest('button')) openProfile(r.dataset.prof, r); });

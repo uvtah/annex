@@ -32,6 +32,7 @@
     bolt: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M19 4 7 17h8l-2 11 12-14h-8z\"/></g>",
     pen: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 26l1.2-6L21 6.2a3 3 0 0 1 4.2 0l.6.6a3 3 0 0 1 0 4.2L12 24.8z\"/></g>",
     refresh: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M26 16a10 10 0 1 1-3-7.1\"/><path d=\"M25 4v6h-6\"/></g>",
+    eye: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 16s5-9 13-9 13 9 13 9-5 9-13 9-13-9-13-9z\"/><circle cx=\"16\" cy=\"16\" r=\"4\"/></g>",
     shuffle: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 9h5c7 0 7 14 14 14h5\"/><path d=\"M4 23h5c3 0 4.5-2.5 6-5.5M17 14.5c1.5-3 3-5.5 6-5.5h5\"/><path d=\"M24 5l4 4-4 4M24 19l4 4-4 4\"/></g>",
     trash: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 8h22\"/><path d=\"M12 8V5h8v3\"/><path d=\"M8 8l1.3 19h13.4L24 8\"/></g>",
     more: "<g fill=\"currentColor\"><circle cx=\"7\" cy=\"16\" r=\"1.9\"/><circle cx=\"16\" cy=\"16\" r=\"1.9\"/><circle cx=\"25\" cy=\"16\" r=\"1.9\"/></g>",

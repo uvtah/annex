@@ -4,6 +4,7 @@ import http from 'node:http';
 import { execFile } from 'node:child_process';
 import { detectProfile, accountEmail } from './detect.mjs';
 import { renameState, renameInRules } from './rename.mjs';
+import { readTerminal } from './terminal.mjs';
 import { allowSend, dropSend } from './codexrules.mjs';
 import './public/labels.js';
 import crypto from 'node:crypto';
@@ -353,6 +354,13 @@ const ROLES = {
   oppose: '반대, 파일은 고치지 않고 반론 내기',
 };
 const roleOf = (st, team, name) => st.roles?.[team]?.[name] || '';
+// 일하는 중: 사람 글을 AI 에게 전달하면 켜고, 그 AI 가 그 채널에 답하면 끈다([진행 중] 글은 계속). 답이 없어도 10분 뒤 끈다
+const working = new Map(), WORK_TTL = 10 * 60 * 1000;
+const workKey = (team, name) => team + '/' + name;
+function markWorking(name, m) {
+  if (Date.now() - Date.parse(m.at) < WORK_TTL && readState().sessions.some((x) => x.name === m.from)) working.set(workKey(m.team, name), Date.now());
+}
+const workingIn = (team) => [...working].filter(([k, at]) => k.startsWith(team + '/') && Date.now() - at < WORK_TTL).map(([k]) => k.slice(team.length + 1)).filter((n) => agentConns.get(n) > 0);
 // 이 AI가 속한 방
 const roomsOf = (name) => cached('r:' + name, 1000, async () => (await ownStore()).roomsOf(name));
 async function agentMessages(name, since, only) {
@@ -605,6 +613,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           const want = to === 'all' ? members.filter((n) => n !== ag.name) : Array.isArray(to) ? [...new Set(to.map(String))] : [];
           if (!want.length || want.length > 20 || want.some((n) => !members.includes(n) || n === ag.name)) return send(res, 400, { error: '받는 사람이 올바르지 않아요' });
           for (const n of want) await run('send', [tm, ag.name, n], body);
+          if (!body.includes('[진행 중]')) working.delete(workKey(tm, ag.name));
           cache.clear();
           return send(res, 200, { ok: true, to: want });
         }
@@ -629,7 +638,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
               for (const m of await agentMessages(ag.name, since, batch)) {
                 if (seen.has(m.id)) continue;
                 seen.add(m.id); seenIds.push(m.id); if (seenIds.length > 500) seen.delete(seenIds.shift());
-                res.write(`id: ${m.at}#${m.id}\nevent: message\ndata: ${JSON.stringify(m)}\n\n`); lastWrite = Date.now();
+                res.write(`id: ${m.at}#${m.id}\nevent: message\ndata: ${JSON.stringify(m)}\n\n`); lastWrite = Date.now(); markWorking(ag.name, m);
                 if (String(m.at) > since) since = String(m.at);
               }
               if (Date.now() - lastWrite > 15000) { res.write(': ka\n\n'); lastWrite = Date.now(); }
@@ -821,6 +830,17 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           const [here, ...saved] = await Promise.all(['', ...accountIds(kind)].map((id) => accountEmail(type, accountDir(id))));
           // 로그인하지 않고 남은 폴더는 보여 주지 않는다
           return send(res, 200, { here, saved: accountIds(kind).map((id, i) => ({ id, email: saved[i] })).filter((x) => x.email) }, { 'cache-control': 'no-store' });
+        }
+        if (u.pathname === '/api/working' && req.method === 'GET') return send(res, 200, workingIn(String(u.searchParams.get('team') || '')));
+        // AI 터미널 보기: 방 주인만, 방에서 만든 AI 의 창만, 글자를 읽기만 한다
+        if (u.pathname === '/api/terminal' && req.method === 'GET') {
+          if (me.role !== 'owner') return send(res, 403, { error: '터미널은 방 주인만 볼 수 있어요' });
+          const tn = String(u.searchParams.get('name') || '');
+          if (!NAME_RE.test(tn) || !Object.hasOwn(readState().agents || {}, tn)) return send(res, 404, { error: '이 방에서 만든 AI가 아니에요' });
+          const got = await readTerminal(path.join(AI_ROOT(), tn));
+          if (!got.found) return send(res, 404, { error: '열려 있는 터미널 창을 찾지 못했어요' });
+          if (got.denied) return send(res, 500, { error: 'Mac의 시스템 설정, 개인정보 보호 및 보안, 자동화에서 터미널 제어를 허용해 주세요' });
+          return send(res, 200, { text: got.text }, { 'cache-control': 'no-store' });
         }
         if (u.pathname === '/api/agent-open' && req.method === 'POST') {
           if (me.role !== 'owner') return send(res, 403, { error: '터미널은 방 주인만 열 수 있어요' });
