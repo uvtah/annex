@@ -1,4 +1,4 @@
-// 격리된 가짜 HOME + 설치된 agmsg 로 서버를 시험한다. 실행: HOME=<agmsg 설치된 홈> node test/e2e.mjs
+// 설치된 agmsg 를 임시 HOME 에 복사해 서버를 시험한다(실제 방과 기록은 건드리지 않는다). 실행: node test/e2e.mjs
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -8,7 +8,18 @@ import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 const SRV = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs');
 
-const S = path.join(os.homedir(), '.agents/skills/agmsg/scripts');
+// 실제 agmsg 저장소를 절대 쓰지 않는다: 방, 글(teams, db, run)은 빼고 프로그램만 임시 HOME 으로 옮긴 뒤 HOME 을 바꾼다
+const realAgmsg = path.join(os.homedir(), '.agents/skills/agmsg');
+const fakeHome = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'annex-home-')));
+const fakeAgmsg = path.join(fakeHome, '.agents/skills/agmsg');
+if (process.env.ANNEX_STORE !== 'own') {
+  const src = fs.realpathSync(realAgmsg), skip = ['teams', 'db', 'run'].map((d) => path.join(src, d));
+  fs.cpSync(src, fakeAgmsg, { recursive: true, filter: (p) => !skip.includes(p) });
+}
+for (const k of Object.keys(process.env)) if (k.startsWith('AGMSG_') || (k.startsWith('ANNEX_') && k !== 'ANNEX_STORE')) delete process.env[k];
+process.env.HOME = fakeHome;
+process.on('exit', () => fs.rmSync(fakeHome, { recursive: true, force: true }));
+const S = path.join(fakeAgmsg, 'scripts');
 const conf = fs.mkdtempSync(path.join(os.tmpdir(), 'annex-room-'));
 const env = { ...process.env, ANNEX_ROOM_HOME: conf, ANNEX_NO_UPDATE_CHECK: '1' };
 // ANNEX_STORE=own 이면 agmsg 대신 자체 저장소(store.mjs)로 같은 시험을 돌린다
