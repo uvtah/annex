@@ -907,7 +907,7 @@ document.addEventListener('click', (e) => { if (!lkPop.hidden && !e.composedPath
 // ---------- AI 초대 (슬랙의 "사람 추가"처럼: 고르고 → 목록 확인 → 추가) ----------
 // AI도 멤버다. 방 화면에서는 "초대"까지 걸어 두고(멤버 목록에 Invited로 보임), 실제 가입은 Mac의 AI 창에서 이뤄져서 그 요청 글을 만들어 준다
 let invites = [];
-const inv = document.createElement('div'); inv.id = 'inv'; inv.hidden = true; inv.setAttribute('role', 'dialog'); inv.setAttribute('aria-modal', 'true'); inv.setAttribute('aria-label', 'Add people'); document.body.appendChild(inv);
+const inv = document.createElement('div'); inv.id = 'inv'; inv.hidden = true; inv.setAttribute('role', 'dialog'); inv.setAttribute('aria-modal', 'true'); inv.setAttribute('aria-label', 'Invite AI'); document.body.appendChild(inv);
 let invSel = [], invCands = null, invView = 'pick', invMsg = '', invSent = false;
 const KIND_LABEL = { 'claude-code': 'Claude Code', codex: 'Codex' };
 const nameOk = (n) => /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(n);
@@ -938,7 +938,7 @@ function invList() {
   else if (q && !nameOk(q)) h += '<p class="inv-hint">이름은 영문, 숫자, -, _ 만 쓸 수 있어요</p>';
   if (sug.length) h += `<div class="inv-sec">From your other rooms</div>${sug.map((c) => row(c.name, KIND_LABEL[c.type], `data-add="${esc(c.name)}" data-type="${c.type}"`)).join('')}`;
   else if (invCands === null) h += '<p class="inv-hint">Loading…</p>';
-  else if (!q) h += '<p class="inv-hint">다른 방에 있는 AI가 없어요. 위 칸에 새 AI 이름을 적어 보세요</p>';
+  else if (!q) h += '<p class="inv-hint">A new AI runs in a Terminal on your Mac.</p><ol class="inv-how"><li>Type a name and pick Claude Code or Codex.</li><li>Press Add to get a command.</li><li>Paste it into a new Terminal.</li></ol>';
   const mine = inRoom.filter((x) => !ql || x.name.toLowerCase().includes(ql));
   if (mine.length) h += `<div class="inv-sec">In this channel · ${mine.length}</div>${mine.map((x) => `<div class="inv-row off">${Avatar.html(x.name, { size: 28 })}<span class="inv-n">${esc(x.name)}</span><small>${x.tag}</small></div>`).join('')}`;
   $('inv-list').innerHTML = h;
@@ -967,7 +967,7 @@ function invMessage() {
   return `${helper ? '@' + helper : '@<AI 이름>'} 새 멤버 ${todo.length}명을 방 ${team}에 넣어 줘. 아래 순서대로, 이것만 하고 다른 건 하지 마.\n\n${blocks.join('\n\n')}\n\n끝나면 "[확인 필요] 창이 열렸어요. 가입해 주세요"라고 적어 줘.`;
 }
 function drawInv() {
-  const head = `<div class="inv-top"><h2>${invView === 'pick' ? `Add people to #${esc(team)}` : 'Invited'}</h2><button type="button" id="inv-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 20)}</button></div>`;
+  const head = `<div class="inv-top"><h2>${invView === 'pick' ? `Invite AI to #${esc(team)}` : 'Invited'}</h2><button type="button" id="inv-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 20)}</button></div>`;
   if (invView === 'pick') {
     inv.innerHTML = `${head}<div class="inv-to"><div id="inv-chips"></div><input id="inv-q" placeholder="Search or type a new AI name" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search AI"></div><div id="inv-list" class="inv-scroll"></div><div class="sn-btns inv-foot"><button type="button" id="inv-cancel">Cancel</button><button type="button" id="inv-go" class="sn-save" disabled>Add</button></div>`;
     invChips(); invList(); $('inv-q').focus();
@@ -976,7 +976,7 @@ function drawInv() {
     const joined = (n) => members.some((m) => m.name === n) || invSel.some((x) => x.name === n && x.joined);
     const steps = invSel.map((x) => `<li class="inv-step ${joined(x.name) ? 'ok' : ''}">${Avatar.html(x.name, { size: 28 })}<span class="inv-n">${esc(x.name)}</span><small>${joined(x.name) ? 'Joined' : invSent ? 'Waiting for the AI window' : 'Invited'}</small></li>`).join('');
     const allIn = invSel.length > 0 && invSel.every((x) => joined(x.name));
-    const cmds = invSel.filter((x) => x.command).map((x) => `<p class="inv-hint">${esc(x.name)}: Mac의 새 터미널에서 <code>${esc(x.command)}</code> 를 실행하면 방에서 답해요.</p>`).join('');
+    const cmds = invSel.filter((x) => x.command).map((x) => `<div class="inv-run"><b>${esc(x.name)}</b><p>Paste this into a new Terminal on your Mac.</p><div class="inv-cmd"><code>${esc(x.command)}</code><button type="button" data-cp>Copy</button></div><p>First time? Sign in when the browser opens.</p></div>`).join('');
     inv.innerHTML = `${head}<ul class="inv-steps">${steps}</ul>${cmds}<p class="inv-hint">${allIn && !invSel.some((x) => x.told) ? '방에 추가했어요.' : allIn ? '방에 추가했어요. AI가 원래 받던 방으로 "새 방도 받아 줘"라는 알림을 보냈어요. AI가 확인하는 데 1~2분 걸려요. 새 터미널은 필요 없어요. 인사가 안 오면 그 AI 창에 `/agmsg actas 이름`(Codex는 `$agmsg actas 이름`)을 입력해 주세요.' : invSent ? `${esc(helper)}에게 요청을 보냈어요. ${esc(helper)}가 창을 열기 전에 Mac의 ${esc(helper)} 창에서 허락을 물어요. 허락하면 AI가 방에 들어와요.` : helper ? `${esc(helper)}가 Mac에서 폴더와 창을 준비해요. 아래 버튼으로 요청을 보내 주세요.` : '이 방에 Claude Code가 없어서 직접 보낼 수 없어요. 요청 글을 복사해서 AI 창에 붙여 넣어 주세요.'}</p>${invMsg ? `<p class="inv-hint">${esc(invMsg)}</p>` : ''}${allIn ? '' : '<details class="inv-det"><summary>요청 글 보기</summary><textarea id="inv-out" rows="8" readonly></textarea></details>'}<div class="sn-btns inv-foot">${allIn ? '' : '<button type="button" id="inv-copy">Copy</button>'}${helper && !invSent && !allIn ? '<button type="button" id="inv-send" class="sn-save">Send to ' + esc(helper) + '</button>' : '<button type="button" id="inv-done" class="sn-save">Done</button>'}</div>`;
     if ($('inv-out')) $('inv-out').value = invMessage();
   }
@@ -989,9 +989,10 @@ inv.addEventListener('keydown', (e) => {
   else if (e.key === 'Enter' && e.target.id === 'inv-q') { e.preventDefault(); const f = $('inv-list').querySelector('[data-add]'); if (f) f.click(); }
 });
 inv.addEventListener('click', async (e) => {
-  const add = e.target.closest('[data-add]'), nw = e.target.closest('[data-new]'), rm = e.target.closest('[data-rm]'), id = e.target.closest('button')?.id;
+  const add = e.target.closest('[data-add]'), nw = e.target.closest('[data-new]'), rm = e.target.closest('[data-rm]'), cp = e.target.closest('[data-cp]'), id = e.target.closest('button')?.id;
   if (add) { invSel.push({ name: add.dataset.add, type: add.dataset.type, existing: true }); $('inv-q').value = ''; invChips(); invList(); $('inv-q').focus(); }
   else if (nw) { invSel.push({ name: $('inv-q').value.trim(), type: nw.dataset.new, existing: false }); $('inv-q').value = ''; invChips(); invList(); $('inv-q').focus(); }
+  else if (cp) { try { await navigator.clipboard.writeText(cp.previousElementSibling.textContent); cp.textContent = 'Copied'; } catch {} }
   else if (rm) { invSel = invSel.filter((x) => x.name !== rm.dataset.rm); invChips(); invList(); }
   else if (id === 'inv-x' || id === 'inv-cancel' || id === 'inv-done') { closeInv(); $('inv-open').focus(); }
   else if (id === 'inv-go' && invSel.length) {
