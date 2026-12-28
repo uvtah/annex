@@ -431,7 +431,7 @@ function readBody(req, max = 16384) {
     req.on('error', reject);
   });
 }
-const pageHead = '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="light dark"><link rel=icon href=/icon.svg><link rel=stylesheet href=/style.css>';
+const pageHead = '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="light dark"><link rel=icon href=/icon.svg><link rel=stylesheet href=/tokens.css><link rel=stylesheet href=/style.css>';
 const brand = '<div class=brand><b>Annex</b></div>';
 const loginPage = (token, err) => `${pageHead}<title>Annex 입장</title>
 <body class=page><div class=card>${brand}
