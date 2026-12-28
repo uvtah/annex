@@ -39,8 +39,9 @@ Codex(`cd`)를 일에 맞게 맞춘다. Codex 안에서도, Claude Code 안에�
 - 적용할 내용(맨 위 항목):
   ```toml
   model = "gpt-6.2-sol"
-  model_reasoning_effort = "medium"
+  model_reasoning_effort = "low"
   ```
+- **깊이 고르기:** 절약형 `low`(추천), 보통 `medium`. 고르지 않으면 `low`로 한다. 이미 값이 있으면 보여 주고 바꿀지 묻는다.
 - **생각 깊이:** `low`, `medium`, `high`, `xhigh` 순으로 깊어진다. 낮을수록 빠르고 사용량이 적다. 모델에 따라 고를 수 있는 값이 다르다.
 - 대화 중에는 `/model`에서 모델과 생각 깊이를 바꾼다.
 - **어드바이저:** Claude Code의 `advisorModel`처럼 작업 중 다른 모델이 조언하는 설정은 공식 문서에서 확인하지 못했다. 있다고 말하지 않는다. 어려운 일은 모델을 바꿔서 한다.
