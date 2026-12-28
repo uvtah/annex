@@ -162,7 +162,7 @@ function msgHtml(g, { human, names, inList }) {
   const draft = inList && g.gid !== openGid && draftAll()[team + '#' + g.gid] ? `<button type="button" class="bundle draft" data-act="reply" data-gid="${g.gid}" aria-haspopup="true">${Icon.svg('pen', 16)}<span>Draft</span></button>` : '';
   const tools = `<div class="tools"><button type="button" data-act="rxpick" data-gid="${g.gid}" aria-haspopup="true" aria-label="React" data-tip="React">${Icon.svg('smile', 20)}<span class="lbl">React</span></button>${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}" aria-label="Reply" data-tip="Reply">${Icon.svg('reply', 20)}<span class="lbl">Reply</span></button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}" aria-label="Bookmark" data-tip="Bookmark">${Icon.svg(on ? 'bookmarked' : 'bookmark', 20)}<span class="lbl">Bookmark</span></button>${inList ? `<button type="button" data-act="pin" data-gid="${g.gid}" aria-pressed="${isPinned(g.gid)}" aria-label="Pin" data-tip="Pin">${Icon.svg('pin', 20)}<span class="lbl">Pin</span></button>` : ''}</div>`;
   return `<div class="msg ${g.from === me.name ? 'me' : ''} ${on ? 'marked' : ''} ${isPinned(g.gid) ? 'pinned' : ''}" data-mid="${g.gid}" tabindex="-1"><button type="button" class="av" data-prof="${esc(g.from)}" aria-label="Profile">${Avatar.html(g.from, { size: 28, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</button>
-      <div class="main"><div class="meta"><b data-prof="${esc(g.from)}">${esc(disp(g.from))}</b>${roleTag(roleOfName(g.from))}${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''}${human.has(g.from) ? `<span class="human" role="img" aria-label="Person">${Icon.svg('check', 16)}</span>` : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${rxHtml(g.gid)}${bundle}${draft}</div>${tools}</div>`;
+      <div class="main"><div class="meta"><b data-prof="${esc(g.from)}">${esc(disp(g.from))}</b>${roleTag(roleOfName(g.from))}${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${rxHtml(g.gid)}${bundle}${draft}</div>${tools}</div>`;
 }
 const people = () => ({ names: new Set(members.map((x) => x.name)), human: new Set(members.filter((x) => x.types.includes('human')).map((x) => x.name)) });
 
@@ -1044,7 +1044,9 @@ function applySeeds(next) {
   if (me) $('who').querySelector('.avatar')?.replaceWith(document.createRange().createContextualFragment(Avatar.html(me.name, { size: 24, human: true })));
 }
 const setRole = (name, role) => api('/api/roles', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team, name, role }) });
-const invRoles = () => (me.role === 'owner' ? `<div class="inv-sec inv-role-h">Role in this channel</div><div class="inv-kinds inv-roles" role="radiogroup" aria-label="Role in this channel">${ROLE_NAMES.map(([v, l]) => `<label><input type="radio" name="inv-role" value="${v}"${v ? '' : ' checked'}><span>${l}</span></label>`).join('')}</div>` : '');
+// general 은 기본 채널이라 역할 고르기를 보여 주지 않는다
+const canRole = () => me.role === 'owner' && team !== 'general';
+const invRoles = () => (canRole() ? `<div class="inv-sec inv-role-h">Role in this channel</div><div class="inv-kinds inv-roles" role="radiogroup" aria-label="Role in this channel">${ROLE_NAMES.map(([v, l]) => `<label><input type="radio" name="inv-role" value="${v}"${v ? '' : ' checked'}><span>${l}</span></label>`).join('')}</div>` : '');
 const invKind = () => inv.querySelector('input[name="inv-kind"]:checked')?.value;
 // 지금 적은 이름과 고른 종류. 이름과 종류가 다 있어야 추가할 수 있다
 function invPick() {
@@ -1877,7 +1879,7 @@ function openMemMenu(btn) {
   menu.innerHTML = item('prof', 'Profile', 'at') + item('msg', 'Message', 'reply')
     + (owner && m.online === false && m.project ? item('term', 'Open Terminal', 'plus') : '')
     + (owner && m.online === true && m.project ? item('view', 'View terminal', 'eye') : '')
-    + (owner ? `<div class="mem-roles" role="group" aria-label="Role in this channel"><small>Role in this channel</small>${ROLE_NAMES.map(([v, l]) => `<button type="button" role="menuitemradio" aria-checked="${(m.role || '') === v}" data-role="${v}">${l}</button>`).join('')}</div>` : '')
+    + (canRole() ? `<div class="mem-roles" role="group" aria-label="Role in this channel"><small>Role in this channel</small>${ROLE_NAMES.map(([v, l]) => `<button type="button" role="menuitemradio" aria-checked="${(m.role || '') === v}" data-role="${v}">${l}</button>`).join('')}</div>` : '')
     + (owner ? item('out', 'Remove from channel', 'close') + item('del', 'Delete AI', 'trash', 'danger') : '')
     + '<p role="alert"></p>';
   document.body.appendChild(menu);
@@ -1973,7 +1975,7 @@ function drawProfile() {
   }
   const mine = profName === me.name;
   const shuffle = owner || mine ? `<button type="button" class="av-shuffle" id="pf-shuffle" aria-label="Random avatar" data-tip="Random avatar">${Icon.svg('shuffle', 24)}</button>` : '';
-  if (!human && owner && m.types.length) rows = `<div class="pf-r"><dt>Role in this channel</dt><dd><div class="inv-kinds inv-roles pf-roles" role="group" aria-label="Role in this channel">${ROLE_NAMES.map(([v, l]) => `<button type="button" data-pf-role="${v}" aria-pressed="${(m.role || '') === v}">${l}</button>`).join('')}</div></dd></div>` + rows;
+  if (!human && canRole() && m.types.length) rows = `<div class="pf-r"><dt>Role in this channel</dt><dd><div class="inv-kinds inv-roles pf-roles" role="group" aria-label="Role in this channel">${ROLE_NAMES.map(([v, l]) => `<button type="button" data-pf-role="${v}" aria-pressed="${(m.role || '') === v}">${l}</button>`).join('')}</div></dd></div>` + rows;
   prof.innerHTML = `<div class="dlg-head"><h2>Profile</h2><button type="button" class="pf-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div><div class="pf-head"><div class="pf-av">${Avatar.html(profName, { size: 56, human, status: m.online === true ? 'on' : m.online === false ? 'off' : undefined })}${shuffle}</div><div class="pf-id"><div class="pf-name"><h3>${esc(disp(profName))}</h3>${roleTag(m.role)}${owner && (profName === me.name || (!human && m.project)) ? renameBtn(profName, human ? 'Edit my name' : 'Edit nickname') : ''}</div><div class="pf-sub"><span>${esc(kind)}</span><span class="pf-st ${state[0]}">${state[1]}</span></div></div></div>
     <dl class="pf-rows">${rows}</dl>
     ${!human && owner && m.online === false && m.project ? `<div class="inv-run pf-run"><p>Press play, or paste it into a new Terminal.</p>${cmdBox({ name: profName, command: restartCmd(m) })}</div>` : ''}

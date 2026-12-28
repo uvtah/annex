@@ -353,7 +353,8 @@ const ROLES = {
   research: '조사, 파일은 고치지 않고 찾아서 알려 주기',
   oppose: '반대, 파일은 고치지 않고 반론 내기',
 };
-const roleOf = (st, team, name) => st.roles?.[team]?.[name] || '';
+// general 은 기본 채널이라 작업 역할을 두지 않는다
+const roleOf = (st, team, name) => (team === 'general' ? '' : st.roles?.[team]?.[name] || '');
 // 일하는 중: 터미널을 읽을 수 있으면 실제 화면 상태를 쓰고, 못 읽으면 글 전달을 기준으로 짐작한다.
 // 짐작은 사람 글이나 @이름으로 부른 AI 글이 전달되면 켜고, 그 AI 가 답하면 끈다([진행 중] 글은 계속, 길어도 10분)
 const working = new Map(), lastTeam = new Map(), WORK_TTL = 10 * 60 * 1000, JUST = 8000;
@@ -838,6 +839,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           const { team: rt, name: rn, role = '' } = JSON.parse((await readBody(req, 1024)) || '{}');
           if (!NAME_RE.test(String(rt)) || !NAME_RE.test(String(rn))) return send(res, 400, { error: '채널이나 이름이 올바르지 않아요' });
           if (role !== '' && !Object.hasOwn(ROLES, role)) return send(res, 400, { error: '없는 역할이에요' });
+          if (rt === 'general' && role !== '') return send(res, 400, { error: 'general 채널에는 역할을 정하지 않아요' });
           if (!(await listTeams()).includes(rt)) return send(res, 404, { error: '없는 채널이에요' });
           if (!(await listMembers(rt)).some((m) => m.name === rn && !m.types.includes('human'))) return send(res, 404, { error: '이 채널의 AI가 아니에요' });
           const st = readState(), room = ((st.roles ||= {})[rt] ||= {});
