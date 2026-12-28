@@ -1488,7 +1488,7 @@ function readMsg(e) {
   markRead(item).catch((er) => { readHere.delete(key); drawActivity(); $('err').textContent = `읽음 처리를 못 했어요. ${er.message}`; });
 }
 for (const id of ['list', 'th-body']) for (const type of ['focusin', 'click']) $(id).addEventListener(type, readMsg);
-// 맨 아래에서 더 당기면 모두 읽음(휴대폰), 세게 내리면 모두 읽음(휠). 살살 내려 읽는 것과 화면이 저절로 내려가는 것은 세지 않는다
+// 맨 아래에서 더 당겼다 놓으면 모두 읽음(손가락, 휠, 트랙패드). 살살 내려 읽는 것과 화면이 저절로 내려가는 것은 세지 않는다
 const atEnd = (box) => box.scrollHeight - box.scrollTop - box.clientHeight <= 8;
 const hasUnread = (box) => (box.id === 'list' && !dm ? !!activity?.items.some((x) => x.team === team && isUnread(x)) || roots.some(unread) : !!box.querySelector('.msg.is-unread'));
 function readByPush(box) {
@@ -1501,24 +1501,11 @@ const PULL = 80; // 이만큼 당겼다 놓으면 읽음
 const pullHint = document.createElement('div'); pullHint.id = 'pull-read'; pullHint.hidden = true; pullHint.setAttribute('aria-hidden', 'true'); document.body.appendChild(pullHint);
 for (const id of ['list', 'th-body']) {
   const box = $(id);
-  let sum = 0, last = 0, y = null, pulled = 0, floor = 0, mid = 0;
-  box.addEventListener('wheel', (e) => {
-    if (e.timeStamp - last > 200 || e.deltaY <= 0) sum = 0;
-    last = e.timeStamp;
-    sum += Math.max(0, e.deltaY * (e.deltaMode === 1 ? 16 : 1));
-    if (sum >= 600) { sum = 0; setTimeout(() => { if (readByPush(box)) say('모두 읽음'); }, 120); }
-  }, { passive: true });
-  const reset = () => { y = null; pulled = 0; box.style.transform = ''; pullHint.hidden = true; };
-  box.addEventListener('touchstart', (e) => {
-    reset();
-    // 당기기 시작할 때 이미 맨 아래일 때만. 안 읽은 글이 없어도 안내는 보인다
-    if (e.touches.length !== 1 || !atEnd(box) || query) return;
-    y = e.touches[0].clientY;
-    const r = box.getBoundingClientRect(); floor = r.bottom; mid = r.left + r.width / 2; // 올리기 전 바닥
-  }, { passive: true });
-  box.addEventListener('touchmove', (e) => {
-    if (y === null) return;
-    pulled = Math.max(0, y - e.touches[0].clientY);
+  let sum = 0, last = 0, fromEnd = false, settle = null, y = null, pulled = 0, floor = 0, mid = 0;
+  const reset = () => { y = null; pulled = 0; sum = 0; clearTimeout(settle); box.style.transform = ''; pullHint.hidden = true; };
+  // 올리기 전 바닥을 적어 둔다
+  const hold = () => { const r = box.getBoundingClientRect(); floor = r.bottom; mid = r.left + r.width / 2; };
+  const draw = () => {
     const shift = Math.min(pulled / 2, 64);
     box.style.transform = shift ? `translateY(${-shift}px)` : '';
     pullHint.hidden = shift < 8;
@@ -1526,8 +1513,26 @@ for (const id of ['list', 'th-body']) {
     pullHint.classList.toggle('ready', pulled >= PULL);
     pullHint.style.left = `${mid}px`;
     pullHint.style.top = `${floor - shift / 2}px`; // 당겨서 생긴 빈 영역 가운데
+  };
+  const release = () => { const go = pulled >= PULL; reset(); if (!go) return; readByPush(box); toast('Marked all read'); };
+  // 휠과 트랙패드: 맨 아래에서 새로 내리기 시작한 것만 센다. 위에서 내려오던 미끄러짐은 세지 않는다. 멈추면 놓은 것으로 본다
+  box.addEventListener('wheel', (e) => {
+    const fresh = e.timeStamp - last > 200;
+    last = e.timeStamp;
+    if (fresh) { reset(); fromEnd = atEnd(box) && !query; if (fromEnd) hold(); }
+    if (!fromEnd) return;
+    sum = Math.max(0, sum + e.deltaY * (e.deltaMode === 1 ? 16 : 1));
+    pulled = sum / 4; draw();
+    clearTimeout(settle); settle = setTimeout(release, 220);
   }, { passive: true });
-  box.addEventListener('touchend', () => { const go = y !== null && pulled >= PULL; reset(); if (!go) return; readByPush(box); toast('Marked all read'); }, { passive: true });
+  box.addEventListener('touchstart', (e) => {
+    reset();
+    // 당기기 시작할 때 이미 맨 아래일 때만. 안 읽은 글이 없어도 안내는 보인다
+    if (e.touches.length !== 1 || !atEnd(box) || query) return;
+    y = e.touches[0].clientY; hold();
+  }, { passive: true });
+  box.addEventListener('touchmove', (e) => { if (y === null) return; pulled = Math.max(0, y - e.touches[0].clientY); draw(); }, { passive: true });
+  box.addEventListener('touchend', () => { if (y !== null) release(); }, { passive: true });
   box.addEventListener('touchcancel', reset, { passive: true });
 }
 const isUnread = (x) => x.unread && !readHere.has(actKey(x));
