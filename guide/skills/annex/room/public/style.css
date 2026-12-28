@@ -1076,3 +1076,13 @@ aside #chs .ch-row .ch.has-unread{padding-right:72px}
 .ch.dm.has-unread .ch-draft{right:44px}
 aside #chs .ch-row .ch.has-unread.has-draft{padding-right:100px}
 .ch.dm.has-unread.has-draft{padding-right:72px}
+
+/* 채널과 스레드의 글: 활동, 북마크 목록처럼 네모난 줄과 구분선. 바탕색은 안 읽은 글과 마우스를 올린 글에만 */
+#list{padding:0;gap:0}
+#th-replies{gap:0}
+#list .msg,#th-body .msg{margin:0;padding:var(--pad);border-radius:0;border-bottom:1px solid var(--line);background:none}
+#list .msg:hover,#list .msg:focus-within,#th-body .msg:hover,#th-body .msg:focus-within{background:var(--hover)}
+#list .msg.is-unread,#th-body .msg.is-unread{background:var(--me)}
+#list .msg:focus-visible,#th-body .msg:focus-visible{outline-offset:-2px}
+#th-root{padding-bottom:0}
+@media(hover:hover) and (max-width:760px){#list>.msg:first-child .tools,#th-root .msg .tools{top:0}}
