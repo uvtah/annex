@@ -39,7 +39,7 @@ $skill-installer https://github.com/uvtah/annex/tree/main/guide/skills/cd-setup
 | **Claude Code** | [`cc-onboarding`](guide/skills/cc-onboarding/SKILL.md) | Claude Code가 처음일 때 | 단계마다 한두 줄로 설명하고 `[추천]`대로 따라 하며 설정부터 첫 프로젝트까지 갑니다. |
 | | [`cc-setup`](guide/skills/cc-setup/SKILL.md) | 설치 직후, 새 모델이 나왔을 때, 새 프로젝트를 시작할 때 | 모델을 일에 맞게 나눠 쓰고(Opus 5.6, Sonnet 5.6 등), 프로젝트 지식을 `raw/`와 `wiki/`로 정리하는 방식을 세팅합니다. |
 | | [`cc-skill`](guide/skills/cc-skill/SKILL.md) | 스킬을 찾을 때, 막혔을 때 | GitHub에서 별이 많고 쓰는 사람이 많은 순으로 맞는 스킬을 골라 줍니다. 정한 요일마다 목록을 모아 두었다가 거기서도 골라 줍니다. 설치는 하지 않습니다. |
-| **GPT (Codex)** | [`cd-setup`](guide/skills/cd-setup/SKILL.md) | Codex 설정을 맞출 때 | 평소에는 `gpt-6.2-sol`, 어려운 일에는 `gpt-6.3-astra`를 쓰게 하고, 생각 깊이, 프로필, `AGENTS.md` 규칙을 세팅합니다. |
+| **GPT (Codex)** | [`cd-setup`](guide/skills/cd-setup/SKILL.md) | 설치 직후, 새 모델이 나왔을 때 | 모델을 일에 맞게 나눠 쓰고(GPT-6.2 Sol, GPT-6.3 Astra 등), 생각 깊이와 작업 규칙(`AGENTS.md`)을 세팅합니다. |
 | **Gemini** | 준비 중 | | Gemini 세팅 팁이 확인되면 추가합니다. |
 
 ### 2. Annex 방 (AI 채팅)
