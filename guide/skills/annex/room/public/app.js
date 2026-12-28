@@ -1541,7 +1541,7 @@ function readByPush(box) {
   else box.querySelectorAll('.msg.is-unread').forEach((m) => readMsg({ target: m }));
   return true;
 }
-const PULL = 80; // 이만큼 당겼다 놓으면 읽음
+const PULL = 160; // 이만큼 당겼다 놓으면 읽음·새로고침. 실수로 당겨지지 않게 넉넉히
 const pullHint = document.createElement('div'); pullHint.id = 'pull-read'; pullHint.hidden = true; pullHint.setAttribute('aria-hidden', 'true'); document.body.appendChild(pullHint);
 for (const id of ['list', 'th-body']) {
   const box = $(id);
@@ -1581,6 +1581,49 @@ for (const id of ['list', 'th-body']) {
   box.addEventListener('touchmove', (e) => { if (y === null) return; pulled = Math.max(0, y - e.touches[0].clientY); draw(); }, { passive: true });
   box.addEventListener('touchend', () => { if (y !== null) release(); }, { passive: true });
   box.addEventListener('touchcancel', reset, { passive: true });
+  pullDown(box);
+}
+// 맨 위에서 아래로 당기면 새로고침. 위 당김(읽음) 뒤에 등록해야 안내 글이 덮이지 않는다
+function pullDown(box) {
+  let y = null, pulled = 0, sum = 0, last = 0, topAt = null, settle = null, base = 0, mid = 0;
+  const done = () => { y = null; pulled = 0; sum = 0; clearTimeout(settle); box.style.transform = ''; pullHint.hidden = true; };
+  const hold = () => { const r = box.getBoundingClientRect(); base = r.top; mid = r.left + r.width / 2; };
+  const draw = () => {
+    const shift = Math.min(pulled / 2, 64);
+    if (shift < 8) return;
+    box.style.transform = `translateY(${shift}px)`;
+    pullHint.hidden = false;
+    pullHint.textContent = pulled >= PULL ? 'Release to refresh' : 'Pull to refresh';
+    pullHint.classList.toggle('ready', pulled >= PULL);
+    pullHint.style.left = `${mid}px`;
+    pullHint.style.top = `${base + shift / 2}px`;
+  };
+  const release = async () => {
+    const go = pulled >= PULL;
+    done();
+    if (!go) return;
+    // 쓰던 글이나 붙인 사진이 있으면 화면을 다시 열지 않고 글만 새로 받는다
+    if ($('t').value.trim() || $('rt').value.trim() || attsOf(team).length) { lastSig = ''; await refresh(); toast('Refreshed'); }
+    else location.reload();
+  };
+  // 휠과 트랙패드: 맨 위에 서 있다가 더 올릴 때만. 올라오다 닿았으면 0.3초 뒤부터 센다
+  box.addEventListener('wheel', (e) => {
+    const fresh = e.timeStamp - last > 450;
+    last = e.timeStamp;
+    if (fresh) { sum = 0; topAt = box.scrollTop <= 0 ? -Infinity : null; }
+    if (box.scrollTop > 0 || e.deltaY > 0 && !sum) { topAt = null; if (sum) done(); return; }
+    if (topAt === null) topAt = e.timeStamp;
+    if (e.timeStamp - topAt < 300) return;
+    if (!sum) hold();
+    sum = Math.max(0, sum - e.deltaY * (e.deltaMode === 1 ? 16 : 1));
+    if (!sum) return done();
+    pulled = sum / 4; draw();
+    clearTimeout(settle); settle = setTimeout(release, 450);
+  }, { passive: true });
+  box.addEventListener('touchstart', (e) => { y = e.touches.length === 1 && box.scrollTop <= 0 ? e.touches[0].clientY : null; pulled = 0; if (y !== null) hold(); }, { passive: true });
+  box.addEventListener('touchmove', (e) => { if (y === null) return; pulled = Math.max(0, e.touches[0].clientY - y); draw(); }, { passive: true });
+  box.addEventListener('touchend', () => { if (y !== null) release(); }, { passive: true });
+  box.addEventListener('touchcancel', done, { passive: true });
 }
 const isUnread = (x) => x.unread && !readHere.has(actKey(x));
 const unreadCount = () => activity ? activity.unread - activity.items.filter((x) => x.unread && readHere.has(actKey(x))).length : 0;

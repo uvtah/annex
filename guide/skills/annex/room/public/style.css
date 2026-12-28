@@ -1138,3 +1138,5 @@ form.compose:has(#atts:not([hidden])){height:auto;max-height:none}
 .working:has(.wk-card)>:not(.wk-card){justify-self:stretch;margin:0 calc(var(--s4) * -1);padding:0 var(--s4);background:var(--bg)}
 .working:has(.wk-card):has(>:not(.wk-card)){gap:0;transform:none}
 .working:has(.wk-card)>.wk-card:has(+ :not(.wk-card)){margin-bottom:var(--s1)}
+/* 오류 글이 없을 때 입력줄 위에 빈 띠가 생기지 않게 */
+#err:empty{padding:0}
