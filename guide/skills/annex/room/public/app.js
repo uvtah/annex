@@ -1476,17 +1476,39 @@ $('a2hs').addEventListener('click', async () => {
 });
 $('ah-close').addEventListener('click', closeA2hs);
 
+// ---------- 이름 바꾸기 ----------
+const renameBtn = (name, label) => `<button type="button" class="rn-btn" data-rename="${esc(name)}" aria-label="${label}" data-tip="${label}">${Icon.svg('pen', 20)}</button>`;
+// box 안을 입력칸으로 바꾼다. 내 메뉴와 정보 창이 같은 모양을 쓴다
+function editName(box, from, label) {
+  box.innerHTML = `<form class="rn"><input value="${esc(from)}" maxlength="32" aria-label="${label}" autocomplete="off" autocapitalize="off" spellcheck="false"><p class="rn-err" role="alert"></p><div class="rn-btns"><button type="button" class="rn-no">Cancel</button><button type="submit" class="primary">Save</button></div></form>`;
+  const f = box.querySelector('form'), i = f.querySelector('input');
+  i.focus(); i.select();
+  // 눌러서 연 메뉴가 바깥 누름으로 닫히지 않게 한다
+  f.addEventListener('click', (e) => e.stopPropagation());
+  f.addEventListener('keydown', (e) => e.stopPropagation());
+  f.querySelector('.rn-no').addEventListener('click', () => { closeMeMenu(false); closeProfile(true); });
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const to = i.value.trim(), ok = f.querySelector('[type=submit]');
+    if (to === from) { closeMeMenu(false); closeProfile(true); return; }
+    ok.disabled = true;
+    try { await api('/api/rename', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ from, to }) }); location.reload(); }
+    catch (er) { ok.disabled = false; f.classList.add('bad'); f.querySelector('.rn-err').textContent = er.message; }
+  });
+}
+
 // ---------- 내 메뉴(왼쪽 아래) ----------
 let appVersion = '';
 function closeMeMenu(focus) { $('me-menu').hidden = true; $('who').setAttribute('aria-expanded', 'false'); if (focus) $('who').focus(); }
 function openMeMenu() {
   const live = $('live').className !== 'off';
-  $('me-menu').innerHTML = `<div class="mm-head">@${esc(me.name)}<span class="mm-badge">${me.role === 'owner' ? Icon.svg('check', 16) + 'admin' : 'member'}</span></div><hr>
+  $('me-menu').innerHTML = `<div class="mm-head">@${esc(me.name)}${me.role === 'owner' ? renameBtn(me.name, 'Edit my name') : '<span class="mm-badge">member</span>'}</div><hr>
     <button type="button" role="menuitem" id="mm-phone">Open on another device</button><hr>
     <div class="mm-row"><span>Theme</span><span class="seg" data-set="theme">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${I18n.theme === v}">${l}</button>`).join('')}</span></div>
     <div class="mm-row"><span>Language</span><span class="seg" data-set="lang">${[['ko', '한국어'], ['en', 'English']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${I18n.lang === v}">${l}</button>`).join('')}</span></div><hr>
     <div class="mm-info"><i class="live-dot ${live ? 'on' : 'off'}"></i>${live ? 'Connected live' : 'Offline'}</div><div class="mm-info" id="mm-ver">${appVersion ? `Version ${esc(appVersion)}` : ''}</div>`;
   $('me-menu').hidden = false; $('who').setAttribute('aria-expanded', 'true');
+  $('me-menu').querySelector('[data-rename]')?.addEventListener('click', (e) => { e.stopPropagation(); const head = $('me-menu').querySelector('.mm-head'); editName(head, me.name, 'Name'); });
   if (!appVersion) api('/api/version').then((v) => { appVersion = v.current || ''; if ($('mm-ver') && appVersion) $('mm-ver').textContent = 'Version ' + appVersion; }).catch(() => {});
   $('mm-phone').focus();
   $('mm-phone').addEventListener('click', () => { closeMeMenu(false); openPhone(); });
@@ -1752,7 +1774,7 @@ function drawProfile() {
     if (statusOf[profName]) rows += `<div class="pf-r"><dt>Working on</dt><dd><span>${esc(statusOf[profName].text)}</span></dd></div>`;
     if (owner && m.project) rows += `<div class="pf-r"><dt>Work folder</dt><dd class="mono"><span>${esc(m.project)}</span></dd></div>`;
   }
-  prof.innerHTML = `<div class="pf-head">${Avatar.html(profName, { size: 56, human, status: m.online === true ? 'on' : m.online === false ? 'off' : undefined })}<div class="pf-id"><h2>${esc(profName)}</h2><div class="pf-sub"><span>${esc(kind)}</span><span class="pf-st ${state[0]}">${state[1]}</span></div></div><button type="button" class="pf-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div>
+  prof.innerHTML = `<div class="pf-head">${Avatar.html(profName, { size: 56, human, status: m.online === true ? 'on' : m.online === false ? 'off' : undefined })}<div class="pf-id"><div class="pf-name"><h2>${esc(profName)}</h2>${owner && (profName === me.name || (!human && m.project)) ? renameBtn(profName, human ? 'Edit my name' : 'Edit nickname') : ''}</div><div class="pf-sub"><span>${esc(kind)}</span><span class="pf-st ${state[0]}">${state[1]}</span></div></div><button type="button" class="pf-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div>
     <dl class="pf-rows">${rows}</dl>
     ${!human && owner && !p.account ? '<p class="pf-hint">Press Refresh to fill in the account and model.</p>' : ''}
     ${!human && owner && m.online === false && m.project ? `<div class="inv-run pf-run"><p>This AI is not waiting in the room. Press play, or paste this into a new Terminal.</p>${cmdBox({ name: profName, command: restartCmd(m) })}</div>` : ''}
@@ -1763,6 +1785,8 @@ prof.addEventListener('click', async (e) => {
   if (await openClick(e)) return;
   const id = e.target.closest('button')?.id;
   if (e.target.closest('.pf-x')) return closeProfile(true);
+  const rn = e.target.closest('[data-rename]');
+  if (rn) { e.stopPropagation(); editName(rn.closest('.pf-id'), rn.dataset.rename, rn.dataset.rename === me.name ? 'Name' : 'Nickname'); return; }
   if (id === 'pf-refresh') {
     const b = e.target.closest('button'), name = profName; b.disabled = true; b.textContent = 'Loading…';
     try {

@@ -4,6 +4,7 @@
 import http from 'node:http';
 import { execFile } from 'node:child_process';
 import { detectProfile, accountEmail } from './detect.mjs';
+import { renameState, renameInRules } from './rename.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -442,6 +443,40 @@ async function openAgentWindow(name) {
   } catch { opened.delete(name); fail('터미널을 열지 못했어요. Mac의 시스템 설정, 개인정보 보호 및 보안, 자동화에서 터미널 제어를 허용해 주세요', 500); }
   finally { opening.delete(name); }
 }
+// 이름 바꾸기(방 주인만): 내 이름, 또는 이 방에서 만든 AI 의 닉네임. 채널마다 따로 두지 않고 모든 채널에서 같이 바뀐다
+async function renameMember(from, to, me) {
+  const fail = (m, code = 400) => { throw Object.assign(new Error(m), { code }); };
+  if (!wantOwn()) fail('agmsg를 쓰는 방에서는 이름을 바꿀 수 없어요');
+  const human = from === me;
+  if (!AGENT_NAME_OK(to)) fail(`${human ? '이름은' : '닉네임은'} 영문, 숫자, -, _ 만 1~32자로 입력해주세요`);
+  cache.clear();
+  const store = await ownStore(), names = new Set();
+  for (const t of await listTeams()) for (const m of await listMembers(t)) names.add(m.name);
+  // 여기부터 끝까지는 기다림 없이 한 번에 바꾼다
+  const s = readState();
+  if (!human && !s.agents?.[from]) fail('이 방에서 만든 AI가 아니에요', 404);
+  if (!human && ((agentConns.get(from) || 0) > 0 || opening.has(from))) fail('AI가 켜져 있어요. 그 AI의 터미널 창을 닫고 다시 눌러 주세요', 409);
+  const low = to.toLowerCase();
+  const taken = [...names, ...s.sessions.map((x) => x.name), ...s.links.map((x) => x.name), ...Object.keys(s.agents || {}), ...Object.values(s.invites || {}).flat().map((x) => x.name)];
+  if (taken.some((n) => String(n).toLowerCase() === low)) fail(human ? '이미 있는 이름이에요' : '이미 있는 닉네임이에요', 409);
+  const oldFolder = path.join(AI_ROOT(), from), newFolder = path.join(AI_ROOT(), to);
+  const move = !human && store.registrationOf(from)?.project === oldFolder;
+  const files = human ? [] : ['json', 'cursor', 'bridge.log'].map((x) => [path.join(AGENT_DIR(), `${from}.${x}`), path.join(AGENT_DIR(), `${to}.${x}`)]);
+  if ((move && fs.existsSync(newFolder)) || files.some(([, b]) => fs.existsSync(b))) fail('같은 이름의 폴더나 접속 정보가 남아 있어요. 다른 이름을 입력해주세요', 409);
+  // 되돌릴 수 있게 바꾸기 전 기록을 한 벌 남긴다
+  store.backup(path.join(CONF, 'before-rename.db'));
+  try { fs.copyFileSync(STATE, path.join(CONF, 'before-rename.json')); } catch {}
+  if (move) fs.renameSync(oldFolder, newFolder);
+  try { store.rename(from, to, move ? oldFolder : '', move ? newFolder : ''); }
+  catch (e) { if (move) fs.renameSync(newFolder, oldFolder); throw e; }
+  writeState(renameState(s, from, to));
+  for (const [a, b] of files) if (fs.existsSync(a)) fs.renameSync(a, b);
+  for (const n of human ? Object.keys(s.agents || {}) : [to]) {
+    const folder = store.registrationOf(n)?.project;
+    if (folder) renameInRules(folder, from, to, human);
+  }
+  cache.clear();
+}
 // AI 를 채널에서 내보내거나(all=false) 아예 지운다(all=true). 사람은 지우지 않고, 폴더와 지난 글은 남긴다
 async function removeAgent(team, name, all) {
   const fail = (m, code = 400) => { throw Object.assign(new Error(m), { code }); };
@@ -596,6 +631,14 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         const me = sessionOf(req);
         if (!me) return send(res, 401, { error: '로그인이 필요합니다' });
         if (u.pathname === '/api/me') return send(res, 200, { name: me.name, role: me.role });
+        if (u.pathname === '/api/rename' && req.method === 'POST') {
+          if (me.role !== 'owner') return send(res, 403, { error: '이름은 방 주인만 바꿀 수 있어요' });
+          if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+          const b = JSON.parse((await readBody(req, 1024)) || '{}');
+          if (!NAME_RE.test(String(b.from)) || typeof b.to !== 'string') return send(res, 400, { error: '이름이 올바르지 않아요' });
+          try { await renameMember(b.from, b.to.trim(), me.name); } catch (e) { const known = e.code >= 400 && e.code < 500; return send(res, known ? e.code : 500, { error: known ? e.message : '이름을 바꾸지 못했어요' }); }
+          return send(res, 200, { name: b.to.trim() });
+        }
         if (u.pathname === '/api/agents/token') {
           if (me.role !== 'owner') return send(res, 403, { error: 'AI 토큰은 방 주인만 만들 수 있어요' });
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });

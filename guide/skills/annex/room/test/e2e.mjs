@@ -358,6 +358,26 @@ try {
       await post('/api/invites', { team: 'general', name: 'bad', type: 'codex' });
       assert.notEqual((await post('/api/join-existing', { team: 'general', name: 'bad', account: 'claude-1' })).status, 200);
       assert.notEqual((await post('/api/join-existing', { team: 'general', name: 'bad', account: '../x' })).status, 200); pass('종류가 다르거나 이상한 계정은 거부');
+      // 이름 바꾸기
+      const rn = (from, to) => post('/api/rename', { from, to });
+      await post('/api/invites', { team: 'general', name: 'oldai', type: 'claude-code' });
+      await post('/api/join-existing', { team: 'general', name: 'oldai' });
+      await post('/api/teams/general/messages', { body: '@oldai 바꾸기 전 글' });
+      const tokOld = JSON.parse(fs.readFileSync(path.join(c2, 'agents', 'oldai.json'), 'utf8')).token;
+      assert.equal((await rn('oldai', 'BOSS')).status, 409);
+      const on = new AbortController(), os1 = await fetch(b2 + '/api/agent/stream', { headers: { authorization: 'Bearer ' + tokOld }, signal: on.signal });
+      assert.equal((await rn('oldai', 'newai')).status, 409); pass('켜져 있는 AI는 이름을 못 바꾼다');
+      assert.ok(os1.body); on.abort(); await new Promise((x) => setTimeout(x, 1200));
+      assert.equal((await rn('oldai', 'newai')).status, 200);
+      const rnBox = await (await fetch(b2 + '/api/agent/inbox?since=1970-01-01T00:00:00Z', { headers: { authorization: 'Bearer ' + tokOld } })).json();
+      assert.ok(rnBox.some((m) => m.to === 'newai' && m.body.includes('바꾸기 전'))); pass('AI 닉네임을 바꿔도 토큰과 받은 글이 이어진다');
+      const nf = fs.readFileSync(path.join(c2, 'ai', 'newai', 'CLAUDE.md'), 'utf8');
+      assert.ok(nf.includes('내 이름은 newai') && nf.includes('agent newai watch') && !nf.includes('oldai') && fs.existsSync(path.join(c2, 'agents', 'newai.json')) && !fs.existsSync(path.join(c2, 'ai', 'oldai'))); pass('폴더, 규칙 파일, 접속 정보도 새 닉네임');
+      assert.equal((await rn('boss', 'chief')).status, 200);
+      assert.equal((await get('/api/me')).name, 'chief');
+      assert.ok((await get('/api/teams/general/messages')).every((m) => m.from !== 'boss' && m.to !== 'boss') && !fs.readFileSync(path.join(c2, 'state.json'), 'utf8').includes('"boss"'));
+      assert.ok(fs.readFileSync(path.join(c2, 'ai', 'newai', 'CLAUDE.md'), 'utf8').includes('사람 멤버(chief)') && !fs.readFileSync(path.join(c2, 'ai', 'newai', 'CLAUDE.md'), 'utf8').includes('boss')); pass('내 이름을 바꿔도 로그인이 유지되고 AI 규칙도 바뀐다');
+      assert.equal((await rn('chief', 'boss')).status, 200);
       // 대기 연결이 있을 때만 온라인
       const onl = async () => (await get('/api/teams/general/members')).find((m) => m.name === 'fresh').online;
       assert.equal(await onl(), false);

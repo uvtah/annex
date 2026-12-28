@@ -71,6 +71,17 @@ export function openStore(file) {
     },
     deleteTeam: (team) => { s.delTeam.run(team); },
     removeMember: (team, name) => { s.delMember.run(team, name); },
+    // 이름 바꾸기: 멤버와 글의 보낸 이, 받는 이를 한 번에 옮긴다. 작업 폴더를 함께 옮겼으면 project 도 바꾼다
+    rename(from, to, folderFrom = '', folderTo = '') {
+      if (!NAME_RE.test(to)) throw fail('이름이 올바르지 않아요');
+      tx(() => {
+        if (folderFrom) q('UPDATE members SET project=? WHERE name=? AND project=?').run(folderTo, from, folderFrom);
+        q('UPDATE members SET name=? WHERE name=?').run(to, from);
+        q('UPDATE messages SET from_agent=? WHERE from_agent=?').run(to, from);
+        q('UPDATE messages SET to_agent=? WHERE to_agent=?').run(to, from);
+      });
+    },
+    backup(file) { fs.rmSync(file, { force: true }); q('VACUUM INTO ?').run(file); fs.chmodSync(file, 0o600); },
     roomsOf: (name) => s.roomsOf.all(name).map((x) => x.team),
     registrationOf: (name) => { for (const r of s.regs.all(name)) { try { if (path.isAbsolute(r.project) && fs.statSync(r.project).isDirectory()) return { type: r.type, project: r.project, team: r.team }; } catch {} } return null; },
     inbox: (name, since, limit = 200) => s.inboxOf.all(name, name, since, limit).map(msg),
