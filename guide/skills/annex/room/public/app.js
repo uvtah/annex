@@ -691,7 +691,7 @@ function drawAtts(sc = MAIN) {
   const list = attsOf(sc.key()), box = $(sc.box);
   const had = box.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
   box.hidden = !list.length;
-  box.innerHTML = list.map((x) => `<div class="att">${x.preview ? `<img src="${esc(x.preview)}" alt="보낼 사진">` : ''}${x.status === 'up' ? '<span>Uploading…</span>' : ''}${x.status === 'error' ? `<span class="bad">${esc(x.error)}</span><button type="button" data-do="retry" data-id="${x.id}">다시 시도</button>` : ''}<button type="button" data-do="drop" data-id="${x.id}" aria-label="사진 빼기">× 빼기</button></div>`).join('');
+  box.innerHTML = list.map((x) => `<div class="att">${x.preview ? `<img src="${esc(x.preview)}" alt="보낼 사진">` : ''}${x.status === 'up' ? '<span>Uploading…</span>' : ''}${x.status === 'error' ? `<span class="bad">${esc(x.error)}</span><button type="button" data-do="retry" data-id="${x.id}">다시 시도</button>` : ''}<button type="button" data-do="drop" data-id="${x.id}" class="att-del" aria-label="사진 삭제">${Icon.svg('close', 16)}<span>삭제</span></button></div>`).join('');
   if (had) (box.querySelector(`[data-id="${had.id}"][data-do="${had.do}"]`) || box.querySelector(`[data-id="${had.id}"]`) || $(sc.photo)).focus();
   showAttNote(sc);
 }
@@ -1124,28 +1124,55 @@ function drawInv() {
 // 새 터미널을 연다
 const openBtns = (name) => `<div class="inv-open"><button type="button" data-term="${esc(name)}">Open Terminal</button><span role="status"></span></div>`;
 // 창을 닫은 AI 를 다시 켜는 명령
-const restartCmd = (m) => (m.types.includes('codex') ? `cd ${m.project} && ${m.env || ''}~/.config/annex/start-room.sh agent ${m.name} codex` : `cd ${m.project} && ${m.env || ''}claude "출근해 줘"`);
+const restartCmd = (m) => (m.types.includes('codex') ? `cd ${m.project} && ${m.env || ''}~/.config/annex/start-room.sh agent ${m.name} codex` : `cd ${m.project} && ${m.env || ''}claude -c "출근해 줘" || ${m.env || ''}claude "출근해 줘"`);
 // 명령 상자. 명령 이름과 나머지를 색으로 나눠 보여 준다(복사되는 글자는 그대로)
 function colorCmd(c) {
   let head = true;
-  return c.split(/(\s+)/).map((w) => { if (!w.trim()) return w; const k = head || w === '&&' ? 'cmd' : 'arg'; head = w === '&&'; return `<span class="${k}">${esc(w)}</span>`; }).join('');
+  return c.split(/(\s+)/).map((w) => { if (!w.trim()) return w; const op = w === '&&' || w === '||', k = head || op ? 'cmd' : 'arg'; head = op; return `<span class="${k}">${esc(w)}</span>`; }).join('');
 }
 function cmdBox(x) {
   const icon = (attr, name, label) => `<button type="button" ${attr} aria-label="${label}" data-tip="${label}">${Icon.svg(name, 24)}</button>`;
-  return `<div class="inv-cmd"><code>${colorCmd(x.command)}</code>${icon(`data-term="${esc(x.name)}"`, 'play', 'Open Terminal')}${icon('data-cp', 'copycmd', 'Copy')}</div><div class="inv-open"><span role="status"></span></div>`;
+  return `<div class="inv-cmd"><code>${colorCmd(x.command)}</code>${icon(`data-term="${esc(x.name)}"`, 'play', 'Open Terminal')}${icon('data-cp', 'copycmd', 'Copy')}</div>`;
 }
-// 누른 버튼 옆에 결과를 적는다. 처리한 누름이면 true
+// 터미널은 확인을 받고 연다. 결과는 아래쪽 알림(토스트)으로 알린다
+const toastBox = document.createElement('div'); toastBox.id = 'toast'; toastBox.setAttribute('role', 'status'); document.body.appendChild(toastBox);
+let toastTimer = null;
+function toast(text) {
+  toastBox.innerHTML = `<span>${esc(text)}</span>`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toastBox.innerHTML = ''; }, 3000);
+}
+const ask = document.createElement('div'); ask.id = 'ask-back'; ask.className = 'back'; ask.hidden = true; document.body.appendChild(ask);
+let askName = '', askFrom = null;
+function askOpen(name, from) {
+  askName = name; askFrom = from;
+  ask.innerHTML = `<div id="ask" role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-text"><h2 id="ask-title">Open Terminal</h2><p id="ask-text">Open a Terminal on your Mac and start this AI?</p><div class="sn-btns"><button type="button" id="ask-no">Cancel</button><button type="button" id="ask-ok" class="sn-save">OK</button></div></div>`;
+  ask.hidden = false; $('ask-ok').focus();
+}
+function closeAsk() { ask.hidden = true; askFrom?.focus(); }
+ask.addEventListener('click', async (e) => {
+  e.stopPropagation(); // 뒤에 있는 프로필 창과 메뉴가 바깥 누름으로 닫히지 않게
+  if (e.target === ask || e.target.closest('#ask-no')) return closeAsk();
+  if (!e.target.closest('#ask-ok')) return;
+  ask.hidden = true;
+  try {
+    await api('/api/agent-open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: askName }) });
+    closeProfile(false); closeMemMenu(); toast('Started.');
+  } catch (er) { toast(er.message); }
+});
+ask.addEventListener('keydown', (e) => {
+  e.stopPropagation();
+  if (e.key === 'Escape') { e.preventDefault(); closeAsk(); }
+  else if (e.key === 'Tab') { e.preventDefault(); $(document.activeElement === $('ask-ok') ? 'ask-no' : 'ask-ok').focus(); }
+});
+// 복사와 터미널 열기 누름. 처리한 누름이면 true
 async function openClick(e) {
   const cp = e.target.closest('[data-cp]');
   if (cp) { try { await navigator.clipboard.writeText(cp.parentElement.querySelector('code').textContent); cp.innerHTML = Icon.svg('check', 24); setTimeout(() => { cp.innerHTML = Icon.svg('copycmd', 24); }, 1500); } catch {} return true; }
   const b = e.target.closest('[data-term]');
   if (!b) return false;
-  const out = b.closest('.inv-run, .inv-open').querySelector('[role=status]');
-  b.disabled = true; out.textContent = '';
-  try {
-    await api('/api/agent-open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: b.dataset.term }) });
-    out.textContent = 'Check the new Terminal window.'; setTimeout(() => { b.disabled = false; }, 1500);
-  } catch (er) { out.textContent = er.message; b.disabled = false; }
+  e.stopPropagation();
+  askOpen(b.dataset.term, b);
   return true;
 }
 function closeInv() { inv.hidden = true; $('inv-open').setAttribute('aria-expanded', 'false'); }
@@ -1906,7 +1933,7 @@ function openMemMenu(btn) {
     b.disabled = true;
     try {
       if (b.dataset.role !== undefined) { await setRole(name, b.dataset.role); closeMemMenu(); return await refresh(); }
-      if (act === 'term') { await api('/api/agent-open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) }); note.textContent = 'Check the new Terminal window.'; return; }
+      if (act === 'term') { b.disabled = false; return askOpen(name, b); }
       await api(`/api/teams/${team}/members/${name}${act === 'del' ? '?all=1' : ''}`, { method: 'DELETE', headers: { 'content-type': 'application/json' } });
       closeMemMenu(); await refresh();
     } catch (er) { note.textContent = er.message; b.disabled = false; }
@@ -1988,7 +2015,7 @@ function drawProfile() {
     <dl class="pf-rows">${rows}</dl>
     ${!human && owner && m.online === false && m.project ? `<div class="inv-run pf-run"><p>Press play, or paste it into a new Terminal.</p>${cmdBox({ name: profName, command: restartCmd(m) })}</div>` : ''}
     <p class="pf-err" role="alert"></p>
-    <div class="pf-actions">${!human && owner && m.online === true && m.project ? '<button type="button" id="pf-view">View terminal</button>' : ''}<button type="button" id="pf-msg" class="primary">Message</button></div>`;
+    <div class="pf-actions">${!human && owner && m.online === true && m.project ? '<button type="button" id="pf-msg">Message</button><button type="button" id="pf-view" class="primary">View terminal</button>' : '<button type="button" id="pf-msg" class="primary">Message</button>'}</div>`;
 }
 prof.addEventListener('click', async (e) => {
   if (await openClick(e)) return;

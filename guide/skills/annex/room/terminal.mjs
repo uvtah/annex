@@ -41,6 +41,8 @@ export async function readTerminal(folder) {
 // AI 가 글로 흉내 낸 것일 수 있어 승인 창으로 보지 않는다
 export function promptOfScreen(screen) {
   const lines = String(screen).split(/[\r\n]/).map((l) => l.replace(/^\s*│\s?|\s*│\s*$/g, '').trimEnd()).filter((l) => l.trim());
+  const auto = autoBlockOf(lines);
+  if (auto) return auto;
   if (!/esc to cancel/i.test(lines.at(-1) || '')) return null;
   let q = -1;
   for (let i = lines.length - 1; i >= Math.max(0, lines.length - 20); i--) if (/(Do you want to|Would you like to) .*\?/.test(lines[i])) { q = i; break; }
@@ -59,6 +61,20 @@ export function promptOfScreen(screen) {
   if (/Would you like to/.test(lines[q])) start = q;
   const text = lines.slice(start, first).filter((l) => !/^\s*[╌─-]{10,}\s*$/.test(l)).join('\n');
   return { id: crypto.createHash('sha256').update(text).digest('hex').slice(0, 16), text, selected: selected.n, no: no.n, options: options.map((o) => ({ n: o.n, label: o.label })) };
+}
+// 자동 모드가 막은 뒤 뜨는 "Run anyway?" 창. 번호가 아니라 ctrl+x 다음 글자로 고른다. 휴대폰에서는 한 번 허용(1)과 거절(2)만 된다.
+// 안내 줄 아래에는 빈 입력칸과 아래 상태 줄만 있어야 한다. 글이 이어지면 흉내 낸 것일 수 있고, 입력칸에 쓰던 글은 Enter 로 보내질 수 있다
+function autoBlockOf(lines) {
+  let end = -1;
+  for (let i = lines.length - 1; i >= Math.max(0, lines.length - 8); i--) if (/ctrl\+x o once · ctrl\+x d deny/.test(lines[i])) { end = i; break; }
+  if (end < 0) return null;
+  const tail = lines.slice(end + 1).filter((l) => !/^\s*[╭╮╰╯─]{10,}\s*$/.test(l) && !/^\s*https?:\S+$/.test(l));
+  if (!/^\s*[❯>]\s*$/.test(tail[0] || '') || tail.length > 3) return null;
+  let start = -1;
+  for (let i = end - 1; i >= 0; i--) if (/^\s*[╭┌]?\s*Run anyway\? Auto mode blocked it/.test(lines[i])) { start = i; break; }
+  if (start < 0) return null;
+  const text = lines.slice(start, end).map((l) => l.replace(/^\s*[╭┌]\s?/, '')).join('\n');
+  return { id: crypto.createHash('sha256').update(text).digest('hex').slice(0, 16), text, selected: 1, no: 2, options: [{ n: 1, label: 'Allow once' }, { n: 2, label: 'Deny' }], keys: { 1: '\x18o', 2: '\x18d' } };
 }
 // 화면 끝부분으로 상태를 본다. Claude Code 와 Codex 모두 일하는 동안 아래에 "esc to interrupt" 를 보여 준다
 export function stateOfScreen(text) {
@@ -95,7 +111,7 @@ export async function answerPrompt(folder, id, choice) {
   const cut = r.out.indexOf('\n'), ask = promptOfScreen(r.out.slice(cut + 1));
   if (!ask || ask.id !== id) return 'changed';
   if (!ask.options.some((o) => o.n === choice)) return 'changed';
-  const keys = (choice > ask.selected ? '\x1b[B' : '\x1b[A').repeat(Math.abs(choice - ask.selected));
+  const keys = ask.keys ? ask.keys[choice] : (choice > ask.selected ? '\x1b[B' : '\x1b[A').repeat(Math.abs(choice - ask.selected));
   const p = await run(osa, [...PRESS.flatMap((l) => ['-e', l]), tty, r.out.slice(0, cut), keys]);
   return p.ok ? p.out.trim() : 'denied';
 }

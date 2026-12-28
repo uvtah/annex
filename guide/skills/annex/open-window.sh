@@ -29,7 +29,8 @@ case "${1:-}" in
     CMD="cd ${DIR} && ${PRE}${KIND}"; TITLE="Annex ${KIND} ${NAME}"
     # 방에서 만든 Claude 는 켜자마자 대기를 켜게 한다
     if [ "$KIND" = claude ] && [ -f "$HOME/.config/annex/agents/${NAME}.json" ]; then
-      CMD="cd ${DIR} && ${PRE}claude \"출근해 줘\""
+      # 이전 대화를 이어 열어 세션이 쌓이지 않게 한다. 이어 열 수 없으면 새로 연다
+      CMD="cd ${DIR} && ${PRE}claude -c \"출근해 줘\" || ${PRE}claude \"출근해 줘\""
     fi
     # 방에서 만든 Codex 는 전달기와 함께 켠다
     if [ "$KIND" = codex ] && [ -f "$HOME/.config/annex/agents/${NAME}.json" ]; then
