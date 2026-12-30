@@ -349,6 +349,14 @@ const roleOf = (st, team, name) => (team === 'general' ? '' : st.roles?.[team]?.
 // 짐작은 사람 글이나 @이름으로 부른 AI 글이 전달되면 켜고, 그 AI 가 답하면 끈다([진행 중] 글은 계속, 길어도 10분)
 const working = new Map(), lastTeam = new Map(), lastThread = new Map(), WORK_TTL = 10 * 60 * 1000, JUST = 8000;
 const workKey = (team, name) => team + '/' + name;
+// 지금 하는 일 한 줄: AI 가 올린 [진행 중] 글, 없으면 그 AI 를 부른 글의 첫 줄. 답글 머리, 상태 표, @이름, 이미지 표시는 뺀다
+const lastTask = new Map();
+const taskLine = (body) => {
+  const line = String(body).replace(/^↩ #[0-9a-f]{12} [^\n]*\n/, '').replace(/\[(?:진행 중|막힘|질문|확인 필요|턴 \d\/\d|이미지[^\]]*)\]/g, ' ').replace(/(^|\s)@[^\s,]+/g, ' ')
+    .split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).find(Boolean) || '';
+  const chars = [...line];
+  return chars.length > 60 ? chars.slice(0, 60).join('') + '…' : line;
+};
 function markWorking(name, m) {
   const called = String(m.body).includes('@' + name);
   if (Date.now() - Date.parse(m.at) >= WORK_TTL || !(called || readState().sessions.some((x) => x.name === m.from))) return;
@@ -358,6 +366,7 @@ function markWorking(name, m) {
   const busy = Date.now() - (working.get(workKey(lastTeam.get(name), name)) || 0) < WORK_TTL && hookState(CONF, name) !== 'idle';
   const same = prev && up && prev.gid === up[1];
   lastThread.set(name, !busy ? (up ? { gid: up[1] } : { id: m.id }) : same ? prev : null);
+  if (!busy) lastTask.set(name, taskLine(m.body)); else if (!same) lastTask.delete(name);
   working.set(workKey(m.team, name), Date.now()); lastTeam.set(name, m.team);
 }
 let screens = { at: 0, got: Promise.resolve(new Map()) };
@@ -365,10 +374,16 @@ async function screenStates() {
   if (Date.now() - screens.at > 2000) screens = { at: Date.now(), got: terminalStates(Object.keys(readState().agents || {}).map((n) => path.join(AI_ROOT(), n))).catch(() => new Map()) };
   return screens.got;
 }
+// 어느 채널의 무슨 일인지(ch, task)를 붙인다. 다른 채널 일은 방 주인에게만.
 // 이 채널에서 하는 일이면 어느 글타래인지도 붙인다(화면이 그 글타래의 선을 켠다)
-async function withThread(team, list) {
+async function withThread(team, list, owner) {
   let groups = null;
   for (const x of list) {
+    if (!x.away || owner) {
+      const ch = lastTeam.get(x.name), task = lastTask.get(x.name);
+      if (ch) x.ch = ch;
+      if (ch && task) x.task = task;
+    }
     const t = !x.away && lastTeam.get(x.name) === team && lastThread.get(x.name);
     if (!t) continue;
     if (!t.gid) { groups ||= groupMessages(await listMessages(team, 300)); t.gid = groups.find((g) => g.ids.includes(t.id))?.gid; }
@@ -395,7 +410,7 @@ async function workingIn(team, owner) {
     if (state === 'idle' && Date.now() - at >= JUST) { working.delete(workKey(team, name)); continue; }
     if (fresh && agentConns.get(name) > 0) out.push({ name, state: 'working' });
   }
-  return withThread(team, out);
+  return withThread(team, out, owner);
 }
 // 이 AI가 속한 방
 const roomsOf = (name) => cached('r:' + name, 1000, async () => (await ownStore()).roomsOf(name));
@@ -693,6 +708,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           }
           for (const n of want) await run('send', [tm, ag.name, n], out);
           if (!body.includes('[진행 중]')) working.delete(workKey(tm, ag.name));
+          else if (tm === lastTeam.get(ag.name) && taskLine(body)) lastTask.set(ag.name, taskLine(body));
           cache.clear();
           // 답할 때 쓸 스레드 번호를 돌려준다: 답글이면 원글, 아니면 방금 올린 글
           const up = REPLY_RE.exec(out);

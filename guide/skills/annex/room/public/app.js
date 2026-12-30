@@ -321,16 +321,19 @@ function lightThread() {
     msgs[at]?.classList.add('on-node');
   }
 }
+// 일하는 AI 에 올리면 보여 줄 한 줄: #채널 · 하는 일. 볼 수 없는 채널이면 '다른 채널에서 일하는 중'
+const workTip = (x) => (x?.ch ? `#${x.ch}${x.task ? ` · ${x.task.length > 60 ? x.task.slice(0, 59) + '…' : x.task}` : ''}` : x?.away ? 'Working in another channel' : '');
 function lightNodes() {
-  document.querySelectorAll('.is-work,.is-idle').forEach((e) => e.classList.remove('is-work', 'is-idle'));
+  document.querySelectorAll('.is-work,.is-idle').forEach((e) => { if (e.classList.contains('is-work')) delete e.dataset.tip; e.classList.remove('is-work', 'is-idle'); });
   if (!stateNow) return;
   for (const { name, types } of members) {
     if (types.includes('human')) continue;
     const state = stateNow.get(name)?.state, cls = state === 'working' ? 'is-work' : !state && stateOf[name] !== false ? 'is-idle' : '';   // 오프라인은 점으로만
     if (!cls) continue;
     const q = `[data-prof="${CSS.escape(name)}"]`;
-    for (const id of ['list', 'th-body']) [...$(id).querySelectorAll(`.msg > .av${q}`)].at(-1)?.classList.add(cls);
-    document.querySelectorAll(`.mem${q}:not(.pend)`).forEach((e) => e.classList.add(cls));
+    const nodes = ['list', 'th-body'].map((id) => [...$(id).querySelectorAll(`.msg > .av${q}`)].at(-1)).filter(Boolean);
+    const text = cls === 'is-work' ? workTip(stateNow.get(name)) : '';
+    for (const e of [...nodes, ...document.querySelectorAll(`.mem${q}:not(.pend)`)]) { e.classList.add(cls); if (text) e.dataset.tip = text; }
   }
   lightThread();
 }
@@ -364,14 +367,15 @@ function drawWorking(list) {
   const row = (x) => {
     const who = `${Avatar.html(x.name, { size: 20 })}<span class="dm-n">${esc(disp(x.name))}</span>`;
     if (x.state === 'unknown') return `<div class="wk off">${who}<span>Status unknown</span></div>`;
-    if (x.state !== 'permission') return `<div class="wk">${who}<span class="busy"><span>Working${x.away ? ` in ${x.from ? '#' + esc(x.from) : 'another channel'}` : ''}</span><i>.</i><i>.</i><i>.</i></span></div>`;
+    const doing = x.state === 'working' ? workTip(x) : '';
+    if (x.state !== 'permission') return `<div class="wk"${doing ? ` tabindex="0" data-tip="${esc(doing)}"` : ''}>${who}<span class="busy"><span>Working${x.away ? ` in ${x.from ? '#' + esc(x.from) : 'another channel'}` : ''}</span><i>.</i><i>.</i><i>.</i></span></div>`;
     const wait = `${who}<i class="wk-dot"></i><span>Waiting for permission</span>`;
     const where = x.from ? `<small class="wk-ch">Asked from #${esc(x.from)}</small>` : '';
     if (me.role !== 'owner') return `<div class="wk-card"><div class="wk">${wait}</div>${where}</div>`;
     const answer = x.ask ? `<pre class="wk-ask">${esc(x.ask.text)}</pre><div class="wk-btns" data-ai="${esc(x.name)}" data-id="${x.ask.id}"><button type="button" class="wk-yes" data-choice="1">Allow once</button><button type="button" class="wk-no" data-choice="${x.ask.no}">Deny</button>${x.ask.always ? `<button type="button" class="wk-always" data-choice="${x.ask.always}">Always allow</button></div><p class="wk-scope">${esc(x.ask.alwaysLabel)}</p>` : '</div>'}` : '';
     return `<div class="wk-card"><button type="button" class="wk" data-view="${esc(x.name)}">${wait}</button>${where}${answer}</div>`;
   };
-  const key = mine.length ? mine.map((x) => x.name + x.state + (x.ask?.id || '') + (x.from || '')).join() + JSON.stringify(Avatar.seeds) : '';
+  const key = mine.length ? mine.map((x) => x.name + x.state + (x.ch || '') + (x.task || '') + (x.ask?.id || '') + (x.from || '')).join() + JSON.stringify(Avatar.seeds) : '';
   for (const id of ['working', 'rworking']) {
     const box = $(id);
     if (box.dataset.key === key) continue;
@@ -2072,12 +2076,12 @@ const tip = document.createElement('div'); tip.id = 'tip'; tip.hidden = true; ti
 function tipFor(el) { return I18n.tr(el.dataset.tip || (el.matches('button[aria-label]') && !el.textContent.trim() ? el.getAttribute('aria-label') : '')); }
 function showTip(el) {
   const text = tipFor(el); if (!text) return;
-  tip.textContent = text; tip.hidden = false; tip.className = '';
+  tip.textContent = text; tip.hidden = false; tip.className = el.matches('.wk,.mem,.av') && el.dataset.tip ? 'wrap' : '';
   const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, g = 10, W = innerWidth, H = innerHeight;
   const want = el.dataset.tipPos || (el.closest('aside .sec-row, .ch-row') ? 'right' : 'top');
   const fits = { top: r.top - g - h >= 4, bottom: r.bottom + g + h <= H - 4, right: r.right + g + w <= W - 4, left: r.left - g - w >= 4 };
   const pos = [want, 'top', 'bottom', 'right', 'left'].find((p) => fits[p]) || 'top';
-  tip.className = 'tip-' + pos;
+  tip.classList.add('tip-' + pos);
   if (pos === 'top' || pos === 'bottom') {
     const c = r.left + r.width / 2, x = Math.min(W - w / 2 - 4, Math.max(w / 2 + 4, c));
     tip.style.left = x + 'px'; tip.style.top = (pos === 'top' ? r.top - g : r.bottom + g) + 'px'; tip.style.setProperty('--ax', (c - x) + 'px');
@@ -2087,11 +2091,11 @@ function showTip(el) {
   }
 }
 const hideTip = () => { tip.hidden = true; };
-document.addEventListener('mouseover', (e) => { const el = e.target.closest?.('button'); if (el) showTip(el); });
-document.addEventListener('mouseout', (e) => { if (e.target.closest?.('button')) hideTip(); });
-document.addEventListener('focusin', (e) => { if (e.target.matches?.('button:focus-visible')) showTip(e.target); });
+document.addEventListener('mouseover', (e) => { const el = e.target.closest?.('button,[data-tip]'); if (el) showTip(el); });
+document.addEventListener('mouseout', (e) => { if (e.target.closest?.('button,[data-tip]')) hideTip(); });
+document.addEventListener('focusin', (e) => { if (e.target.matches?.('button:focus-visible,[data-tip]:focus-visible')) showTip(e.target); });
 document.addEventListener('focusout', hideTip);
-document.addEventListener('click', hideTip);
+document.addEventListener('click', (e) => { const row = e.target.closest?.('.wk[data-tip]'); if (row) { showTip(row); tip.classList.add('touch'); } else hideTip(); });   // Working 줄은 눌러도(터치) 보인다
 document.addEventListener('scroll', hideTip, true);
 
 // ---------- 다른 기기에서 열기 ----------

@@ -1204,3 +1204,6 @@ form.compose:has(#atts:not([hidden])){height:auto;max-height:none}
 #th-resize{position:absolute;left:-4px;top:0;bottom:0;width:8px;cursor:col-resize;touch-action:none;z-index:5}
 #th-resize:hover,#th-resize:focus-visible,#th-resize.drag{background:linear-gradient(90deg,transparent 3px,var(--acc) 3px,var(--acc) 5px,transparent 5px);outline:none}}
 @media(max-width:760px){#th-resize{display:none}}
+/* 일하는 중 안내는 길 수 있어 줄을 바꾸고, 터치에서도 보인다 */
+#tip.wrap{white-space:normal;line-height:1.4;width:max-content;max-width:min(320px,92vw);box-sizing:border-box}
+@media(hover:none){#tip.touch{display:block}}

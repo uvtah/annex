@@ -475,6 +475,7 @@ setTimeout(()=>process.exit(0),9000);
         // 훅이 '쉬는 중'이라고 알린 창으로 맞춰 앞 시험에서 남은 호출과 떼어 놓는다
         const hookSays = (state) => { fs.mkdirSync(path.join(c2, 'agent-state'), { recursive: true }); fs.writeFileSync(path.join(c2, 'agent-state', 'fresh.json'), JSON.stringify({ state, at: Date.now() })); };
         await until(async () => seen.includes('역할확인이')); hookSays('idle');
+        const say = (body) => fetch(b2 + '/api/agent/send', { method: 'POST', headers: auth, body: JSON.stringify({ team: 'general', to: ['boss'], body }) });
         await post('/api/teams/general/messages', { body: '@fresh 일 시작확인' });
         assert.ok(await until(async () => (await busy()).includes('fresh'))); pass('사람 글이 전달되면 일하는 중이 된다');
         { const rows = async () => (await get('/api/working?team=general')).find((x) => x.name === 'fresh');
@@ -483,9 +484,10 @@ setTimeout(()=>process.exit(0),9000);
           hookSays('working');
           await post('/api/teams/general/messages', { body: '@fresh 스레드 확인', reply_to: root.gid });
           assert.ok(await until(async () => seen.includes('스레드 확인') && (await rows())?.thread === root.gid)); pass('일하는 AI 에 글타래 번호가 붙는다(원글, 답글)');
+          assert.equal((await rows()).ch, 'general'); assert.equal((await rows()).task, '일 시작확인');
+          await say('[진행 중] 로그인 화면을 고치고 있어요\n자세한 내용'); assert.equal((await rows()).task, '로그인 화면을 고치고 있어요'); pass('일하는 AI 에 채널과 하는 일 한 줄이 붙는다');
           await post('/api/teams/general/messages', { body: '@fresh 다른 일' });
           assert.ok(await until(async () => seen.includes('다른 일') && (await rows()) && !(await rows()).thread)); pass('일하는 중에 다른 글타래에서 부르면 선을 켜지 않는다'); fs.rmSync(path.join(c2, 'agent-state'), { recursive: true, force: true }); }
-        const say = (body) => fetch(b2 + '/api/agent/send', { method: 'POST', headers: auth, body: JSON.stringify({ team: 'general', to: ['boss'], body }) });
         await say('[진행 중] 보고 있어요'); assert.ok((await busy()).includes('fresh'));
         await say('끝냈어요'); assert.ok(!(await busy()).includes('fresh')); pass('[진행 중] 글은 유지하고, 답하면 꺼진다');
         await say('@boss 끝');
