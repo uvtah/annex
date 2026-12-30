@@ -424,7 +424,7 @@ async function pickTeam(t) {
   dm = null; $('dm-bar').hidden = true;
   closeThread(false);
   showView(null);
-  team = t; pins = []; invites = []; lastSig = ''; members = []; roots = []; seen = null; known = null; $('announce').textContent = ''; closePick(); MAIN.over = false; drawAtts(); $('err').textContent = ''; showTo();
+  openChFind(false); team = t; pins = []; invites = []; lastSig = ''; members = []; roots = []; seen = null; known = null; $('announce').textContent = ''; closePick(); MAIN.over = false; drawAtts(); $('err').textContent = ''; showTo();
   $('title').textContent = '#' + t; $('side').classList.remove('open'); syncHead();
   document.querySelectorAll('.ch').forEach((c) => c.classList.toggle('on', c.dataset.t === t));
   loadMain(); showTo();
@@ -494,7 +494,20 @@ async function boot() {
   setInterval(refresh, 2500);
 }
 
-$('q').addEventListener('input', (e) => { query = e.target.value.trim().toLowerCase(); lastSig = ''; refresh(); });
+const setQuery = (v) => { query = v.trim().toLowerCase(); lastSig = ''; refresh(); };
+$('q').addEventListener('input', (e) => { $('chq').value = e.target.value; setQuery(e.target.value); });
+// 채널 헤더의 돋보기: 헤더 아래에 검색 칸을 열고, 닫으면 찾던 말을 지운다(옆 목록의 검색 칸과 같은 값)
+function openChFind(on) {
+  $('ch-search').hidden = !on; $('hd-find').setAttribute('aria-expanded', String(on));
+  if (on) { $('chq').value = $('q').value; $('chq').focus(); }
+  else if ($('q').value || query) { $('q').value = $('chq').value = ''; setQuery(''); }
+}
+$('hd-find').addEventListener('click', () => openChFind($('ch-search').hidden));
+$('chq').addEventListener('input', (e) => { $('q').value = e.target.value; setQuery(e.target.value); });
+$('chq').addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229) return;
+  e.stopPropagation(); e.preventDefault(); openChFind(false); $('hd-find').focus();
+});
 $('menu').onclick = () => $('side').classList.toggle('open');
 // 모바일에서 메뉴가 열렸을 때 어두운 바깥 영역을 누르면 닫는다(그 아래 글이 눌리지 않게 막는다)
 document.addEventListener('click', (e) => {

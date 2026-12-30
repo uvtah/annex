@@ -35,6 +35,7 @@
     eye: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 16s5-9 13-9 13 9 13 9-5 9-13 9-13-9-13-9z\"/><circle cx=\"16\" cy=\"16\" r=\"4\"/></g>",
     shuffle: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 9h5c7 0 7 14 14 14h5\"/><path d=\"M4 23h5c3 0 4.5-2.5 6-5.5M17 14.5c1.5-3 3-5.5 6-5.5h5\"/><path d=\"M24 5l4 4-4 4M24 19l4 4-4 4\"/></g>",
     trash: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 8h22\"/><path d=\"M12 8V5h8v3\"/><path d=\"M8 8l1.3 19h13.4L24 8\"/></g>",
+    search: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"14\" cy=\"14\" r=\"8.5\"/><path d=\"M20 20l7 7\"/></g>",
     terminal: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4,6H28V26H4Z\"/><path d=\"M9,12l4,4-4,4M16,21h7\"/></g>",
     more: "<g fill=\"currentColor\"><circle cx=\"7\" cy=\"16\" r=\"1.9\"/><circle cx=\"16\" cy=\"16\" r=\"1.9\"/><circle cx=\"25\" cy=\"16\" r=\"1.9\"/></g>",
   };
