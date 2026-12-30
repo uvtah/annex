@@ -147,7 +147,7 @@ function rich(text, names, from) {
   if (!can) return richText(text, names);
   const ai = sayTarget(text, from), spots = [];
   const kept = text.replace(SAY, (all, after, before) => { const word = after ?? before; return word === undefined ? all : `\u0001${spots.push(word) - 1}\u0001`; });
-  return richText(kept, names).replace(/\u0001(\d+)\u0001/g, (m, i) => `<button type="button" class="say" data-say="${esc(spots[i])}" data-ai="${esc(ai)}" data-tip="Type into ${esc(disp(ai))} terminal">${esc(spots[i])}<small>→ ${esc(disp(ai))}</small></button>`);
+  return richText(kept, names).replace(/\u0001(\d+)\u0001/g, (m, i) => `<button type="button" class="say" data-say="${esc(spots[i])}" data-ai="${esc(ai)}" data-tip="Type into ${esc(disp(ai))} terminal">${Icon.svg('terminal', 16)}${esc(spots[i])} → ${esc(disp(ai))}</button>`);
 }
 function richText(text, names) {
   let out = '', last = 0, m; const F = /```[^\n]*\n([\s\S]*?)```/g;
