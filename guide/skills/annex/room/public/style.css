@@ -1140,6 +1140,9 @@ form.compose:has(#atts:not([hidden])){height:auto;max-height:none}
 /* 새 메시지 단추: 입력칸 위 가운데에 뜬다. 음수 여백으로 자리를 차지하지 않는다 */
 #to-new{align-self:center;position:relative;z-index:6;flex:none;display:flex;align-items:center;gap:var(--s2);height:36px;margin:-44px 0 8px;padding:0 var(--s4);border-radius:999px;border:1px solid var(--acc);background:var(--acc);color:var(--accink);font:inherit;font-size:var(--fs-2);font-weight:var(--fw-2);box-shadow:var(--shadow);cursor:pointer;transform:translateY(calc(var(--lift, 0px) * -1))}
 #to-new[hidden]{display:none}
+/* 스레드 맨 위·맨 아래 이동 */
+#th-jump{align-self:flex-end;position:relative;z-index:6;flex:none;display:flex;align-items:center;gap:var(--s2);height:36px;margin:-44px var(--s3) 8px 0;padding:0 var(--s4);border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:var(--fs-2);font-weight:var(--fw-2);box-shadow:var(--shadow);cursor:pointer;transform:translateY(calc(var(--lift, 0px) * -1))}
+#th-jump[hidden]{display:none}
 .wk-card .wk-scope{margin:0;color:var(--dim);font-size:var(--fs-1);overflow-wrap:anywhere}
 /* 허락 카드가 떠 있어도 "일하는 중" 줄은 배경을 유지한다(글과 겹쳐 보이지 않게) */
 .working:has(.wk-card)>:not(.wk-card){justify-self:stretch;margin:0 calc(var(--s4) * -1);padding:0 var(--s4);background:var(--bg)}

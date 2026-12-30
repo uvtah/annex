@@ -214,6 +214,22 @@ toNew.addEventListener('click', () => {
   toNew.hidden = true;
 });
 $('list').addEventListener('scroll', () => { const l = $('list'); if (l.scrollHeight - l.scrollTop - l.clientHeight < 80) toNew.hidden = true; }, { passive: true });
+// 스레드 오른쪽 아래에 떠 있는 이동 단추: 아래에 더 있으면 맨 아래로, 맨 아래면 맨 위로. 넘치지 않으면 숨긴다
+const thJump = document.createElement('button'); thJump.type = 'button'; thJump.id = 'th-jump'; thJump.hidden = true;
+$('th-body').after(thJump);
+const thAtEnd = () => { const b = $('th-body'); return b.scrollHeight - b.scrollTop - b.clientHeight < 80; };
+function drawJump() {
+  const b = $('th-body'), up = thAtEnd();
+  thJump.hidden = b.scrollHeight - b.clientHeight < 160;
+  if (thJump.dataset.to !== (up ? 'top' : 'bottom')) { thJump.dataset.to = up ? 'top' : 'bottom'; thJump.innerHTML = `<span>${up ? 'Go to top' : 'Go to bottom'}</span><b aria-hidden="true">${up ? '↑' : '↓'}</b>`; }
+}
+thJump.addEventListener('click', () => {
+  const b = $('th-body');
+  b.scrollTo({ top: thJump.dataset.to === 'top' ? 0 : b.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+});
+$('th-body').addEventListener('scroll', drawJump, { passive: true });
+new ResizeObserver(drawJump).observe($('th-body'));
+new MutationObserver(drawJump).observe($('th-body'), { childList: true, subtree: true });
 // 허락 카드는 글 위에 떠 있다. 가려지는 만큼 목록 아래를 띄우고 단추를 그 위에 둔다
 function liftFloat() {
   for (const [boxId, listId] of [['working', 'list'], ['rworking', 'th-body']]) {
@@ -221,7 +237,7 @@ function liftFloat() {
     const h = card && !box.hidden ? box.lastElementChild.getBoundingClientRect().bottom - box.firstElementChild.getBoundingClientRect().top : 0;
     const stick = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
     list.style.paddingBottom = h ? `${Math.ceil(h) + 8}px` : '';
-    if (boxId === 'working') toNew.style.setProperty('--lift', `${Math.ceil(h)}px`);
+    (boxId === 'working' ? toNew : thJump).style.setProperty('--lift', `${Math.ceil(h)}px`);
     if (stick) list.scrollTop = list.scrollHeight;
   }
 }
