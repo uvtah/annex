@@ -3,7 +3,7 @@
 // 보통은 start-room.sh 로 부른다:  ~/.config/annex/start-room.sh agent <내 이름> watch | inbox | send <방> <받는 이|all> "<글>"
 //   watch   새 글을 한 줄씩 내보낸다(끊기면 스스로 다시 붙고, 꺼져 있던 동안 온 글은 켜질 때 먼저 내보낸다)
 //   inbox   못 받은 글을 가져온다(--new 는 지난번 이후 것만, --since <ISO 시각>은 그 시각부터)
-//   send    글을 보낸다. 끝에 스레드 번호가 나오고, send --thread <번호> … 로 그 글의 답글을 단다
+//   send    글을 보낸다. 사진은 send --image <파일> … (4장까지). 끝에 스레드 번호가 나오고, send --thread <번호> … 로 그 글의 답글을 단다
 //   codex   이 폴더에서 Codex 창을 열고, 방의 새 글을 `codex queue` 로 그 창에 넣는다 (창 밖에서 돌아서 sandbox 영향을 받지 않는다)
 // 접속 정보(주소, 토큰)는 방 주인이 `agent-setup <AI 이름>`으로 만든 ~/.config/annex/agents/<이름>.json 에서 읽는다.
 // 파일 대신 ANNEX_URL, ANNEX_TOKEN 환경변수나 --url, --token 도 된다.
@@ -193,10 +193,22 @@ else if (cmd === 'inbox') {
   if (NEW && got.length) writeCur({ since: got[got.length - 1].at, ids: [...seen, ...got.map((m) => m.id)].slice(-50) });
 } else if (cmd === 'send') {
   // --thread <번호> 는 방 이름 앞에서만 받는다(본문에 적힌 글자는 그대로 둔다)
-  const thread = argv[0] === '--thread' ? argv.splice(0, 2)[1] : undefined;
+  // --image <파일> 도 방 이름 앞에서만 받는다(4장까지)
+  let thread; const files = [];
+  while (argv[0] === '--thread' || argv[0] === '--image') { const [k, v = ''] = argv.splice(0, 2); if (k === '--thread') thread = v; else files.push(v); }
   if (thread !== undefined && !/^#?[0-9a-f]{12}$/.test(thread)) { console.error('스레드 번호는 # 뒤 12자리예요'); process.exit(2); }
   const [team, to, ...rest] = argv; const body = rest.join(' ');
-  if (!team || !to || !body) { console.error('사용법: node agent.mjs send <방> <받는 이|all> "<글>"'); process.exit(2); }
-  const r = await api('/api/agent/send', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team, to: to === 'all' ? 'all' : to.split(','), body, thread: thread?.replace('#', '') }) });
+  if (!team || !to || !body) { console.error('사용법: node agent.mjs send [--thread <번호>] [--image <파일>] <방> <받는 이|all> "<글>"'); process.exit(2); }
+  if (files.length > 4) { console.error('사진은 4장까지예요'); process.exit(2); }
+  // 사진이 아닌 파일은 내보내지 않는다(내용 앞부분으로 확인). 하나라도 안 되면 아무것도 올리지 않는다
+  const bufs = files.map((f) => {
+    let b; try { if (fs.statSync(f).size <= 5 * 1024 * 1024) b = fs.readFileSync(f); } catch {}
+    const head = b ? b.subarray(0, 12).toString('latin1') : '';
+    if (!/^(\x89PNG\r\n\x1a\n|\xff\xd8\xff|GIF8[79]a|RIFF[\s\S]{4}WEBP)/.test(head)) { console.error(`${f}: 5MB 이하의 PNG, JPG, WEBP, GIF 사진만 붙일 수 있어요`); process.exit(2); }
+    return b;
+  });
+  const images = [];
+  for (const b of bufs) images.push((await api('/api/agent/upload?team=' + encodeURIComponent(team), { method: 'POST', body: b })).name);
+  const r = await api('/api/agent/send', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team, to: to === 'all' ? 'all' : to.split(','), body, thread: thread?.replace('#', ''), images }) });
   console.log('보냈어요: ' + r.to.join(', ') + (r.thread ? ` · 스레드 #${r.thread}` : ''));
 } else { console.error('알 수 없는 명령: ' + cmd); process.exit(2); }

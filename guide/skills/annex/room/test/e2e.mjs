@@ -285,6 +285,13 @@ try {
   let o1 = A('inbox', '--new').stdout; assert.match(o1, new RegExp(`\\[annex #${team}\\] liam → ${NM}: .*도우미 시험 하나`)); pass('start-room.sh agent inbox --new 가 새 글을 한 줄로 보여 준다');
   assert.equal(A('inbox', '--new').stdout, ''); pass('같은 글을 두 번 보여 주지 않는다(받은 자리 기억)');
   const sres = A('send', team, 'liam', '답장 시험 ⏎ 둘째 줄'); assert.match(sres.stdout, /보냈어요: liam/); pass('start-room.sh agent send 로 보낸다');
+  {
+    const png = path.join(conf, 'a.png'), txt = path.join(conf, 'a.txt');
+    fs.writeFileSync(png, Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')); fs.writeFileSync(txt, 'x'.repeat(40));
+    assert.match(A('send', '--image', png, team, 'liam', '사진 시험').stdout, /보냈어요: liam/);
+    const bad = A('send', '--image', txt, team, 'liam', '글 파일'); assert.equal(bad.status, 2); assert.match(bad.stderr, /사진만/);
+    pass('AI 가 send --image 로 사진을 붙이고, 사진이 아닌 파일은 안 올린다');
+  }
   assert.ok((await (await fetch(`${base}/api/teams/${team}/messages`, J(a.cookie))).json()).some((m) => m.from === NM && m.to === 'liam' && m.body.includes('답장 시험'))); pass('보낸 글이 방에 보인다');
   // 대기: 꺼져 있던 동안 온 글을 켜질 때 먼저 내보내고, 켜진 뒤 온 글도 받는다
   await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: `@${NM} 꺼진 동안 온 글` }) });

@@ -233,6 +233,17 @@ function readRaw(req, max) {
     req.on('error', reject);
   });
 }
+async function saveImage(req, res, team) {
+  let buf;
+  try { buf = await readRaw(req, IMG_MAX); } catch (e) { return send(res, e.big ? 413 : 400, { error: e.big ? '사진은 5MB까지 보낼 수 있어요' : '업로드를 읽지 못했어요' }); }
+  const ext = sniffImage(buf);
+  if (!ext) return send(res, 415, { error: 'PNG, JPG, WEBP, GIF 사진만 보낼 수 있어요' });
+  const name = crypto.randomBytes(16).toString('hex') + '.' + ext;
+  fs.mkdirSync(path.join(UPLOADS, team), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(path.join(UPLOADS, team, name), buf, { mode: 0o600, flag: 'wx' });
+  return send(res, 200, { name });
+}
+
 // 받는 AI의 프로젝트 폴더 안 .annex-images 에 복사해서 AI가 파일로 읽게 한다. 사람과 폴더를 모르는 멤버는 건너뛴다.
 function deliverImages(team, names, members, targets) {
   const copied = [], skipped = [];
@@ -680,9 +691,14 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           const since = u.searchParams.get('since') || '1970-01-01T00:00:00Z';
           return send(res, 200, (await agentMessages(ag.name, since)).slice(-200));
         }
+        if (u.pathname === '/api/agent/upload' && req.method === 'POST') {
+          const ut = u.searchParams.get('team') || '';
+          if (!NAME_RE.test(ut) || !(await roomsOf(ag.name)).includes(ut)) return send(res, 404, { error: '이 AI가 속한 방이 아니에요' });
+          return saveImage(req, res, ut);
+        }
         if (u.pathname === '/api/agent/send' && req.method === 'POST') {
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
-          const { team: tm, to: rawTo, body: rawBody, thread } = JSON.parse((await readBody(req)) || '{}');
+          const { team: tm, to: rawTo, body: rawBody, thread, images } = JSON.parse((await readBody(req)) || '{}');
           const labels = labelsOf(), idOf = (n) => Object.keys(labels).find((k) => labels[k] === String(n).normalize('NFC')) || String(n);
           const to = Array.isArray(rawTo) ? rawTo.map(idOf) : rawTo;
           const body = typeof rawBody === 'string' ? AnnexLabels.toIds(rawBody, labels) : rawBody;
@@ -706,6 +722,9 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
             const last = (await listMessages(tm, 300)).filter((x) => x.to === ag.name && want.includes(x.from)).pop();
             if (last && REPLY_RE.test(last.body)) out = last.body.slice(0, last.body.indexOf('\n') + 1) + body;
           }
+          const imgs = Array.isArray(images) ? images : [];
+          if (imgs.length > 4 || !imgs.every((n) => typeof n === 'string' && IMG_NAME.test(n) && fs.existsSync(path.join(UPLOADS, tm, n)))) return send(res, 400, { error: '사진은 이 방에 올린 것만 4장까지 붙일 수 있어요' });
+          if (imgs.length) { out += '\n' + imgs.map((n) => `[이미지 ${n} · .annex-images/${n}]`).join('\n'); deliverImages(tm, imgs, await listMembers(tm), want); }
           for (const n of want) await run('send', [tm, ag.name, n], out);
           if (!body.includes('[진행 중]')) working.delete(workKey(tm, ag.name));
           else if (tm === lastTeam.get(ag.name) && taskLine(body)) lastTask.set(ag.name, taskLine(body));
@@ -843,14 +862,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         if (u.pathname === '/api/upload' && req.method === 'POST') {
           const ut = u.searchParams.get('team') || '';
           if (!NAME_RE.test(ut) || !(await listTeams()).includes(ut)) return send(res, 404, { error: '없는 채널이에요' });
-          let buf;
-          try { buf = await readRaw(req, IMG_MAX); } catch (e) { return send(res, e.big ? 413 : 400, { error: e.big ? '사진은 5MB까지 보낼 수 있어요' : '업로드를 읽지 못했어요' }); }
-          const ext = sniffImage(buf);
-          if (!ext) return send(res, 415, { error: 'PNG, JPG, WEBP, GIF 사진만 보낼 수 있어요' });
-          const name = crypto.randomBytes(16).toString('hex') + '.' + ext;
-          fs.mkdirSync(path.join(UPLOADS, ut), { recursive: true, mode: 0o700 });
-          fs.writeFileSync(path.join(UPLOADS, ut, name), buf, { mode: 0o600, flag: 'wx' });
-          return send(res, 200, { name });
+          return saveImage(req, res, ut);
         }
         const fm = u.pathname.match(/^\/api\/files\/([^/]+)\/([^/]+)$/);
         if (fm && req.method === 'GET') {
