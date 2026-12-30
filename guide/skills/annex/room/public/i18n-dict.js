@@ -2,7 +2,7 @@
 // {0} {1} 은 숫자나 이름 같은 바뀌는 자리. 코드 안에 한글로 적어 둔 글자는 영어로 바꾸는 데도 이 사전을 쓴다(뒤쪽에 적은 쌍이 우선).
 window.I18N_DICT = [
   // 말풍선과 접근성 이름
-  ['Close', '닫기'], ['Attach photo', '사진 첨부'], ['Unpin', '고정 해제'], ['Send', '보내기'], 
+  ['Close', '닫기'], ['Attach photo', '사진 첨부'], ['Unpin', '고정 해제'], ['Delete thread', '스레드 삭제'], ['Delete this thread and its {0} replies? This cannot be undone.', '이 글과 답글 {0}개를 지울까요? 되돌릴 수 없어요.'], ['Send', '보내기'], 
   ['Reply', '답글'], ['Pin', '고정'], ['Pinned', '고정됨'], ['Open on another device', '다른 기기에서 열기'], ['Menu', '메뉴'], ['Invite AI', 'AI 초대'],
   ['Expand sidebar', '사이드바 펼치기'], ['Collapse sidebar', '사이드바 접기'], ['Edit', '수정'], ['Copy', '복사'],
   ['Choose recipient', '받는 사람 선택'], ['Cancel invite', '초대 취소'], ['Bookmark', '북마크'], ['Add to Home Screen', '홈 화면에 추가'],

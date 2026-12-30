@@ -527,6 +527,20 @@ setTimeout(()=>process.exit(0),9000);
   const oldFile = path.join(conf, 'old.db'); openStore(oldFile).close();
   const raw = new DatabaseSync(oldFile); raw.exec("INSERT INTO teams VALUES('general','x'); INSERT INTO members VALUES('general','kim','agmsg-app','','x')"); raw.close();
   const moved = openStore(oldFile); assert.deepEqual(moved.members('general').map((m) => m.types), [['human']]); moved.close(); pass('옛 저장소의 사람 멤버는 사람 종류로 바뀐다');
+  { // 스레드 삭제
+    const post = async (body, extra = {}) => (await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body, ...extra }) })).json();
+    const list = async () => (await (await fetch(`${base}/api/teams/${team}/messages?limit=300`, J(a.cookie))).json());
+    const del = (cookie, gid) => fetch(base + '/api/threads/delete', { method: 'POST', ...J(cookie), body: JSON.stringify({ team, gid }) });
+    await post('@alice 지울 원글'); await new Promise((r) => setTimeout(r, 800));
+    const root = (await list()).find((m) => m.body === '@alice 지울 원글');
+    await post('@alice 지울 답글', { reply_to: root.gid }); await new Promise((r) => setTimeout(r, 800));
+    const before = (await list()).length;
+    assert.equal((await del(undefined, root.gid)).status, 401); pass('로그인 없이는 스레드 삭제 못 함');
+    assert.equal((await del(a.cookie, '000000000000')).status, 404); pass('없는 글은 지우지 않음');
+    assert.equal((await del(a.cookie, root.gid)).status, 200);
+    const after = await list(); assert.equal(after.length, before - 2); assert.ok(!after.some((m) => /지울 (원글|답글)/.test(m.body))); pass('원글과 답글만 함께 삭제');
+    assert.ok(fs.readFileSync(path.join(conf, 'deleted.log'), 'utf8').includes('지울 답글')); pass('지운 글은 deleted.log 에 남음');
+  }
   execFileSync('node', [SRV, 'revoke', 'liam'], { env, stdio: 'ignore' });
   assert.equal((await fetch(base + '/api/me', J(a.cookie))).status, 401); pass('revoke 후 즉시 로그아웃');
   console.log(`\n통과 ${ok}건`);

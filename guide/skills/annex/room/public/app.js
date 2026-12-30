@@ -147,7 +147,7 @@ function rich(text, names, from) {
   if (!can) return richText(text, names);
   const ai = sayTarget(text, from), spots = [];
   const kept = text.replace(SAY, (all, after, before) => { const word = after ?? before; return word === undefined ? all : `\u0001${spots.push(word) - 1}\u0001`; });
-  return richText(kept, names).replace(/\u0001(\d+)\u0001/g, (m, i) => `<button type="button" class="say" data-say="${esc(spots[i])}" data-ai="${esc(ai)}" data-tip="Type into ${esc(disp(ai))} terminal">${esc(spots[i])} → ${esc(disp(ai))}${Icon.svg('terminal', 16)}</button>`);
+  return richText(kept, names).replace(/\u0001(\d+)\u0001/g, (m, i) => `<button type="button" class="say" data-say="${esc(spots[i])}" data-ai="${esc(ai)}" data-tip="Type into ${esc(disp(ai))} terminal">${esc(spots[i])}${Icon.svg('terminal', 16)}</button>`);
 }
 function richText(text, names) {
   let out = '', last = 0, m; const F = /```[^\n]*\n([\s\S]*?)```/g;
@@ -175,7 +175,7 @@ function msgHtml(g, { human, names, inList }) {
   const bundle = inList && n ? `<button type="button" class="bundle" data-act="bundle" data-gid="${g.gid}" aria-haspopup="true"><span class="avs">${who.map((w) => Avatar.html(w, { size: 22, human: human.has(w) })).join('')}</span><b>${n} ${n === 1 ? 'reply' : 'replies'}</b><span>· ${hm(g.replies[n - 1].at)}</span>${unread(g) ? '<span class="new">New</span>' : ''}</button>` : '';
   const on = marked(g.gid);
   const draft = inList && g.gid !== openGid && draftAll()[team + '#' + g.gid] ? `<button type="button" class="bundle draft" data-act="reply" data-gid="${g.gid}" aria-haspopup="true">${Icon.svg('pen', 16)}<span>Draft</span></button>` : '';
-  const tools = `<div class="tools">${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}" aria-label="Reply" data-tip="Reply">${Icon.svg('reply', 20)}<span class="lbl">Reply</span></button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}" aria-label="Bookmark" data-tip="Bookmark">${Icon.svg(on ? 'bookmarked' : 'bookmark', 20)}<span class="lbl">Bookmark</span></button>${inList ? `<button type="button" data-act="pin" data-gid="${g.gid}" aria-pressed="${isPinned(g.gid)}" aria-label="Pin" data-tip="Pin">${Icon.svg('pin', 20)}<span class="lbl">Pin</span></button>` : ''}</div>`;
+  const tools = `<div class="tools">${inList ? `<button type="button" data-act="reply" data-gid="${g.gid}" aria-label="Reply" data-tip="Reply">${Icon.svg('reply', 20)}<span class="lbl">Reply</span></button>` : ''}<button type="button" data-act="mark" data-gid="${g.gid}" aria-pressed="${on}" aria-label="Bookmark" data-tip="Bookmark">${Icon.svg(on ? 'bookmarked' : 'bookmark', 20)}<span class="lbl">Bookmark</span></button>${inList ? `<button type="button" data-act="pin" data-gid="${g.gid}" aria-pressed="${isPinned(g.gid)}" aria-label="Pin" data-tip="Pin">${Icon.svg('pin', 20)}<span class="lbl">Pin</span></button>` : ''}${inList && me.role === 'owner' ? `<button type="button" data-act="del" data-gid="${g.gid}" aria-label="Delete thread" data-tip="Delete thread">${Icon.svg('trash', 20)}<span class="lbl">Delete</span></button>` : ''}</div>`;
   return `<div class="msg ${g.from === me.name ? 'me' : ''} ${on ? 'marked' : ''} ${isPinned(g.gid) ? 'pinned' : ''}" data-mid="${g.gid}" tabindex="-1"><button type="button" class="av" data-prof="${esc(g.from)}" aria-label="Profile">${Avatar.html(g.from, { size: 28, human: human.has(g.from), status: stateOf[g.from] === true ? 'on' : stateOf[g.from] === false ? 'off' : undefined })}</button>
       <div class="main"><div class="meta"><b data-prof="${esc(g.from)}">${esc(disp(g.from))}</b>${roleTag(roleOfName(g.from))}${kindOf(g.from) ? `<span class="kind">(${esc(kindOf(g.from))})</span>` : ''} → ${esc(to)} · ${hm(g.at)}</div>${quote}${foldHtml(g.gid, g.body, body)}${photosHtml(team, g.images, g.gid)}${bundle}${draft}</div>${tools}</div>`;
 }
@@ -1101,11 +1101,19 @@ function closeThread(back) {
   if (back && opener) focusInList(opener.gid, opener.act);
 }
 
+async function deleteThread(gid) {
+  const n = roots.find((r) => r.gid === gid)?.replies.length || 0, t = team;
+  if (!confirm(window.I18n.tr(`Delete this thread and its ${n} replies? This cannot be undone.`))) return;
+  try { await api('/api/threads/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team: t, gid }) }); } catch (e) { $('err').textContent = e.message; return; }
+  if (openGid === gid) closeThread();
+  lastSig = ''; refresh();
+}
 $('list').addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
   if (b.dataset.act === 'mark') toggleMark(team, b.dataset.gid);
   else if (b.dataset.act === 'pin') togglePin(b.dataset.gid);
+  else if (b.dataset.act === 'del') deleteThread(b.dataset.gid);
   else if (b.dataset.act === 'reply' || b.dataset.act === 'bundle') openThread(b.dataset.gid, b.dataset.act);
 });
 $('th-body').addEventListener('click', (e) => {

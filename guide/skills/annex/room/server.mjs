@@ -1001,6 +1001,31 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           const st = readState(); (st.avatars ||= {})[an] = crypto.randomInt(1, 2 ** 31); writeState(st);
           return send(res, 200, st.avatars);
         }
+        // 스레드 지우기: 방 주인만. 원글과 답글(답글의 답글 포함)을 함께 지운다. 지운 글은 deleted.log 에 남긴다
+        if (u.pathname === '/api/threads/delete' && req.method === 'POST') {
+          if (me.role !== 'owner') return send(res, 403, { error: '글은 방 주인만 지울 수 있어요' });
+          if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+          const { team: bt, gid } = JSON.parse((await readBody(req, 1024)) || '{}');
+          if (!NAME_RE.test(String(bt)) || !GID_RE.test(String(gid))) return send(res, 400, { error: '지울 글을 알 수 없어요' });
+          if (!(await listTeams()).includes(bt)) return send(res, 404, { error: '없는 채널이에요' });
+          cache.clear();
+          const msgs = await listMessages(bt, 1000), groups = groupMessages(msgs);
+          const byGid = new Map(groups.map((g) => [g.gid, g]));
+          const parentOf = (g) => (/^↩ #([0-9a-f]{12}) /.exec(g.body) || [])[1];
+          const rootOf = (g) => { const seen = new Set([g.gid]); while (byGid.has(parentOf(g)) && !seen.has(parentOf(g))) { g = byGid.get(parentOf(g)); seen.add(g.gid); } return g.gid; };
+          const doomed = groups.filter((g) => rootOf(g) === gid);
+          if (!doomed.length) return send(res, 404, { error: '그 글을 찾지 못했어요' });
+          const ids = new Set(doomed.flatMap((g) => g.ids)), gids = new Set(doomed.map((g) => g.gid));
+          try { fs.appendFileSync(path.join(CONF, 'deleted.log'), msgs.filter((m) => ids.has(m.id)).map((m) => JSON.stringify({ deleted: new Date().toISOString(), by: me.name, ...m, team: bt }) + '\n').join(''), { mode: 0o600 }); }
+          catch { return send(res, 500, { error: '지운 글을 남겨 두지 못해서 지우지 않았어요' }); }
+          (await ownStore()).deleteMessages(bt, [...ids]);
+          cache.clear();
+          const st = readState();
+          if (st.pins?.[bt]) st.pins[bt] = st.pins[bt].filter((x) => !gids.has(x.gid));
+          for (const n of Object.keys(st.bookmarks || {})) st.bookmarks[n] = st.bookmarks[n].filter((b) => !(b.team === bt && gids.has(b.gid)));
+          writeState(st);
+          return send(res, 200, { ok: true, count: doomed.length });
+        }
         if (u.pathname === '/api/pins') {
           const st = readState(); st.pins = st.pins || {};
           const pt = u.searchParams.get('team');

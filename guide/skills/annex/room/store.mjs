@@ -72,6 +72,8 @@ export function openStore(file) {
       const id = newId(); s.addMsg.run(id, team, from, to, body, nowIso()); return id;
     },
     deleteTeam: (team) => { s.delTeam.run(team); },
+    // 글 지우기: 그 방의 글만, 한 번에
+    deleteMessages(team, ids) { const del = q('DELETE FROM messages WHERE team=? AND id=?'); tx(() => { for (const id of ids) del.run(team, id); }); },
     removeMember: (team, name) => { s.delMember.run(team, name); },
     // 이름 바꾸기: 멤버와 글의 보낸 이, 받는 이를 한 번에 옮긴다. 작업 폴더를 함께 옮겼으면 project 도 바꾼다
     rename(from, to, folderFrom = '', folderTo = '') {
