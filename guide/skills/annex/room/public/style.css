@@ -1141,7 +1141,7 @@ form.compose:has(#atts:not([hidden])){height:auto;max-height:none}
 #to-new{align-self:center;position:relative;z-index:6;flex:none;display:flex;align-items:center;gap:var(--s2);height:36px;margin:-44px 0 8px;padding:0 var(--s4);border-radius:999px;border:1px solid var(--acc);background:var(--acc);color:var(--accink);font:inherit;font-size:var(--fs-2);font-weight:var(--fw-2);box-shadow:var(--shadow);cursor:pointer;transform:translateY(calc(var(--lift, 0px) * -1))}
 #to-new[hidden]{display:none}
 /* 스레드 맨 위·맨 아래 이동 */
-#th-jump{align-self:flex-end;position:relative;z-index:6;flex:none;display:flex;align-items:center;gap:var(--s2);height:36px;margin:-44px var(--s3) 8px 0;padding:0 var(--s4);border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:var(--fs-2);font-weight:var(--fw-2);box-shadow:var(--shadow);cursor:pointer;transform:translateY(calc(var(--lift, 0px) * -1))}
+#th-jump{align-self:flex-end;position:relative;z-index:6;flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin:-44px var(--s3) 8px 0;padding:0;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:var(--fs-2);font-weight:var(--fw-2);box-shadow:var(--shadow);cursor:pointer;transform:translateY(calc(var(--lift, 0px) * -1))}
 #th-jump[hidden]{display:none}
 .wk-card .wk-scope{margin:0;color:var(--dim);font-size:var(--fs-1);overflow-wrap:anywhere}
 /* 허락 카드가 떠 있어도 "일하는 중" 줄은 배경을 유지한다(글과 겹쳐 보이지 않게) */

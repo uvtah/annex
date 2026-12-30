@@ -218,10 +218,13 @@ $('list').addEventListener('scroll', () => { const l = $('list'); if (l.scrollHe
 const thJump = document.createElement('button'); thJump.type = 'button'; thJump.id = 'th-jump'; thJump.hidden = true;
 $('th-body').after(thJump);
 const thAtEnd = () => { const b = $('th-body'); return b.scrollHeight - b.scrollTop - b.clientHeight < 80; };
+// 새 답글이 왔는데 아직 안 본 동안(또는 '새 메시지' 안내가 떠 있는 동안)에는 '맨 아래로'를 숨긴다
+let thNew = false, thCount = 0;
 function drawJump() {
   const b = $('th-body'), up = thAtEnd();
-  thJump.hidden = b.scrollHeight - b.clientHeight < 160;
-  if (thJump.dataset.to !== (up ? 'top' : 'bottom')) { thJump.dataset.to = up ? 'top' : 'bottom'; thJump.innerHTML = `<span>${up ? 'Go to top' : 'Go to bottom'}</span><b aria-hidden="true">${up ? '↑' : '↓'}</b>`; }
+  if (up) thNew = false;
+  thJump.hidden = b.scrollHeight - b.clientHeight < 160 || (!up && (thNew || !toNew.hidden));
+  if (thJump.dataset.to !== (up ? 'top' : 'bottom')) { thJump.dataset.to = up ? 'top' : 'bottom'; thJump.innerHTML = `<b aria-hidden="true">${up ? '↑' : '↓'}</b>`; thJump.title = up ? 'Go to top' : 'Go to bottom'; thJump.setAttribute('aria-label', thJump.title); }
 }
 thJump.addEventListener('click', () => {
   const b = $('th-body');
@@ -229,6 +232,7 @@ thJump.addEventListener('click', () => {
 });
 $('th-body').addEventListener('scroll', drawJump, { passive: true });
 new ResizeObserver(drawJump).observe($('th-body'));
+new MutationObserver(drawJump).observe(toNew, { attributes: true, attributeFilter: ['hidden'] });
 new MutationObserver(drawJump).observe($('th-body'), { childList: true, subtree: true });
 // 허락 카드는 글 위에 떠 있다. 가려지는 만큼 목록 아래를 띄우고 단추를 그 위에 둔다
 function liftFloat() {
@@ -1123,6 +1127,8 @@ function drawThread() {
     const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     const first = !repSig;
     repSig = sig;
+    if (first) thNew = false; else if (!stick && root.replies.length > thCount) thNew = true;
+    thCount = root.replies.length;
     keepFocus($('th-replies'), () => { $('th-replies').innerHTML = root.replies.map((g) => msgHtml(g, { names, human, inList: false })).join('') || '<div class="empty">No replies yet</div>'; });
     if (stick && !first && !$('thq').value.trim()) box.scrollTop = box.scrollHeight;
   }
