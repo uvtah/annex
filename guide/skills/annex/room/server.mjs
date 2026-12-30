@@ -643,7 +643,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         }
         if (u.pathname === '/api/agent/send' && req.method === 'POST') {
           if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
-          const { team: tm, to: rawTo, body: rawBody } = JSON.parse((await readBody(req)) || '{}');
+          const { team: tm, to: rawTo, body: rawBody, thread } = JSON.parse((await readBody(req)) || '{}');
           const labels = labelsOf(), idOf = (n) => Object.keys(labels).find((k) => labels[k] === String(n).normalize('NFC')) || String(n);
           const to = Array.isArray(rawTo) ? rawTo.map(idOf) : rawTo;
           const body = typeof rawBody === 'string' ? AnnexLabels.toIds(rawBody, labels) : rawBody;
@@ -654,14 +654,26 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           if (!want.length || want.length > 20 || want.some((n) => !members.includes(n) || n === ag.name)) return send(res, 400, { error: '받는 사람이 올바르지 않아요' });
           // 스레드로 불렸으면 답도 같은 스레드에 단다: 받는 사람에게서 마지막으로 받은 글이 답글이면 그 원글 줄을 물려받는다
           let out = body;
-          if (!REPLY_RE.test(body)) {
+          let root = null;
+          if (thread != null) {
+            // 스레드를 콕 집은 답: 그 글이 답글이면 원글의 스레드에 단다
+            const gs = groupMessages(await listMessages(tm, 1000));
+            root = gs.find((x) => x.gid === String(thread));
+            const up = root && REPLY_RE.exec(root.body);
+            if (up) root = gs.find((x) => x.gid === up[1]) || root;
+            if (!root) return send(res, 404, { error: '그 스레드를 찾지 못했어요' });
+            out = `↩ #${root.gid} ${root.from}: ${plainBody(root.body).replace(/\s+/g, ' ').trim().slice(0, 40)}\n${plainBody(body)}`;
+          } else if (!REPLY_RE.test(body)) {
             const last = (await listMessages(tm, 300)).filter((x) => x.to === ag.name && want.includes(x.from)).pop();
             if (last && REPLY_RE.test(last.body)) out = last.body.slice(0, last.body.indexOf('\n') + 1) + body;
           }
           for (const n of want) await run('send', [tm, ag.name, n], out);
           if (!body.includes('[진행 중]')) working.delete(workKey(tm, ag.name));
           cache.clear();
-          return send(res, 200, { ok: true, to: want });
+          // 답할 때 쓸 스레드 번호를 돌려준다: 답글이면 원글, 아니면 방금 올린 글
+          const up = REPLY_RE.exec(out);
+          const mine = up ? null : groupMessages(await listMessages(tm, 100)).filter((x) => x.from === ag.name && x.body === out).pop();
+          return send(res, 200, { ok: true, to: want, thread: up ? up[1] : mine?.gid });
         }
         if (u.pathname === '/api/agent/stream' && req.method === 'GET') {
           if ((agentConns.get(ag.name) || 0) >= 3) return send(res, 429, { error: '연결이 너무 많아요' });

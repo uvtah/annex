@@ -258,6 +258,15 @@ try {
   await fetch(base + '/api/agent/send', { ...AJ, headers: { ...AH(tokB), 'content-type': 'application/json' }, body: JSON.stringify({ team, to: [AGX], body: '↩ #0123456789ab x: y\n스레드에서 부름' }) });
   await fetch(base + '/api/agent/send', { ...AJ, body: JSON.stringify({ team, to: [BGX], body: '스레드 답' }) });
   assert.ok((await (await fetch(base + '/api/agent/inbox', { headers: AH(tokB) })).json()).some((m) => m.body === '↩ #0123456789ab x: y\n스레드 답')); pass('스레드로 불리면 답도 스레드로');
+  { // 스레드 열기: 올린 글의 번호를 받아 그 답글로 나눠 맡긴다
+    const post = (tok, x) => fetch(base + '/api/agent/send', { ...AJ, headers: { ...AH(tok), 'content-type': 'application/json' }, body: JSON.stringify({ team: team2, ...x }) });
+    const box = async (tok) => (await (await fetch(base + '/api/agent/inbox', { headers: AH(tok) })).json());
+    const opened = await (await post(tokA, { to: [BGX], body: '과업 요약' })).json(); assert.match(opened.thread, /^[0-9a-f]{12}$/); pass('올린 글의 스레드 번호를 돌려준다');
+    const sent = await (await post(tokA, { to: [BGX], body: '화면 하나 맡아 주세요', thread: opened.thread })).json(); assert.equal(sent.thread, opened.thread);
+    assert.ok((await box(tokB)).some((m) => m.body === `↩ #${opened.thread} ${AGX}: 과업 요약\n화면 하나 맡아 주세요`)); pass('번호를 주면 그 글의 답글로 간다');
+    const back = await (await post(tokB, { to: [AGX], body: '했어요' })).json(); assert.equal(back.thread, opened.thread); pass('받은 쪽 답도 같은 스레드');
+    assert.equal((await post(tokA, { to: [BGX], body: 'x', thread: '000000000000' })).status, 404); pass('없는 스레드 거부');
+  }
   r = await fetch(`${base}/api/teams/${team}/messages`, { method: 'POST', ...J(a.cookie), body: JSON.stringify({ body: '멘션 없음' }) }); assert.equal(r.status, 200); assert.deepEqual((await r.json()).to, ['liam']); pass('@없는 글은 나에게만 남는 메모');
   r = await fetch(base + '/api/agents/token', { method: 'DELETE', ...J(a.cookie), body: JSON.stringify({ name: AGX }) }); assert.equal((await r.json()).revoked, true);
   assert.equal((await fetch(base + '/api/agent/rooms', { headers: AH(tokA) })).status, 401); pass('토큰을 끊으면 즉시 무효');
@@ -521,6 +530,7 @@ setTimeout(()=>process.exit(0),9000);
   const rtxt = fs.readFileSync(path.join(rdir, 'CLAUDE.md'), 'utf8');
   assert.ok(/start-room\.sh agent <내 이름> watch/.test(rtxt) && /agent <내 이름> send/.test(rtxt) && !/monitor/.test(rtxt)); pass('규칙 파일: agent watch/send 를 쓴다');
   const atxt = fs.readFileSync(path.join(rdir, 'AGENTS.md'), 'utf8');
+  assert.match(atxt, /send --thread <번호>/); pass('규칙 파일: 협업 과업은 스레드로 진행');
   assert.ok(/자동으로 입력된다/.test(atxt) && !/agent <내 이름> watch|Monitor/.test(atxt) && /agent <내 이름> send/.test(atxt)); pass('규칙 파일: Codex 용은 대기를 켜지 않고 send 로 답한다');
   // 옛 저장소의 사람 종류 이름을 바꾼다
   const { openStore } = await import('../store.mjs'); const { DatabaseSync } = await import('node:sqlite');
