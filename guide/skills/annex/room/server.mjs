@@ -4,7 +4,7 @@ import http from 'node:http';
 import { execFile } from 'node:child_process';
 import { detectProfile, accountEmail } from './detect.mjs';
 import { renameState, renameInRules } from './rename.mjs';
-import { readTerminal, terminalStates, answerPrompt, promptOfScreen, typeLine, lineOk } from './terminal.mjs';
+import { readTerminal, terminalStates, answerPrompt, promptOfScreen, typeLine, lineOk, cycleMode } from './terminal.mjs';
 import { allowSend, dropSend } from './codexrules.mjs';
 import './public/labels.js';
 import crypto from 'node:crypto';
@@ -884,6 +884,18 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           if (got !== 'ok') return send(res, got === 'denied' ? 500 : 409, { error: got === 'denied' ? 'Mac의 시스템 설정, 개인정보 보호 및 보안, 자동화에서 터미널 제어를 허용해 주세요' : '지금은 입력칸이 보이지 않아요(허락 창이 떠 있을 수 있어요). 잠시 뒤에 다시 보내 주세요' });
           try { fs.appendFileSync(path.join(CONF, 'permissions.log'), JSON.stringify({ at: new Date().toISOString(), by: me.name, ai: tn, typed: text }) + '\n', { mode: 0o600 }); } catch {}
           return send(res, 200, { ok: true });
+        }
+        // 권한 모드 넘기기(Shift+Tab): 방 주인만. AI 는 자기 권한을 스스로 넓힐 수 없다
+        if (u.pathname === '/api/terminal-mode' && req.method === 'POST') {
+          if (me.role !== 'owner') return send(res, 403, { error: '모드는 방 주인만 바꿀 수 있어요' });
+          if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+          const { name: tn } = JSON.parse((await readBody(req, 1024)) || '{}');
+          if (!NAME_RE.test(String(tn)) || !Object.hasOwn(readState().agents || {}, tn)) return send(res, 404, { error: '이 방에서 만든 AI가 아니에요' });
+          const { got, mode } = await cycleMode(path.join(AI_ROOT(), tn));
+          screens.at = 0;
+          if (got !== 'ok') return send(res, got === 'denied' ? 500 : 409, { error: got === 'denied' ? 'Mac의 시스템 설정, 개인정보 보호 및 보안, 자동화에서 터미널 제어를 허용해 주세요' : '지금은 입력칸이 보이지 않아요. 허락 창이 닫힌 뒤에 다시 눌러 주세요' });
+          try { fs.appendFileSync(path.join(CONF, 'permissions.log'), JSON.stringify({ at: new Date().toISOString(), by: me.name, ai: tn, mode }) + '\n', { mode: 0o600 }); } catch {}
+          return send(res, 200, { ok: true, mode });
         }
         // 승인 요청에 답하기: 방 주인만. 화면에서 본 것과 같은 요청일 때 떠 있는 번호 선택지만 누른다
         if (u.pathname === '/api/permission' && req.method === 'POST') {

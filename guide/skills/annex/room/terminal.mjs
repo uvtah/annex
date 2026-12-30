@@ -128,6 +128,29 @@ export function inputOf(text) {
 }
 // 셸 실행(!)과 명령(/)은 보내지 않는다. 한 줄, 500자까지
 export const lineOk = (t) => typeof t === 'string' && !!t.trim() && t.length <= 500 && !/[\x00-\x1f\x7f-\x9f]/.test(t) && !/^\s*[!\/#&]/.test(t);
+// 입력칸 아래 상태 줄에서 Claude Code 의 권한 모드를 읽는다
+export function modeOf(screen) {
+  const tail = String(screen).split(/[\r\n]/).map((l) => l.trimEnd()).filter(Boolean).slice(-4).join('\n');
+  const m = /(auto mode|accept edits|plan mode|bypass permissions) on/i.exec(tail);
+  return m ? m[1].toLowerCase() : 'default';
+}
+// Shift+Tab 을 한 번 눌러 다음 모드로 넘긴다. 입력칸이 보일 때만 누르고, 바뀐 모드를 돌려준다
+export async function cycleMode(folder) {
+  const tty = (await ttysOf([folder])).get(folder);
+  if (!tty) return { got: 'gone' };
+  const osa = process.env.ANNEX_OSASCRIPT || 'osascript';
+  const look = async () => { const r = await run(osa, [...READ.flatMap((l) => ['-e', l]), tty]); const cut = r.out.indexOf('\n'); return r.ok ? { len: r.out.slice(0, cut), screen: r.out.slice(cut + 1) } : null; };
+  const a = await look();
+  if (!a) return { got: 'denied' };
+  if (inputOf(a.screen) === null) return { got: 'busy' };
+  // do script 는 끝에 Enter 를 붙인다. 쓰던 글이 보내지지 않게 입력칸을 먼저 지운다(ctrl+u)
+  const p = await run(osa, [...PRESS.flatMap((l) => ['-e', l]), tty, a.len, '\x15\x1b[Z']);
+  const got = p.ok ? p.out.trim() : 'denied';
+  if (got !== 'ok') return { got };
+  await new Promise((r) => setTimeout(r, 500));
+  const b = await look();
+  return { got: 'ok', mode: b ? modeOf(b.screen) : '' };
+}
 export async function typeLine(folder, text) {
   const tty = (await ttysOf([folder])).get(folder);
   if (!tty) return 'gone';

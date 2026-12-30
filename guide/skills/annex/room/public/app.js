@@ -315,7 +315,7 @@ let termName = '', termTimer = 0;
 function closeTerm() { term.hidden = true; termName = ''; clearTimeout(termTimer); }
 function openTerm(name) {
   termName = name; clearTimeout(termTimer);
-  term.innerHTML = `<div class="term-box"><div class="term-head"><b class="dm-n">${esc(disp(name))}</b><button type="button" class="term-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div><p class="term-err" role="alert"></p><pre tabindex="0"></pre><div class="term-ask" hidden></div><form class="term-in"><input type="text" maxlength="500" placeholder="Type a message" aria-label="Type a message" autocomplete="off" enterkeyhint="send"><button type="submit">Send</button></form></div>`;
+  term.innerHTML = `<div class="term-box"><div class="term-head"><b class="dm-n">${esc(disp(name))}</b><button type="button" class="term-mode" data-tip="Switch permission mode (Shift+Tab)">Mode</button><button type="button" class="term-x" aria-label="Close" data-tip="Close">${Icon.svg('close', 24)}</button></div><p class="term-err" role="alert"></p><pre tabindex="0"></pre><div class="term-ask" hidden></div><form class="term-in"><input type="text" maxlength="500" placeholder="Type a message" aria-label="Type a message" autocomplete="off" enterkeyhint="send"><button type="submit">Send</button></form></div>`;
   term.hidden = false; term.querySelector('.term-x').focus(); pollTerm(name);
 }
 async function pollTerm(name) {
@@ -339,7 +339,14 @@ function drawTermAsk(ask) {
 term.addEventListener('click', async (e) => {
   e.stopPropagation();
   if (e.target === term || e.target.closest('.term-x')) return closeTerm();
-  const b = e.target.closest('.term-ask button'); if (!b) return;
+  const m = e.target.closest('.term-mode');
+  if (m) {
+    m.disabled = true;
+    try { const { mode } = await api('/api/terminal-mode', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: termName }) }); m.textContent = 'Mode: ' + (mode || '?'); term.querySelector('.term-err').textContent = ''; }
+    catch (er) { term.querySelector('.term-err').textContent = er.message; }
+    m.disabled = false; return;
+  }
+  const b =e.target.closest('.term-ask button'); if (!b) return;
   if (b.hasAttribute('data-twice') && !b.dataset.sure) { b.dataset.sure = '1'; b.insertAdjacentHTML('beforeend', '<em>Click again to choose</em>'); return; }
   const box = b.parentElement, btns = [...box.children];
   btns.forEach((x) => { x.disabled = true; });
