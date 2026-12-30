@@ -972,12 +972,22 @@ mainBox.addEventListener('drop', (e) => {
 });
 
 // ---------- 사진 보기 ----------
-let photoFrom = null;
+let photoFrom = null, photoSet = [], photoAt = 0;
+// 한 글에 사진이 여러 장이면 좌우로 넘긴다(첫 장·마지막 장에서는 그쪽 버튼을 흐리게)
+function showPhoto(i) {
+  const n = photoSet.length; photoAt = Math.max(0, Math.min(n - 1, i));
+  $('img-prev').setAttribute('aria-disabled', photoAt === 0); $('img-next').setAttribute('aria-disabled', photoAt === n - 1);
+  $('img-full').src = photoSet[photoAt];
+  $('img-full').alt = n > 1 ? `첨부한 사진 ${photoAt + 1} / ${n}` : '첨부한 사진';
+  $('img-count').textContent = `${photoAt + 1} / ${n}`;
+  for (const id of ['img-prev', 'img-next', 'img-count']) $(id).hidden = n < 2;
+}
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act="photo"]');
   if (!b) return;
   photoFrom = { el: b, src: b.dataset.src, box: b.closest('#list, #th-body, #bm-list')?.id };
-  $('img-full').src = b.dataset.src;
+  const all = [...(b.closest('.photos')?.querySelectorAll('[data-act="photo"]') || [b])];
+  photoSet = all.map((x) => x.dataset.src); showPhoto(all.indexOf(b));
   $('img-back').hidden = false; coverMain();
   $('img-close').focus();
 });
@@ -989,6 +999,13 @@ function closePhoto() {
   (el || ta).focus({ preventScroll: true });
 }
 $('img-close').addEventListener('click', closePhoto);
+$('img-prev').addEventListener('click', () => showPhoto(photoAt - 1));
+$('img-next').addEventListener('click', () => showPhoto(photoAt + 1));
+document.addEventListener('keydown', (e) => {
+  if ($('img-back').hidden || photoSet.length < 2 || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault(); showPhoto(photoAt + (e.key === 'ArrowLeft' ? -1 : 1));
+});
 $('img-back').addEventListener('click', (e) => { if (e.target === $('img-back')) closePhoto(); });
 
 ta.addEventListener('keydown', (e) => {

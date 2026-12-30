@@ -216,6 +216,13 @@ form.compose.drag::after{content:"여기에 놓으면 사진 첨부";position:ab
 #img-back[hidden]{display:none}
 #img-dlg{display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:100%;max-height:100%}
 #img-full{max-width:calc(100vw - 32px);max-height:calc(100vh - 96px);object-fit:contain;border-radius:var(--r-box)}
+#img-full{min-width:0}
+.img-nav{display:grid;place-items:center;padding:0 0 4px;position:fixed;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:1px solid #fff6;background:#000a;color:#fff;font-size:24px;line-height:1;cursor:pointer}
+.img-nav[aria-disabled="true"]{opacity:.35;cursor:default}
+.img-nav[hidden],#img-count[hidden]{display:none}
+#img-prev{left:12px}#img-next{right:12px}
+.img-nav:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+#img-count{align-self:center;color:#fff;font-size:var(--fs-2)}
 #img-close{border:1px solid #fff6;background:none;color:#fff;border-radius:var(--r-box);padding:6px 14px;cursor:pointer}
 .photo:focus-visible,#photo:focus-visible,#rphoto:focus-visible,.att button:focus-visible,#img-close:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 /* 홈 화면에 추가 */
