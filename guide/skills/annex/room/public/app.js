@@ -223,7 +223,10 @@ let thNew = false, thCount = 0;
 function drawJump() {
   const b = $('th-body'), up = thAtEnd();
   if (up) thNew = false;
-  thJump.hidden = b.scrollHeight - b.clientHeight < 160 || (!up && (thNew || !toNew.hidden));
+  const hide = b.scrollHeight - b.clientHeight < 160 || (!up && (thNew || !toNew.hidden));
+  // 초점이 있던 채로 숨으면 초점이 사라지므로 스레드 본문으로 옮긴다
+  if (hide && document.activeElement === thJump) { b.tabIndex = -1; b.focus({ preventScroll: true }); }
+  thJump.hidden = hide;
   if (thJump.dataset.to !== (up ? 'top' : 'bottom')) { thJump.dataset.to = up ? 'top' : 'bottom'; thJump.innerHTML = `<b aria-hidden="true">${up ? '↑' : '↓'}</b>`; thJump.title = up ? 'Go to top' : 'Go to bottom'; thJump.setAttribute('aria-label', thJump.title); }
 }
 thJump.addEventListener('click', () => {
