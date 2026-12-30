@@ -1200,8 +1200,9 @@ form.compose:has(#atts:not([hidden])){height:auto;max-height:none}
 @keyframes node-talk{from{opacity:.55}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.msg>.av.is-work .avatar::after,.mem.is-work .avatar::after{animation:none}}
 .mem span.avatar{overflow:visible}
-/* 일하는 AI 를 부른 글타래: 원글에서 그 노드까지 선을 켠다 */
-#th-body #th-root .msg.on-path::after,#th-replies .msg.on-path::after,#th-replies .msg.on-path::before,#th-replies .msg.on-node::before{border-color:var(--ink)}
+/* 일하는 AI 를 부른 글타래: 세로줄은 그 노드까지, 가지는 일하는 노드만 켠다(지나가는 노드의 가지는 기본 색) */
+#th-body:has(#th-replies .msg) #th-root .msg.on-path::after,#th-replies .msg.on-path::after,#th-replies .msg.on-node::before{border-color:var(--ink)}
+#th-replies .msg.on-node::before{z-index:1}   /* 아래로 이어지는 기본 색 줄이 켜진 가지를 덮지 않게 */
 /* 글타래 패널 폭 조절 손잡이 */
 @media(min-width:761px){#thread{position:relative;width:clamp(320px,var(--thw,360px),max(320px,100vw - 560px))}
 #th-resize{position:absolute;left:-4px;top:0;bottom:0;width:8px;cursor:col-resize;touch-action:none;z-index:5}
