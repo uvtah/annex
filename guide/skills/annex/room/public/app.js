@@ -303,19 +303,62 @@ function setLabels(next) {
   drawWho();
 }
 // 일하는 중인 AI 를 입력칸 위(글타래를 열면 거기에도)에 보여 준다. 내용이 바뀔 때만 다시 그려 움직임이 끊기지 않게 한다
-// 일하는 AI 의 노드(아바타)에 불빛: 목록과 글타래마다 그 AI 의 마지막 글, 그리고 멤버 목록
-let litNames = [];
-function lightNodes() {
-  document.querySelectorAll('.lit').forEach((e) => e.classList.remove('lit'));
-  for (const name of litNames) {
-    const q = `[data-prof="${CSS.escape(name)}"]`;
-    for (const id of ['list', 'th-body']) [...$(id).querySelectorAll(`.msg > .av${q}`)].at(-1)?.classList.add('lit');
-    document.querySelectorAll(`.mem${q}`).forEach((e) => e.classList.add('lit'));
+// AI 노드(아바타)의 말풍선: 일하는 중 …, 쉬는 중 zZ. 상태를 모르거나 허락 대기면 아무것도 안 붙인다. 목록·글타래는 그 AI 의 마지막 글에만
+let stateNow = null;   // 이름 → working | permission | unknown (첫 확인 전에는 null)
+// 서버가 알려 준 글타래(thread = 그 AI 를 마지막으로 부른 원글)가 열려 있으면, 원글에서 그 AI 노드까지의 선을 켠다
+function lightThread() {
+  const box = $('th-body');
+  box.querySelectorAll('.on-path,.on-node').forEach((e) => e.classList.remove('on-path', 'on-node'));
+  const root = openGid && roots.find((r) => r.gid === openGid);
+  if (!root || !stateNow) return;
+  const msgs = [...box.querySelectorAll('#th-replies .msg[data-mid]')];
+  for (const [name, x] of stateNow) {
+    if (x.state !== 'working' || x.thread !== openGid || !msgs.length) continue;
+    const asked = root.replies.findLastIndex((g) => g.from !== name && g.to.includes(name));
+    const at = Math.max(root.replies.findLastIndex((g) => g.from === name), asked, 0);   // 아직 답이 없으면 부른 글까지
+    box.querySelector('#th-root .msg')?.classList.add('on-path');
+    msgs.slice(0, at).forEach((m) => m.classList.add('on-path'));
+    msgs[at]?.classList.add('on-node');
   }
 }
-for (const id of ['list', 'th-body', 'mems']) new MutationObserver(lightNodes).observe($(id), { childList: true });
+function lightNodes() {
+  document.querySelectorAll('.is-work,.is-idle').forEach((e) => e.classList.remove('is-work', 'is-idle'));
+  if (!stateNow) return;
+  for (const { name, types } of members) {
+    if (types.includes('human')) continue;
+    const state = stateNow.get(name)?.state, cls = state === 'working' ? 'is-work' : !state && stateOf[name] !== false ? 'is-idle' : '';   // 오프라인은 점으로만
+    if (!cls) continue;
+    const q = `[data-prof="${CSS.escape(name)}"]`;
+    for (const id of ['list', 'th-body']) [...$(id).querySelectorAll(`.msg > .av${q}`)].at(-1)?.classList.add(cls);
+    document.querySelectorAll(`.mem${q}:not(.pend)`).forEach((e) => e.classList.add(cls));
+  }
+  lightThread();
+}
+for (const id of ['list', 'th-root', 'th-replies', 'mems']) new MutationObserver(lightNodes).observe($(id), { childList: true });
+// 글타래 패널 폭: 왼쪽 가장자리를 끌거나 화살표 키로. 좁은 화면(760px 이하)은 CSS 가 전체 폭으로 둔다
+{
+  const panel = $('thread'), grip = Object.assign(document.createElement('div'), { id: 'th-resize', tabIndex: 0 });
+  grip.setAttribute('role', 'separator'); grip.setAttribute('aria-orientation', 'vertical'); grip.setAttribute('aria-label', 'Resize thread panel');
+  panel.append(grip);
+  const max = () => Math.max(320, Math.min(760, innerWidth - 560));
+  const set = (w) => { const v = Math.round(Math.min(max(), Math.max(320, w))); panel.style.setProperty('--thw', v + 'px'); return v; };
+  const keep = (v) => { try { localStorage.setItem('annex-thread-w', v); } catch { /* 저장 못 해도 이번에는 적용 */ } };
+  try { const v = +localStorage.getItem('annex-thread-w'); if (v) set(v); } catch { /* 저장소 없음 */ }
+  grip.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); grip.setPointerCapture(e.pointerId); grip.classList.add('drag');
+    const right = panel.getBoundingClientRect().right;
+    let w = 0;
+    const move = (m) => { w = set(right - m.clientX); };
+    const up = () => { grip.classList.remove('drag'); grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); if (w) keep(w); };
+    grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+  });
+  grip.addEventListener('keydown', (e) => {
+    const d = e.key === 'ArrowLeft' ? 24 : e.key === 'ArrowRight' ? -24 : 0;
+    if (d) { e.preventDefault(); keep(set(panel.getBoundingClientRect().width + d)); }
+  });
+}
 function drawWorking(list) {
-  litNames = list.filter((x) => x.state === 'working').map((x) => x.name);
+  stateNow = new Map(list.map((x) => [x.name, x]));
   lightNodes();
   const mine = dm ? list.filter((x) => x.name === dm.name) : list;
   const row = (x) => {

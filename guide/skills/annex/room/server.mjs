@@ -347,17 +347,34 @@ const ROLES = {
 const roleOf = (st, team, name) => (team === 'general' ? '' : st.roles?.[team]?.[name] || '');
 // 일하는 중: 터미널을 읽을 수 있으면 실제 화면 상태를 쓰고, 못 읽으면 글 전달을 기준으로 짐작한다.
 // 짐작은 사람 글이나 @이름으로 부른 AI 글이 전달되면 켜고, 그 AI 가 답하면 끈다([진행 중] 글은 계속, 길어도 10분)
-const working = new Map(), lastTeam = new Map(), WORK_TTL = 10 * 60 * 1000, JUST = 8000;
+const working = new Map(), lastTeam = new Map(), lastThread = new Map(), WORK_TTL = 10 * 60 * 1000, JUST = 8000;
 const workKey = (team, name) => team + '/' + name;
 function markWorking(name, m) {
   const called = String(m.body).includes('@' + name);
   if (Date.now() - Date.parse(m.at) >= WORK_TTL || !(called || readState().sessions.some((x) => x.name === m.from))) return;
+  // 어느 글타래 일인지: 답글이면 원글 번호, 아니면 그 글 번호(읽을 때 묶음 번호로 바꾼다).
+  // 이미 일하는 중에 다른 글타래에서 부르면 어느 쪽을 하는지 알 수 없어 비워 둔다(선은 안 켜고 말풍선만)
+  const up = REPLY_RE.exec(String(m.body)), prev = lastThread.get(name);
+  const busy = Date.now() - (working.get(workKey(lastTeam.get(name), name)) || 0) < WORK_TTL && hookState(CONF, name) !== 'idle';
+  const same = prev && up && prev.gid === up[1];
+  lastThread.set(name, !busy ? (up ? { gid: up[1] } : { id: m.id }) : same ? prev : null);
   working.set(workKey(m.team, name), Date.now()); lastTeam.set(name, m.team);
 }
 let screens = { at: 0, got: Promise.resolve(new Map()) };
 async function screenStates() {
   if (Date.now() - screens.at > 2000) screens = { at: Date.now(), got: terminalStates(Object.keys(readState().agents || {}).map((n) => path.join(AI_ROOT(), n))).catch(() => new Map()) };
   return screens.got;
+}
+// 이 채널에서 하는 일이면 어느 글타래인지도 붙인다(화면이 그 글타래의 선을 켠다)
+async function withThread(team, list) {
+  let groups = null;
+  for (const x of list) {
+    const t = !x.away && lastTeam.get(x.name) === team && lastThread.get(x.name);
+    if (!t) continue;
+    if (!t.gid) { groups ||= groupMessages(await listMessages(team, 300)); t.gid = groups.find((g) => g.ids.includes(t.id))?.gid; }
+    if (t.gid) x.thread = t.gid;
+  }
+  return list;
 }
 async function workingIn(team, owner) {
   const seen = await screenStates(), out = [];
@@ -378,7 +395,7 @@ async function workingIn(team, owner) {
     if (state === 'idle' && Date.now() - at >= JUST) { working.delete(workKey(team, name)); continue; }
     if (fresh && agentConns.get(name) > 0) out.push({ name, state: 'working' });
   }
-  return out;
+  return withThread(team, out);
 }
 // 이 AI가 속한 방
 const roomsOf = (name) => cached('r:' + name, 1000, async () => (await ownStore()).roomsOf(name));

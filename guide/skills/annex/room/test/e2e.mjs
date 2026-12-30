@@ -472,8 +472,19 @@ setTimeout(()=>process.exit(0),9000);
         const pump = (async () => { try { for (;;) { const { value, done } = await rd.read(); if (done) return; seen += Buffer.from(value).toString(); } } catch {} })();
         const busy = async () => (await get('/api/working?team=general')).map((x) => x.name);
         const until = async (fn) => { for (let i = 0; i < 40; i++) { if (await fn()) return true; await new Promise((x) => setTimeout(x, 250)); } return false; };
+        // 훅이 '쉬는 중'이라고 알린 창으로 맞춰 앞 시험에서 남은 호출과 떼어 놓는다
+        const hookSays = (state) => { fs.mkdirSync(path.join(c2, 'agent-state'), { recursive: true }); fs.writeFileSync(path.join(c2, 'agent-state', 'fresh.json'), JSON.stringify({ state, at: Date.now() })); };
+        await until(async () => seen.includes('역할확인이')); hookSays('idle');
         await post('/api/teams/general/messages', { body: '@fresh 일 시작확인' });
         assert.ok(await until(async () => (await busy()).includes('fresh'))); pass('사람 글이 전달되면 일하는 중이 된다');
+        { const rows = async () => (await get('/api/working?team=general')).find((x) => x.name === 'fresh');
+          const root = (await get('/api/teams/general/messages')).filter((m) => m.body.includes('일 시작확인')).pop();
+          assert.ok(await until(async () => seen.includes('일 시작확인') && (await rows())?.thread === root.gid));
+          hookSays('working');
+          await post('/api/teams/general/messages', { body: '@fresh 스레드 확인', reply_to: root.gid });
+          assert.ok(await until(async () => seen.includes('스레드 확인') && (await rows())?.thread === root.gid)); pass('일하는 AI 에 글타래 번호가 붙는다(원글, 답글)');
+          await post('/api/teams/general/messages', { body: '@fresh 다른 일' });
+          assert.ok(await until(async () => seen.includes('다른 일') && (await rows()) && !(await rows()).thread)); pass('일하는 중에 다른 글타래에서 부르면 선을 켜지 않는다'); fs.rmSync(path.join(c2, 'agent-state'), { recursive: true, force: true }); }
         const say = (body) => fetch(b2 + '/api/agent/send', { method: 'POST', headers: auth, body: JSON.stringify({ team: 'general', to: ['boss'], body }) });
         await say('[진행 중] 보고 있어요'); assert.ok((await busy()).includes('fresh'));
         await say('끝냈어요'); assert.ok(!(await busy()).includes('fresh')); pass('[진행 중] 글은 유지하고, 답하면 꺼진다');
