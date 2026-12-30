@@ -1189,3 +1189,8 @@ form.compose:has(#atts:not([hidden])){height:auto;max-height:none}
 #th-body:has(#th-replies .msg) #th-root .msg::after{content:"";position:absolute;left:var(--tl);top:calc(var(--pad) + 32px);bottom:0;border-left:2px solid var(--line);pointer-events:none}
 #th-replies .msg::before{content:"";position:absolute;left:var(--tl);top:0;width:23px;height:calc(var(--pad) + 14px);border-left:2px solid var(--line);border-bottom:2px solid var(--line);border-bottom-left-radius:var(--s3);pointer-events:none}
 #th-replies .msg:not(:last-child)::after{content:"";position:absolute;left:var(--tl);top:0;bottom:0;border-left:2px solid var(--line);pointer-events:none}
+/* 일하는 중인 AI 의 노드 불빛 */
+.msg > .av.lit .avatar,.mem.lit .avatar,#working .wk:not(.off):not([data-view]) .avatar,#rworking .wk:not(.off):not([data-view]) .avatar{border-radius:8px;filter:drop-shadow(0 0 3px var(--ok)) drop-shadow(0 0 7px var(--ok));animation:node-glow 1.6s ease-in-out infinite alternate}
+@keyframes node-glow{from{filter:drop-shadow(0 0 1px var(--ok))}to{filter:drop-shadow(0 0 3px var(--ok)) drop-shadow(0 0 8px var(--ok))}}
+@media (prefers-reduced-motion:reduce){.msg > .av.lit .avatar,.mem.lit .avatar,#working .wk .avatar,#rworking .wk .avatar{animation:none !important}}
+#working .wk.off,#rworking .wk.off{opacity:.6}

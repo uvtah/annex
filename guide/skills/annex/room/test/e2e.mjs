@@ -551,6 +551,24 @@ setTimeout(()=>process.exit(0),9000);
     const after = await list(); assert.equal(after.length, before - 2); assert.ok(!after.some((m) => /지울 (원글|답글)/.test(m.body))); pass('원글과 답글만 함께 삭제');
     assert.ok(fs.readFileSync(path.join(conf, 'deleted.log'), 'utf8').includes('지울 답글')); pass('지운 글은 deleted.log 에 남음');
   }
+  { // AI 창의 훅이 적는 상태
+    const hook = path.join(path.dirname(SRV), '..', '..', '..', 'hooks', 'annex_state.py'), aiRoot = path.join(conf, 'hook-ai'), me2 = path.join(aiRoot, 'hookbot');
+    fs.mkdirSync(path.join(me2, 'sub'), { recursive: true });
+    const { hookState } = await import('../signals.mjs');
+    const run = (ev) => spawnSync('python3', ['-I', hook], { input: JSON.stringify({ cwd: path.join(me2, 'sub'), ...ev }), env: { ...env, ANNEX_AI_DIR: aiRoot, CLAUDE_PROJECT_DIR: '' } });
+    const got = (ev) => { assert.equal(run(ev).status, 0); return hookState(conf, 'hookbot'); };
+    assert.equal(got({ hook_event_name: 'UserPromptSubmit', prompt: '비밀 글' }), 'working'); assert.ok(!fs.readFileSync(path.join(conf, 'agent-state', 'hookbot.json'), 'utf8').includes('비밀')); pass('훅: 입력을 받으면 일하는 중, 글은 저장하지 않음');
+    const watch = { status: 'running', command: '~/.config/annex/start-room.sh agent hookbot watch' };
+    assert.equal(got({ hook_event_name: 'Stop', background_tasks: [watch] }), 'idle'); pass('훅: 방 대기만 남으면 쉬는 중');
+    assert.equal(got({ hook_event_name: 'Stop', background_tasks: [watch, { status: 'running', command: 'npm test' }] }), 'background'); pass('훅: 백그라운드 작업이 남으면 표시');
+    assert.equal(got({ hook_event_name: 'PreToolUse', agent_id: 'sub1' }), 'background'); pass('훅: 하위 에이전트는 상태를 바꾸지 않음');
+    assert.equal(got({ hook_event_name: 'PermissionRequest' }), 'permission');
+    assert.equal(got({ hook_event_name: 'Interrupt' }), 'idle'); pass('훅: 승인 대기와 중단');
+    assert.equal(hookState(conf, 'hookbot', Date.now() + 2 * 3600 * 1000), null);
+    got({ hook_event_name: 'UserPromptSubmit' }); assert.equal(hookState(conf, 'hookbot', Date.now() + 3600 * 1000), 'unknown'); assert.equal(hookState(conf, 'hookbot', Date.now() + 5 * 3600 * 1000), null); pass('훅: 끝 신호 없이 끊기면 알 수 없음, 오래되면 버림');
+    assert.equal(got({ hook_event_name: 'SessionEnd' }), null);
+    run({ hook_event_name: 'UserPromptSubmit', cwd: os.tmpdir() }); assert.ok(!fs.readdirSync(path.join(conf, 'agent-state')).length); pass('훅: 방 폴더 밖에서는 아무것도 안 함');
+  }
   execFileSync('node', [SRV, 'revoke', 'liam'], { env, stdio: 'ignore' });
   assert.equal((await fetch(base + '/api/me', J(a.cookie))).status, 401); pass('revoke 후 즉시 로그아웃');
   console.log(`\n통과 ${ok}건`);

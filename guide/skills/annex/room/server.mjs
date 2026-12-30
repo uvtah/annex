@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Annex 방 — AI와 사람이 함께 쓰는 웹 채팅방. 외부 패키지 없음(Node 22+).
+import { hookState } from './signals.mjs';
 import http from 'node:http';
 import { execFile } from 'node:child_process';
 import { detectProfile, accountEmail } from './detect.mjs';
@@ -363,11 +364,17 @@ async function workingIn(team, owner) {
   for (const { name, types } of await listMembers(team)) {
     if (types.includes('human')) continue;
     const at = working.get(workKey(team, name)) || 0, fresh = Date.now() - at < WORK_TTL, { state, ask } = seen.get(path.join(AI_ROOT(), name)) || {};
-    // 마지막으로 글을 받은 채널에만 보여 준다
+    // 글 전달로 짐작한 것은 마지막으로 받은 채널에만, 화면에서 확인한 것은 다른 채널에도 "다른 곳에서 일하는 중"으로 보여 준다(채널 이름은 방 주인에게만)
     const here = (lastTeam.get(name) || team) === team;
+    // AI 창의 훅이 알려 준 상태. 화면을 못 읽거나 백그라운드 작업을 기다리는 동안에도 맞다
+    const hook = hookState(CONF, name);
+    const away = here ? {} : { away: true, ...(owner ? { from: lastTeam.get(name) } : {}) };
     // 승인 요청은 놓치면 AI 가 멈춰 있으므로 그 AI 가 있는 모든 채널에 보여 준다. 요청 내용은 방 주인에게만
     if (state === 'permission') { const from = lastTeam.get(name); out.push({ name, state, ...(from ? { from } : {}), ...(owner && ask ? { ask: { id: ask.id, text: ask.text, no: ask.no, ...(ask.always ? { always: ask.always, alwaysLabel: ask.alwaysLabel } : {}) } } : {}) }); continue; }
-    if (state === 'working') { if (here) out.push({ name, state }); continue; }
+    if (state === 'working' || (state !== 'permission' && (hook === 'working' || hook === 'background'))) { out.push({ name, state: 'working', ...away }); continue; }
+    if (hook === 'permission') { out.push({ name, state: 'permission', ...(lastTeam.get(name) ? { from: lastTeam.get(name) } : {}) }); continue; }
+    if (hook === 'unknown') { if (here) out.push({ name, state: 'unknown' }); continue; }
+    if (hook === 'idle' && Date.now() - at >= JUST) { working.delete(workKey(team, name)); continue; }
     if (state === 'idle' && Date.now() - at >= JUST) { working.delete(workKey(team, name)); continue; }
     if (fresh && agentConns.get(name) > 0) out.push({ name, state: 'working' });
   }

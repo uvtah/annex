@@ -303,11 +303,25 @@ function setLabels(next) {
   drawWho();
 }
 // 일하는 중인 AI 를 입력칸 위(글타래를 열면 거기에도)에 보여 준다. 내용이 바뀔 때만 다시 그려 움직임이 끊기지 않게 한다
+// 일하는 AI 의 노드(아바타)에 불빛: 목록과 글타래마다 그 AI 의 마지막 글, 그리고 멤버 목록
+let litNames = [];
+function lightNodes() {
+  document.querySelectorAll('.lit').forEach((e) => e.classList.remove('lit'));
+  for (const name of litNames) {
+    const q = `[data-prof="${CSS.escape(name)}"]`;
+    for (const id of ['list', 'th-body']) [...$(id).querySelectorAll(`.msg > .av${q}`)].at(-1)?.classList.add('lit');
+    document.querySelectorAll(`.mem${q}`).forEach((e) => e.classList.add('lit'));
+  }
+}
+for (const id of ['list', 'th-body', 'mems']) new MutationObserver(lightNodes).observe($(id), { childList: true });
 function drawWorking(list) {
+  litNames = list.filter((x) => x.state === 'working').map((x) => x.name);
+  lightNodes();
   const mine = dm ? list.filter((x) => x.name === dm.name) : list;
   const row = (x) => {
     const who = `${Avatar.html(x.name, { size: 20 })}<span class="dm-n">${esc(disp(x.name))}</span>`;
-    if (x.state !== 'permission') return `<div class="wk">${who}<span class="busy"><span>Working</span><i>.</i><i>.</i><i>.</i></span></div>`;
+    if (x.state === 'unknown') return `<div class="wk off">${who}<span>Status unknown</span></div>`;
+    if (x.state !== 'permission') return `<div class="wk">${who}<span class="busy"><span>Working${x.away ? ` in ${x.from ? '#' + esc(x.from) : 'another channel'}` : ''}</span><i>.</i><i>.</i><i>.</i></span></div>`;
     const wait = `${who}<i class="wk-dot"></i><span>Waiting for permission</span>`;
     const where = x.from ? `<small class="wk-ch">Asked from #${esc(x.from)}</small>` : '';
     if (me.role !== 'owner') return `<div class="wk-card"><div class="wk">${wait}</div>${where}</div>`;
