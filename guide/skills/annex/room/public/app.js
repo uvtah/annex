@@ -111,11 +111,14 @@ $('pins').addEventListener('click', (e) => {
 const RICH = /\[([^\]\n]+)\]\((https?:\/\/(?:(?!&(?:lt|gt|quot);)[^\s<)])+)\)|(https?:\/\/(?:(?!&(?:lt|gt|quot);)[^\s<])+)|\*\*([^*\n]+)\*\*|`([^`\n]+)`|\[(진행 중|막힘|질문|확인 필요)\]|@([A-Za-z0-9][A-Za-z0-9_-]*)/g;
 const TAGS = { '진행 중': 'doing', 막힘: 'block', 질문: 'ask', '확인 필요': 'check' };
 const aTag = (href, label) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+// 글 속에 그냥 적힌 내부 이름(claude-1)도 닉네임으로 보인다. 코드, 링크, 폴더 경로 안의 이름은 그대로 둔다
+const nick = (t) => t.replace(/(?<![A-Za-z0-9_@\/.~-])[A-Za-z0-9][A-Za-z0-9_-]*(?![A-Za-z0-9_\/-])/g, (id) => (Object.hasOwn(LABELS, id) ? esc(LABELS[id]) : id));
+const plain = (t) => Icon.emojify(nick(t));
 function inlineRich(raw, names) {
   const t = esc(raw); let out = '', last = 0, m;
   RICH.lastIndex = 0;
   while ((m = RICH.exec(t))) {
-    out += Icon.emojify(t.slice(last, m.index)); last = RICH.lastIndex;
+    out += plain(t.slice(last, m.index)); last = RICH.lastIndex;
     if (m[2]) out += aTag(m[2], Icon.emojify(m[1]));
     else if (m[3]) { const u = m[3].replace(/[.,:;!?)\]]+$/, ''); out += aTag(u, u) + m[3].slice(u.length); }
     else if (m[4]) out += `<b>${Icon.emojify(m[4])}</b>`;
@@ -123,9 +126,29 @@ function inlineRich(raw, names) {
     else if (m[6]) out += `<span class="st t-${TAGS[m[6]]}">${m[6]}</span>`;
     else out += (names.has(m[7]) || m[7] === 'all') ? `<span class="chip">@${esc(disp(m[7]))}</span>` : '@' + esc(disp(m[7]));
   }
-  return out + Icon.emojify(t.slice(last));
+  return out + plain(t.slice(last));
 }
-function rich(text, names) {
+// "'올려'라고 적어 주세요" 처럼 AI 창에 칠 말을 알려 주면 그 말을 누를 수 있게 한다. 누르면 터미널이 열리고 글자만 채워진다(보내기는 사람이)
+function sayTarget(text, from) {
+  let best = from, at = -1;
+  for (const m of members) {
+    if (m.types.includes('human')) continue;
+    for (const n of [m.name, disp(m.name)]) {
+      const hit = new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9_-])[^\\n.]{0,24}?(?:창|터미널)').exec(text);
+      if (hit && hit.index > at) { at = hit.index; best = m.name; }
+    }
+  }
+  return best;
+}
+function rich(text, names, from) {
+  const can = from && me.role === 'owner' && /창|터미널/.test(text) && members.some((m) => m.name === from && !m.types.includes('human'));
+  if (!can) return richText(text, names);
+  const ai = sayTarget(text, from), spots = [];
+  // 코드 블록 안은 건드리지 않는다
+  const kept = text.replace(/```[^\n]*\n[\s\S]*?```|(['‘"“`])([^'‘’"“”`\n]{1,60})(['’"”`])(?=\s*(?:이?라고|을|를)?\s*(?:직접\s*)?(?:적어|입력|쳐\s*주|보내\s*주|말씀))/g, (all, open, word) => (word === undefined ? all : `\u0001${spots.push(word) - 1}\u0001`));
+  return richText(kept, names).replace(/\u0001(\d+)\u0001/g, (m, i) => `<button type="button" class="say" data-say="${esc(spots[i])}" data-ai="${esc(ai)}" data-tip="Type into ${esc(disp(ai))} terminal">${esc(spots[i])}<small>→ ${esc(disp(ai))}</small></button>`);
+}
+function richText(text, names) {
   let out = '', last = 0, m; const F = /```[^\n]*\n([\s\S]*?)```/g;
   while ((m = F.exec(text))) {
     out += inlineRich(text.slice(last, m.index).replace(/\n$/, ''), names) + `<div class="codebox"><button type="button" class="copy" data-act="copy" aria-label="Copy" data-tip="Copy">${Icon.svg('copy', 20)}</button><pre><code>${esc(m[1].replace(/\n$/, ''))}</code></pre></div>`;
@@ -143,9 +166,9 @@ document.addEventListener('click', async (e) => {
 function msgHtml(g, { human, names, inList }) {
   const kindOf = (n) => { const m = members.find((x) => x.name === n); if (!m) return ''; if (m.types.includes('human')) return ''; const t = m.types[0] || ''; return KIND[t] || t; };
   const to = /(^|\s)@all(\s|$)/.test(g.body) ? '@all' : g.to.every((x) => x === g.from) ? '메모' : g.to.map((x) => '@' + disp(x)).join(' ');
-  const body = rich(g.body, names);
+  const body = rich(g.body, names, g.from);
   // 원글을 못 찾은 답글은 인용 줄을 남겨 무엇에 대한 답인지 보인다
-  const quote = inList && g.quote ? `<div class="quote">${esc(toL(g.quote.replace(/^(↩ #[0-9a-f]{12} )([^\s:]+)/, (m, head, n) => head + disp(n))))}</div>` : '';
+  const quote = inList && g.quote ? `<div class="quote">${nick(esc(toL(g.quote.replace(/^(↩ #[0-9a-f]{12} )([^\s:]+)/, (m, head, n) => head + disp(n)))))}</div>` : '';
   const n = g.replies.length;
   const who = [...new Set(g.replies.map((r) => r.from))].slice(0, 3);
   const bundle = inList && n ? `<button type="button" class="bundle" data-act="bundle" data-gid="${g.gid}" aria-haspopup="true"><span class="avs">${who.map((w) => Avatar.html(w, { size: 22, human: human.has(w) })).join('')}</span><b>${n} ${n === 1 ? 'reply' : 'replies'}</b><span>· ${hm(g.replies[n - 1].at)}</span>${unread(g) ? '<span class="new">New</span>' : ''}</button>` : '';
@@ -361,6 +384,11 @@ term.addEventListener('submit', async (e) => {
   try { await api('/api/terminal-input', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, text }) }); input.value = ''; term.querySelector('.term-err').textContent = ''; }
   catch (er) { term.querySelector('.term-err').textContent = er.message; }
   btn.disabled = false;
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.say'); if (!b) return;
+  e.stopPropagation(); openTerm(b.dataset.ai);
+  const input = term.querySelector('.term-in input'); input.value = b.dataset.say; input.focus();
 });
 term.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeTerm(); } });
 
@@ -1005,16 +1033,56 @@ function drawThread() {
     const first = !repSig;
     repSig = sig;
     keepFocus($('th-replies'), () => { $('th-replies').innerHTML = root.replies.map((g) => msgHtml(g, { names, human, inList: false })).join('') || '<div class="empty">No replies yet</div>'; });
-    if (stick && !first) box.scrollTop = box.scrollHeight;
+    if (stick && !first && !$('thq').value.trim()) box.scrollTop = box.scrollHeight;
   }
+  markFound();
 }
+// 스레드 안에서 단어로 찾기: 원글과 답글을 방 검색과 같은 부분 일치로 찾는다. 순서는 그대로 두고 맞은 글만 표시한다
+let findAt = '', findRoot = null;// 지금 보고 있는 글(gid). 새 답글이 와도 자리를 지킨다
+function markFound(move) {
+  // 원글이 최근 300개에서 밀려나면 화면에 남아 있는 마지막 내용에서 찾는다
+  const now = openRoot(); if (now) findRoot = now;
+  const root = findRoot; if (!root || root.gid !== openGid) return;
+  const q = $('thq').value.trim().toLowerCase();
+  const hits = q ? [root, ...root.replies].filter((g) => (disp(g.from) + ' ' + g.from + ' ' + toL(g.body) + ' ' + g.body).toLowerCase().includes(q)).map((g) => g.gid) : [];
+  let i = hits.indexOf(findAt);
+  if (move !== undefined) i = i < 0 || move === 0 ? 0 : (i + move + hits.length) % hits.length;
+  if (i < 0 && hits.length) i = 0;
+  findAt = hits[i] || '';
+  let cur = null;
+  $('th-body').querySelectorAll('.msg[data-mid]').forEach((m) => {
+    m.classList.toggle('find-hit', hits.includes(m.dataset.mid));
+    m.classList.toggle('find-cur', m.dataset.mid === findAt);
+    if (m.dataset.mid === findAt) cur = m;
+  });
+  $('thq-n').textContent = !q ? '' : hits.length ? `${i + 1}/${hits.length}` : 'No matches';
+  $('thq-prev').disabled = $('thq-next').disabled = hits.length < 2;
+  if (move !== undefined) cur?.scrollIntoView({ block: 'center' });
+}
+function openFind(on) {
+  $('th-search').hidden = !on; $('th-find').setAttribute('aria-expanded', String(on));
+  $('thq').value = ''; findAt = ''; markFound();
+  if (on) $('thq').focus();
+}
+$('th-find').addEventListener('click', () => openFind($('th-search').hidden));
+$('thq').addEventListener('input', () => markFound(0));
+$('thq-prev').addEventListener('click', () => markFound(-1));
+$('thq-next').addEventListener('click', () => markFound(1));
+$('thq').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== 'Escape') return;
+  e.stopPropagation();
+  if (e.isComposing || e.keyCode === 229) return; // 한글 조합 중의 Enter, Esc 는 조합에 쓴다
+  e.preventDefault();
+  if (e.key === 'Enter') markFound(e.shiftKey ? -1 : 1);
+  else { openFind(false); $('th-find').focus(); }
+});
 
 function openThread(gid, act) {
   if (!roots.some((r) => r.gid === gid)) return;
   if (openGid) setDraft(team + '#' + openGid, rt.value);
   closePick();
   openGid = gid; opener = { gid, act };
-  excluded = new Set(); rootSig = repSig = chipSig = '';
+  excluded = new Set(); rootSig = repSig = chipSig = ''; openFind(false);
   rt.value = draftAll()[team + '#' + gid] || ''; rt.style.height = 'auto';
   $('th-err').textContent = ''; TH.over = false; drawAtts(TH);
   thread.hidden = false;

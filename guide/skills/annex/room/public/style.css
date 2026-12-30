@@ -122,6 +122,16 @@ html:has(body.page){overflow:auto}
 #thread header b{flex:1}
 #th-close{border:0;background:none;font-size:var(--fs-4);width:40px;height:32px;cursor:pointer}
 #th-body{flex:1;overflow-y:auto;padding:8px 0}
+#th-find,.th-search button{flex:none;min-height:var(--ctl);min-width:var(--ctl);padding:0 var(--s2);border:0;border-radius:var(--r);background:none;color:var(--ink);font:inherit;font-size:var(--fs-2);cursor:pointer}
+#th-find:hover,.th-search button:hover{background:var(--hover)}
+.th-search button:disabled{opacity:.4}
+.th-search{flex:none;display:flex;align-items:center;gap:var(--s2)}
+.th-search[hidden]{display:none}
+.th-search small{flex:none;color:var(--dim);font-size:var(--fs-1)}
+.th-search small:empty{display:none}
+#th-body .msg.find-hit{box-shadow:inset 2px 0 0 var(--dim)}
+#th-body .msg.find-cur{background:var(--hover);box-shadow:inset 4px 0 0 var(--ink)}
+#th-body .msg.find-cur .body.fold{display:block;overflow:visible}
 #th-root{border-bottom:1px solid var(--line);padding-bottom:4px}
 .body.fold{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
 .fold-row{display:flex;align-items:center;gap:10px}
@@ -985,6 +995,10 @@ body:has(#side.open) #to{display:none}
 .term-head small{color:#999;font-size:var(--fs-1)}
 .term-mode{margin-left:auto;min-height:var(--ctl);padding:0 var(--s3);border:1px solid #444;border-radius:var(--r-box);background:none;color:#eee;font:inherit;cursor:pointer}
 .term-mode:disabled{opacity:.4}
+.say{padding:0 var(--s1);border:0;background:none;color:inherit;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.say,.say small{display:inline}
+.say small{margin-left:var(--s1);font-size:var(--fs-1);font-weight:400;color:var(--dim)}
+.say:hover{background:var(--hover);border-radius:var(--r)}
 .term-mode+.term-x{margin-left:0}
 .term-x{margin-left:auto;width:var(--ctl);height:var(--ctl);display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:#222;color:#eee;cursor:pointer}
 .term-x:focus-visible{outline:2px solid #fff;outline-offset:2px}

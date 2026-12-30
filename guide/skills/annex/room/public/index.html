@@ -76,7 +76,8 @@
   </form>
 </main>
 <section id="thread" role="complementary" aria-labelledby="th-title" hidden>
-  <header><b id="th-title">Thread</b><button type="button" id="th-close" aria-label="Close thread" data-tip="Close"><i data-i="close" data-s="24"></i></button></header>
+  <header><b id="th-title">Thread</b><button type="button" id="th-find" aria-expanded="false" aria-controls="th-search">Find</button><button type="button" id="th-close" aria-label="Close thread" data-tip="Close"><i data-i="close" data-s="24"></i></button></header>
+  <div id="th-search" class="search th-search" hidden><input id="thq" type="search" placeholder="Search this thread" aria-label="Search this thread" autocomplete="off" enterkeyhint="search"><small id="thq-n" role="status"></small><button type="button" id="thq-prev" aria-label="Previous match">↑</button><button type="button" id="thq-next" aria-label="Next match">↓</button></div>
   <div id="th-body">
     <div id="th-root"></div>
     <div id="th-replies"></div>
