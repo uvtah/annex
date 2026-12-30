@@ -995,9 +995,9 @@ body:has(#side.open) #to{display:none}
 .term-head small{color:#999;font-size:var(--fs-1)}
 .term-mode{margin-left:auto;min-height:var(--ctl);padding:0 var(--s3);border:1px solid #444;border-radius:var(--r-box);background:none;color:#eee;font:inherit;cursor:pointer}
 .term-mode:disabled{opacity:.4}
-.say{padding:0;border:0;background:none;color:var(--acc);font:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.say{padding:0;border:0;background:none;color:var(--mention);font:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .say{display:inline}
-.say svg{display:inline-block;width:1em;height:1em;margin-right:var(--s1);vertical-align:-0.125em}
+.say svg{display:inline-block;width:1em;height:1em;margin-left:var(--s1);vertical-align:-0.125em}
 .say:hover{text-decoration-thickness:2px}
 .term-mode+.term-x{margin-left:0}
 .term-x{margin-left:auto;width:var(--ctl);height:var(--ctl);display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:#222;color:#eee;cursor:pointer}
