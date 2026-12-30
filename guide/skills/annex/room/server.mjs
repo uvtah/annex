@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process';
 import { detectProfile, accountEmail } from './detect.mjs';
 import { renameState, renameInRules } from './rename.mjs';
 import { readTerminal, terminalStates, answerPrompt, promptOfScreen, typeLine, lineOk, cycleMode } from './terminal.mjs';
+import { unanswered, nudgeText, NUDGE_MINUTES, NUDGE_CHOICES } from './nudge.mjs';
 import { allowSend, dropSend } from './codexrules.mjs';
 import './public/labels.js';
 import crypto from 'node:crypto';
@@ -384,6 +385,27 @@ async function agentMessages(name, since, only) {
   return out.sort((a, b) => (String(a.at) < String(b.at) ? -1 : String(a.at) > String(b.at) ? 1 : String(a.id) < String(b.id) ? -1 : 1));
 }
 const agentConns = new Map();
+const nudgeMinutes = (st) => (NUDGE_CHOICES.includes(st.nudge) ? st.nudge : NUDGE_MINUTES);
+// 다시 알릴 글이 있으면 [방, 알림] 을 돌려준다. 일하는 중이거나 허락을 기다리는 AI 는 건너뛴다. 알린 글은 적어 두어 다시 켜도 두 번 보내지 않는다
+async function nudgeFor(name, rooms) {
+  const minutes = nudgeMinutes(readState());
+  if (!minutes) return null;
+  const { state } = (await screenStates()).get(path.join(AI_ROOT(), name)) || {};
+  // 화면을 읽어 쉬는 중이 확실할 때만 알린다(ANNEX_NUDGE_MS 는 터미널이 없는 시험용)
+  const test = Number(process.env.ANNEX_NUDGE_MS);
+  if (state !== 'idle' && !(test && !state)) return null;
+  const wait = test || minutes * 60e3;
+  for (const t of rooms) {
+    let msgs = [], members = []; try { msgs = await listMessages(t, 200); members = await listMembers(t); } catch { continue; }
+    const humans = new Set(members.filter((m) => m.types.includes('human')).map((m) => m.name));
+    const st = readState(), done = new Set(st.nudged || []);
+    const list = unanswered({ msgs: msgs.filter((m) => m.from === name || String(m.at) >= st.nudgeFrom), name,humans, now: Date.now(), wait, done: new Set([...done].filter((x) => x.startsWith(name + ':')).map((x) => x.slice(name.length + 1))) });
+    if (!list.length) continue;
+    st.nudged = [...done, ...list.map((m) => name + ':' + m.id)].slice(-2000); writeState(st);
+    return { team: t, id: 'nudge-' + list.at(-1).id, from: 'annex', to: name, body: nudgeText(list), at: new Date().toISOString() };
+  }
+  return null;
+}
 async function issueAgentToken(name) {
   if (!AGENT_NAME_OK(name)) throw Object.assign(new Error('이름이 올바르지 않아요'), { code: 400 });
   if (!(await roomsOf(name)).length) throw Object.assign(new Error('어느 방에도 없는 이름이에요'), { code: 404 });
@@ -648,8 +670,10 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           let since = u.searchParams.get('since') || (lastId.includes('#') ? lastId.split('#')[0] : new Date().toISOString());
           res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', connection: 'keep-alive', 'x-content-type-options': 'nosniff' });
           res.write('retry: 3000\n\n');
+          // 이 기능이 처음 돈 때보다 먼저 온 글은 다시 꺼내지 않는다
+          if (!readState().nudgeFrom) { const s = readState(); s.nudgeFrom = new Date().toISOString().replace(/\.\d+Z$/, 'Z'); writeState(s); }
           const seen = new Set(), seenIds = [];
-          let rooms = '', alive = true, lastWrite = Date.now(), rot = 0;
+          let rooms = '', alive = true, lastWrite = Date.now(), rot = 0, nudgedAt = Date.now();
           const tick = async () => {
             if (!alive) return;
             if (!agentOf(req)) { res.end(); return; }
@@ -664,6 +688,12 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
                 seen.add(m.id); seenIds.push(m.id); if (seenIds.length > 500) seen.delete(seenIds.shift());
                 res.write(`id: ${m.at}#${m.id}\nevent: message\ndata: ${JSON.stringify(m)}\n\n`); lastWrite = Date.now(); markWorking(ag.name, m);
                 if (String(m.at) > since) since = String(m.at);
+              }
+              // 답 없는 부름은 30초마다 확인한다. since 는 건드리지 않는다
+              if (Date.now() - nudgedAt > (Number(process.env.ANNEX_NUDGE_MS) ? 500 : 30000)) {
+                nudgedAt = Date.now();
+                const n = await nudgeFor(ag.name, batch);
+                if (n && alive) { res.write(`event: message\ndata: ${JSON.stringify(n)}\n\n`); lastWrite = Date.now(); markWorking(ag.name, { ...n, body: '@' + ag.name }); }
               }
               if (Date.now() - lastWrite > 15000) { res.write(': ka\n\n'); lastWrite = Date.now(); }
             } catch {}
@@ -860,6 +890,17 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
         if (u.pathname === '/api/working' && req.method === 'GET') {
           const wt = String(u.searchParams.get('team') || '');
           return send(res, 200, NAME_RE.test(wt) && (await listTeams()).includes(wt) ? await workingIn(wt, me.role === 'owner') : []);
+        }
+        // 답 없는 부름 다시 알리기 설정(분, 0 은 끔): 방 주인만
+        if (u.pathname === '/api/nudge') {
+          if (me.role !== 'owner') return send(res, 403, { error: '방 주인만 바꿀 수 있어요' });
+          if (req.method === 'POST') {
+            if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+            const { minutes } = JSON.parse((await readBody(req, 1024)) || '{}');
+            if (!NUDGE_CHOICES.includes(minutes)) return send(res, 400, { error: '없는 시간이에요' });
+            const st = readState(); st.nudge = minutes; writeState(st);
+          }
+          return send(res, 200, { minutes: nudgeMinutes(readState()), choices: NUDGE_CHOICES });
         }
         // AI 터미널 보기: 방 주인만, 방에서 만든 AI 의 창만, 글자를 읽기만 한다
         if (u.pathname === '/api/terminal' && req.method === 'GET') {

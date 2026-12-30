@@ -140,12 +140,13 @@ function sayTarget(text, from) {
   }
   return best;
 }
+// 사람에게 쳐 달라고 한 말: 따옴표나 `코드`로 감싼 말 뒤에 요청하는 말이 오거나, "입력: " 처럼 앞에 올 때. 코드 블록은 첫 갈래에서 건너뛴다
+const SAY = /```[^\n]*\n[\s\S]*?```|(?:(?<=(?:입력|적어|쳐|보내)[^\n'‘’"“”`]{0,14}[:：]\s*)['‘"“`]([^'‘’"“”`\n]{1,60})['’"”`]|['‘"“`]([^'‘’"“”`\n]{1,60})['’"”`](?=(?:\s*(?:이?라고|이?라|으로|로|을|를|만|한\s?마디|한\s?줄)){0,3}\s*(?:직접\s*)?(?:적|입력|쳐|치[시면]|보내|말씀|말해|답해|답장|남겨|타이핑)|\s*이?라고\s*(?:만\s*)?(?:해\s*주|하시?면|하세요)))/g;
 function rich(text, names, from) {
-  const can = from && me.role === 'owner' && /창|터미널/.test(text) && members.some((m) => m.name === from && !m.types.includes('human'));
+  const can = from && me.role === 'owner' && /창|터미널|입력/.test(text) &&members.some((m) => m.name === from && !m.types.includes('human'));
   if (!can) return richText(text, names);
   const ai = sayTarget(text, from), spots = [];
-  // 코드 블록 안은 건드리지 않는다
-  const kept = text.replace(/```[^\n]*\n[\s\S]*?```|(['‘"“`])([^'‘’"“”`\n]{1,60})(['’"”`])(?=\s*(?:이?라고|을|를)?\s*(?:직접\s*)?(?:적어|입력|쳐\s*주|보내\s*주|말씀))/g, (all, open, word) => (word === undefined ? all : `\u0001${spots.push(word) - 1}\u0001`));
+  const kept = text.replace(SAY, (all, after, before) => { const word = after ?? before; return word === undefined ? all : `\u0001${spots.push(word) - 1}\u0001`; });
   return richText(kept, names).replace(/\u0001(\d+)\u0001/g, (m, i) => `<button type="button" class="say" data-say="${esc(spots[i])}" data-ai="${esc(ai)}" data-tip="Type into ${esc(disp(ai))} terminal">${esc(spots[i])}<small>→ ${esc(disp(ai))}</small></button>`);
 }
 function richText(text, names) {
@@ -1950,7 +1951,8 @@ function openMeMenu() {
     <button type="button" role="menuitem" id="mm-phone">Open on another device</button><hr>
     <div class="mm-row"><span>Theme</span><span class="seg" data-set="theme">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${I18n.theme === v}">${l}</button>`).join('')}</span></div>
     <div class="mm-row"><span>Language</span><span class="seg" data-set="lang">${[['ko', '한국어'], ['en', 'English']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${I18n.lang === v}">${l}</button>`).join('')}</span></div><hr>
-    <div class="mm-info"><i class="live-dot ${live ? 'on' : 'off'}"></i>${live ? 'Connected live' : 'Offline'}</div><div class="mm-info" id="mm-ver">${appVersion ? `Version ${esc(appVersion)}` : ''}</div>`;
+    ${me.role === 'owner' ? '<div class="mm-row" id="mm-nudge" hidden><span>Reminders</span><span class="seg" data-nudge></span></div><hr>' : ''}
+    <div class="mm-info"><i class="live-dot${live ? 'on' : 'off'}"></i>${live ? 'Connected live' : 'Offline'}</div><div class="mm-info" id="mm-ver">${appVersion ? `Version ${esc(appVersion)}` : ''}</div>`;
   $('me-menu').hidden = false; $('who').setAttribute('aria-expanded', 'true');
   $('me-menu').querySelector('[data-rename]')?.addEventListener('click', (e) => { e.stopPropagation(); const head = $('me-menu').querySelector('.mm-name'); editName(head, me.name, 'Name'); });
   $('mm-shuffle').addEventListener('click', async (e) => {
@@ -1965,11 +1967,23 @@ function openMeMenu() {
   if (!appVersion) api('/api/version').then((v) => { appVersion = v.current || ''; if ($('mm-ver') && appVersion) $('mm-ver').textContent = 'Version ' + appVersion; }).catch(() => {});
   $('mm-phone').focus();
   $('mm-phone').addEventListener('click', () => { closeMeMenu(false); openPhone(); });
-  $('me-menu').querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
+  if (me.role === 'owner') drawNudge();
+  $('me-menu').querySelectorAll('.seg[data-set] button').forEach((b) => b.addEventListener('click', () => {
     I18n.set(b.parentNode.dataset.set, b.dataset.v);
     if (b.parentNode.dataset.set === 'lang') location.reload(); // 날짜 모양과 목록 글자를 새로 그린다
     b.parentNode.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
   }));
+}
+// 답 없는 부름 다시 알리기: 분을 고르면 서버에 저장한다
+async function drawNudge(minutes) {
+  try {
+    const got = await api('/api/nudge', minutes === undefined ? undefined : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ minutes }) });
+    const row = $('mm-nudge'); if (!row) return;
+    const seg = row.querySelector('.seg');
+    seg.innerHTML = got.choices.map((v) => `<button type="button" data-v="${v}" aria-pressed="${got.minutes === v}">${v ? v + 'm' : 'Off'}</button>`).join('');
+    seg.querySelectorAll('button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); drawNudge(+b.dataset.v); }));
+    row.hidden = false;
+  } catch (e) { $('err').textContent = e.message; }
 }
 $('who').addEventListener('click', () => { if ($('me-menu').hidden) openMeMenu(); else closeMeMenu(true); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('me-menu').hidden) { e.preventDefault(); closeMeMenu(true); } });

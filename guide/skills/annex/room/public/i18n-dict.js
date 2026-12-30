@@ -7,7 +7,7 @@ window.I18N_DICT = [
   ['Expand sidebar', '사이드바 펼치기'], ['Collapse sidebar', '사이드바 접기'], ['Edit', '수정'], ['Copy', '복사'],
   ['Choose recipient', '받는 사람 선택'], ['Cancel invite', '초대 취소'], ['Bookmark', '북마크'], ['Add to Home Screen', '홈 화면에 추가'],
   ['Search', '검색'], ['Search AI', 'AI 검색'], ['My account', '내 계정'], ['Link', '링크'], ['Create channel', '채널 만들기'],
-  ['Close thread', '스레드 닫기'], ['Find', '찾기'], ['Search this thread', '스레드에서 찾기'], ['Previous match', '이전 결과'], ['Next match', '다음 결과'], ['No matches', '결과 없음'],['Activity filter', '활동 필터'], ['Channel menu', '채널 메뉴'], ['Pin channel', '채널 고정'], ['Unpin channel', '채널 고정 해제'],
+  ['Close thread', '스레드 닫기'], ['Find', '찾기'], ['Reminders', '다시 알림'], ['Off', '끔'],['Search this thread', '스레드에서 찾기'], ['Previous match', '이전 결과'], ['Next match', '다음 결과'], ['No matches', '결과 없음'],['Activity filter', '활동 필터'], ['Channel menu', '채널 메뉴'], ['Pin channel', '채널 고정'], ['Unpin channel', '채널 고정 해제'],
   ['Recipient', '받는 사람'], ['QR code', 'QR 코드'], ['Delete photo', '사진 삭제'], ['View photo', '사진 보기'], ['View attached photo', '첨부한 사진 크게 보기'],
   ['Add channel', '채널 추가'], ['Edit topic', '주제 수정'], ['Channel topic', '채널 주제'], ['Profile', '프로필'], ['Thumbs up', '좋아요'], ['Heart', '하트'], ['Party', '축하'], ['Thanks', '감사'], ['Eyes', '확인 중'], ['Done', '완료'],
   ['Show more', '더 보기'], ['Show less', '접기'], ['Copy link', '링크 복사'],
