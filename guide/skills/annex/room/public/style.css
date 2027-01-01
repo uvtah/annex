@@ -116,6 +116,8 @@ html:has(body.page){overflow:auto}
 .bundle b{color:var(--acc);font-weight:var(--fw-2)}
 .bundle .new{margin-left:8px;background:var(--acc);color:var(--accink);border-radius:var(--r-box);padding:0 8px;font-size:var(--fs-1);font-weight:var(--fw-2)}
 .tools button:focus-visible,.bm-actions button:focus-visible,.msg:focus-visible,#bm-state button:focus-visible,.bundle:focus-visible,.tchip:focus-visible,.more:focus-visible,#th-close:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.msg button.quote{display:block;border-width:0 0 0 2px;border-style:solid;border-color:var(--line);border-radius:0;background:none;padding:0 0 0 8px;font-family:inherit;font-size:var(--fs-1);text-align:left;cursor:pointer}
+.msg button.quote:hover{color:var(--ink);border-color:var(--dim)}
 .quote{font-size:var(--fs-1);color:var(--dim);border-left:2px solid var(--line);padding-left:8px;margin:2px 0;word-break:keep-all;overflow-wrap:anywhere}
 #thread{width:360px;flex:none;display:flex;flex-direction:column;min-height:0;background:var(--bg);border-left:1px solid var(--line)}
 #thread[hidden]{display:none}

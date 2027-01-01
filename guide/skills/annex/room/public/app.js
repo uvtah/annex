@@ -169,7 +169,7 @@ function msgHtml(g, { human, names, inList }) {
   const to = /(^|\s)@all(\s|$)/.test(g.body) ? '@all' : g.to.every((x) => x === g.from) ? '메모' : g.to.map((x) => '@' + disp(x)).join(' ');
   const body = rich(g.body, names, g.from);
   // 원글을 못 찾은 답글은 인용 줄을 남겨 무엇에 대한 답인지 보인다
-  const quote = inList && g.quote ? `<div class="quote">${nick(esc(toL(g.quote.replace(/^(↩ #[0-9a-f]{12} )([^\s:]+)/, (m, head, n) => head + disp(n)))))}</div>` : '';
+  const quote = inList && g.quote ? `<button type="button" class="quote" data-act="quote" data-gid="${g.parent}">${nick(esc(toL(g.quote.replace(/^(↩ #[0-9a-f]{12} )([^\s:]+)/, (m, head, n) => head + disp(n)))))}</button>` : '';
   const n = g.replies.length;
   const who = [...new Set(g.replies.map((r) => r.from))].slice(0, 3);
   const bundle = inList && n ? `<button type="button" class="bundle" data-act="bundle" data-gid="${g.gid}" aria-haspopup="true"><span class="avs">${who.map((w) => Avatar.html(w, { size: 22, human: human.has(w) })).join('')}</span><b>${n} ${n === 1 ? 'reply' : 'replies'}</b><span>· ${hm(g.replies[n - 1].at)}</span>${unread(g) ? '<span class="new">New</span>' : ''}</button>` : '';
@@ -332,7 +332,7 @@ let stateNow = null;   // 이름 → working | permission | unknown (첫 확인 
 function lightThread() {
   const box = $('th-body');
   box.querySelectorAll('.on-path,.on-node').forEach((e) => e.classList.remove('on-path', 'on-node'));
-  const root = openGid && roots.find((r) => r.gid === openGid);
+  const root = openGid && openRoot();
   if (!root || !stateNow) return;
   const msgs = [...box.querySelectorAll('#th-replies .msg[data-mid]')];
   for (const [name, x] of stateNow) {
@@ -496,6 +496,11 @@ async function refresh() {
     if (!seen) loadSeen(Math.max(0, ...msgs.map((m) => +new Date(m.at))));
     announce(msgs);
     roots = threadsOf(msgs);
+    if (openGid && older?.gid === openGid && !roots.some((r) => r.gid === openGid)) {
+      const again = await fetchThread(t, openGid).catch(() => older);
+      if (t !== team) return;
+      if (again && again.gid === openGid) older = again;
+    }
     drawThread();
     render();
     showTo(); drawPick();
@@ -1061,7 +1066,28 @@ function markDrafts() {
   document.querySelectorAll('#dms .ch[data-dm]').forEach((el) => { const k = team + '/@' + el.dataset.dm; set(el, k !== here && keys.includes(k)); });
 }
 let openGid = null, opener = null, excluded = new Set(), rootSig = '', repSig = '', chipSig = '', replying = false;
-const openRoot = () => roots.find((r) => r.gid === openGid);
+// 목록(최근 300개) 밖의 스레드는 인용 줄로 열 때 따로 가져와 여기 둔다
+let older = null;
+const rootById = (gid) => roots.find((r) => r.gid === gid) || (older?.gid === gid ? older : null);
+const openRoot = () => rootById(openGid);
+const inRoot = (gid) => (r) => r.gid === gid || r.replies.some((g) => g.gid === gid);
+const fetchThread = async (t, gid) => threadsOf(await api(`/api/teams/${t}/messages?thread=${gid}`)).find(inRoot(gid)) || null;
+async function openQuote(gid) {
+  const t = team;
+  $('err').textContent = '';
+  try {
+    let root = roots.find(inRoot(gid));
+    if (!root) {
+      const found = await fetchThread(t, gid);
+      if (team !== t) return; // 그사이 다른 방으로 옮겼다
+      if (!found) throw new Error('원글을 찾지 못했어요. 지워졌거나 너무 오래된 글이에요');
+      root = older = found;
+    }
+    openThread(root.gid, 'quote', gid);
+    const el = $(root.gid === gid ? 'th-root' : 'th-replies').querySelector(`[data-mid="${gid}"]`);
+    el?.scrollIntoView({ block: 'nearest' });
+  } catch (er) { $('err').textContent = er.message; }
+}
 const participants = (root) => {
   const all = new Set([root, ...root.replies].flatMap((g) => [g.from, ...g.to]));
   return others().map((x) => x.name).filter((n) => all.has(n));
@@ -1194,11 +1220,11 @@ $('thq').addEventListener('keydown', (e) => {
   else { openFind(false); $('th-find').focus(); }
 });
 
-function openThread(gid, act) {
-  if (!roots.some((r) => r.gid === gid)) return;
+function openThread(gid, act, from = gid) {
+  if (!rootById(gid)) return;
   if (openGid) setDraft(team + '#' + openGid, rt.value);
   closePick();
-  openGid = gid; opener = { gid, act };
+  openGid = gid; opener = { gid: from, act };
   excluded = new Set(); rootSig = repSig = chipSig = ''; openFind(false);
   rt.value = draftAll()[team + '#' + gid] || ''; rt.style.height = 'auto';
   $('th-err').textContent = ''; TH.over = false; drawAtts(TH);
@@ -1218,7 +1244,7 @@ function closeThread(back) {
 }
 
 async function deleteThread(gid) {
-  const n = roots.find((r) => r.gid === gid)?.replies.length || 0, t = team;
+  const n = rootById(gid)?.replies.length || 0, t = team;
   if (!confirm(window.I18n.tr(`Delete this thread and its ${n} replies? This cannot be undone.`))) return;
   try { await api('/api/threads/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team: t, gid }) }); } catch (e) { $('err').textContent = e.message; return; }
   if (openGid === gid) closeThread();
@@ -1231,6 +1257,7 @@ $('list').addEventListener('click', (e) => {
   else if (b.dataset.act === 'pin') togglePin(b.dataset.gid);
   else if (b.dataset.act === 'del') deleteThread(b.dataset.gid);
   else if (b.dataset.act === 'reply' || b.dataset.act === 'bundle') openThread(b.dataset.gid, b.dataset.act);
+  else if (b.dataset.act === 'quote') openQuote(b.dataset.gid);
 });
 $('th-body').addEventListener('click', (e) => {
   const b = e.target.closest('[data-act="mark"]');

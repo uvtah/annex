@@ -1219,6 +1219,16 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           return send(res, 200, list.map((x) => (roleOf(st, team, x.name) ? { ...x, role: roleOf(st, team, x.name) } : x)));
         }
         if (m[2] === 'messages' && req.method === 'GET') {
+          const want = u.searchParams.get('thread');
+          if (want != null) {   // 한 스레드만: 목록 범위 밖의 원글을 인용 줄에서 열 때 (최근 1000개 안에서)
+            if (!GID_RE.test(want)) return send(res, 400, { error: '알 수 없는 글이에요' });
+            const all = withGid(await listMessages(team, 1000));
+            const up = new Map(all.map((x) => [x.gid, (REPLY_RE.exec(x.body) || [])[1]]));
+            const rootOf = (g) => { const seen = new Set([g]); while (up.has(up.get(g)) && !seen.has(up.get(g))) { g = up.get(g); seen.add(g); } return g; };
+            if (!up.has(want)) return send(res, 200, []);
+            const top = rootOf(want);
+            return send(res, 200, all.filter((x) => rootOf(x.gid) === top));
+          }
           const limit = Math.min(Math.max(parseInt(u.searchParams.get('limit') || '100', 10) || 100, 1), 300);
           return send(res, 200, withGid(await listMessages(team, limit)));
         }
@@ -1235,7 +1245,7 @@ export function createServer({ allowHosts = [], secure = false } = {}) {
           let parent = null;
           if (reply_to != null) {
             if (!GID_RE.test(String(reply_to))) return send(res, 400, { error: '답할 글을 알 수 없어요' });
-            parent = groupMessages(await listMessages(team, 300)).find((x) => x.gid === reply_to);
+            parent = groupMessages(await listMessages(team, 1000)).find((x) => x.gid === reply_to);
             if (!parent) return send(res, 404, { error: '답할 글을 찾지 못했어요(너무 오래됐을 수 있어요)' });
             // 받는 사람을 안 적었으면 그 글을 쓴 사람과 받은 사람에게 간다
             if (!names.size) for (const n of [parent.from, ...parent.to]) if (n !== me.name && members.some((x) => x.name === n)) names.add(n);
